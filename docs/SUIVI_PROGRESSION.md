@@ -1,0 +1,47 @@
+# Suivi de progression de Telegram Data
+
+Mis à jour le 20 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit les livrables et critères de passage ; la [checklist](CHECKLIST.md) suit les tâches réalisées et restantes. Un statut « validé » s’appuie sur des preuves adaptées au Gate ; un document d’architecture ne constitue pas une preuve de fonctionnement.
+
+| Gate | Statut | Preuves disponibles ou travail restant |
+| --- | --- | --- |
+| 0 — Cadrage | **Validé pour le cadrage documentaire** | [Cadrage et contrôle de sortie](00-Cadrage.md), [ADR 0001](adr/0001-architecture-v1.md), [README](../README.md), plan et suivi. Les écarts documentaires sont consignés. |
+| 1 — Source et jeux annotés | **En cours** | [Profilage de 41 804 messages](01-Exploration_Source.md), [100 brouillons d’extraction](01-Annotations_Initiales.md), [jeu distinct de 30 paires proposées](01-Jeu_Rapprochement.md) et [protocole de revue](PROTOCOLE_ANNOTATION.md). Revue humaine, couverture métier, enrichissement des paires, partitions, fixtures et objectifs d’évaluation restent à valider. |
+| 2 — Socle technique | À faire | Prérequis Git réalisé : dépôt local sur `main` et exclusions vérifiées. Restent le démarrage Compose, l’accès au moteur Docker et à Ollama, les extensions SQL, images et dépendances verrouillées. |
+| 3 — Ingestion RAW | À faire | Import progressif, identité de canal, réimport et éditions. |
+| 4 — Jobs et reprise | À faire | File durable, étapes, leases, idempotence et reprise après panne. |
+| 5 — Extraction IA | À faire | Contrat JSON, prompts, preuves et benchmark d’extraction. |
+| 6 — Validation | À faire | Taxonomie, preuves, dates, géographie et impacts. |
+| 7 — Embeddings | À faire | Espaces compatibles, modèle et dimensions mesurés, rappel des voisins. |
+| 8 — Matching et revue | À faire | Décisions, observations, révisions, CLI et tests de concurrence. |
+| 9 — Analytique | À faire | Vues, exports et tableaux de bord réconciliés. |
+| 10 — Historique complet | À faire | Traitement complet après validation des Gates requis ; rapport qualité et comptabilité des volumes. |
+| 11 — Fiabilisation | À faire | Installation propre, sauvegarde/restauration et procédures d’exploitation. |
+
+## Journal de progression
+
+### 20 novembre 2026
+
+- Lecture des trois spécifications V4.4 et enregistrement du plan global.
+- Cadrage de la V1, politique initiale de rapprochement et de revue, scénarios d’acceptation et décisions d’architecture documentés.
+- Références historiques V3, ambiguïtés autour de la revue CLI et différences de noms SQL consignées dans le cadrage.
+- Identification de l’environnement WSL2 et des versions de Python, Docker et Compose ; aucun service applicatif déclaré opérationnel.
+- Fichiers d’exclusion préparés pour les sources, dérivés sensibles, secrets et futurs builds Docker.
+- Autorisation explicite reçue pour lire l’export et préparer le Gate 1. Les annotations ne seront pas présentées comme validées avant revue.
+- Profilage progressif de l’export de 56 121 600 octets : 41 804 messages, 18 959 textes non vides, formats mixtes, médias non inclus et décalages temporels documentés.
+- Échantillon reproductible de 100 messages et 30 suggestions lexicales de paires enregistrés sous `data/private/gate1/`, avec annotations non renseignées.
+- Lecteur exploratoire vérifié sur des cas synthétiques : lecture bornée, Unicode, formats mixtes, JSON invalide, relance et conservation des annotations.
+- Vérification finale : 10 tests réussis, relance du profilage sans modification des sorties, intégrité des références de l’échantillon et des paires, liens documentaires et règles d’exclusion contrôlés.
+- Création de la checklist détaillée des Gates 0 à 11 et des extensions facultatives, accessible depuis le README.
+- Préparation de 100 brouillons d’annotation dans un fichier privé distinct : 33 messages proposés pertinents, 58 proposés sans fait, 9 à arbitrer et 40 propositions d’événements ; aucune validation humaine ni partition attribuée.
+- Taxonomie V3 transcrite depuis la spécification données V4.4 et contrôles des annotations ajoutés. Bilan après cette tâche : 20 tests réussis ; citations exactes et provenance des 100 brouillons contrôlées.
+- Préparation d’un jeu distinct de 30 paires sur 47 publications : 8 propositions de même fait, 10 d’actualisation, 8 de faits distincts et 4 incertitudes. Les 30 premières pistes lexicales restent inchangées.
+- Contrôles ajoutés sur les passages cibles, sources, citations, changements, doublons de comparaisons, chronologie et contradictions entre labels déclarés. Bilan après cette tâche : 32 tests réussis ; tous les labels restent proposés, sans partition ni validation humaine.
+- À la demande de l’utilisateur, initialisation du dépôt Git local sur `main` et formalisation d’un commit par étape vérifiée dans `AGENTS.md`. Les sources, brouillons privés, exports et secrets restent exclus du versionnement.
+- Rattrapage du travail existant par commits thématiques, créés à la date de mise en place du dépôt : `20b4b60` (cadrage et spécifications), `98adf49` (profilage progressif), `a11b15b` (contrôles des annotations), `120489d` (préparation des paires). Le README, la checklist, le journal et les consignes Git sont enregistrés dans le commit de suivi de cette mise en place.
+- Contrôles avant versionnement : 32 tests réussis, liens documentaires valides, index inspecté et exclusions Git des données privées confirmées.
+
+## Règle de mise à jour
+
+À chaque étape, mettre à jour le statut, ajouter les liens vers les livrables et les résultats des contrôles, puis préciser la prochaine dépendance. Les objectifs chiffrés non fixés, jeux non annotés et services non testés restent visibles ; ils ne sont pas remplacés par une estimation de réussite.
+
+Créer ensuite un commit local avec un nom explicite `type(scope): description`, conformément aux [consignes du projet](../AGENTS.md). Les fichiers de suivi sont inclus dans le commit de l’étape concernée. Les données privées et secrets restent exclus.

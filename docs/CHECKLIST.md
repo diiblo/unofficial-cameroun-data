@@ -1,0 +1,167 @@
+# Checklist de progression de Telegram Data
+
+Mise à jour : 20 novembre 2026. Cette checklist suit les tâches du [plan global](PLAN_PROGRESSION.md). Le [journal de progression](SUIVI_PROGRESSION.md) rassemble les preuves et résultats des contrôles.
+
+Une case cochée indique un livrable réalisé et vérifié. Une annotation proposée par une IA ne coche jamais la validation humaine. Un Gate est terminé lorsque tous ses critères de passage sont satisfaits.
+
+Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
+
+**Étape active : Gate 1 — jeux d’extraction et de rapprochement préparés ; revue humaine et autres critères du Gate à finaliser.**
+
+## Vue des Gates
+
+| Gate | État |
+| --- | --- |
+| 0 — Cadrage documentaire | Terminé |
+| 1 — Source et jeux annotés | En cours |
+| 2 — Socle technique | À faire |
+| 3 — Ingestion RAW | À faire |
+| 4 — Jobs et reprise | À faire |
+| 5 — Extraction IA | À faire |
+| 6 — Validation et normalisation | À faire |
+| 7 — Embeddings et recherche | À faire |
+| 8 — Matching et revue | À faire |
+| 9 — Analytique et exports | À faire |
+| 10 — Historique complet | À faire |
+| 11 — Fiabilisation | À faire |
+
+## Gate 0 Cadrage documentaire
+
+- [x] Lire les trois spécifications V4.4 et fixer le périmètre V1.
+- [x] Enregistrer le plan global, le README et le suivi de progression.
+- [x] Définir les rôles, concepts et invariants métier.
+- [x] Documenter la politique initiale de rapprochement et de revue.
+- [x] Consigner les écarts documentaires et décisions d’architecture.
+- [x] Identifier l’environnement WSL2 et les outils accessibles.
+- [x] Préparer les exclusions des sources, échantillons privés et secrets.
+- [x] Vérifier le contrôle de sortie du [cadrage](00-Cadrage.md).
+
+## Gate 1 Source et jeux annotés
+
+- [x] Obtenir l’autorisation de lecture de l’export pour cette étape.
+- [x] Profiler progressivement les 41 804 messages et vérifier les identifiants.
+- [x] Documenter textes simples/mixtes, services, médias, éditions et dates.
+- [x] Tester le lecteur exploratoire et protéger les annotations contre l’écrasement.
+- [x] Préparer un échantillon reproductible de 100 messages.
+- [x] Préparer 30 suggestions lexicales de paires, sans labels de référence.
+- [x] Écrire le [protocole d’annotation](PROTOCOLE_ANNOTATION.md).
+- [x] Préparer les annotations d’extraction proposées, avec preuves, dans un fichier distinct de l’échantillon initial : [100 brouillons](01-Annotations_Initiales.md), dont 9 cas à arbitrer.
+- [x] Contrôler leur structure, leur lien aux sources et leurs citations exactes ; 20 tests réussis pour le profilage et les annotations.
+- [ ] Faire revoir les annotations par un opérateur identifié et conserver les corrections.
+- [ ] Compléter la couverture des catégories, régions, périodes et récits multi-faits.
+- [x] Constituer un premier [jeu distinct de 30 paires](01-Jeu_Rapprochement.md), incluant mêmes faits, actualisations, faits distincts proches et incertitudes, à enrichir après revue.
+- [x] Préparer les labels proposés des paires avec passages cibles, raisons et citations ; 32 tests réussis pour les outils du Gate 1.
+- [ ] Faire valider les paires par un opérateur identifié, corriger et traiter les désaccords.
+- [ ] Définir les groupes de faits et les partitions calibration/évaluation sans fuite.
+- [ ] Préparer les fixtures réelles anonymisées et les scénarios d’édition.
+- [ ] Fixer les objectifs chiffrés des Gates 5, 7 et 8 avant les tests finaux.
+- [ ] Valider le Gate 1 avec les preuves de la [fiche d’exploration](01-Exploration_Source.md).
+
+## Gate 2 Socle technique
+
+- [x] Initialiser le versionnement Git local sur `main` et vérifier les exclusions avant le premier ajout de fichiers.
+- [ ] Créer le package Python, `pyproject.toml` et `uv.lock`.
+- [ ] Choisir et vérifier les versions Python et dépendances.
+- [ ] Construire l’image PostgreSQL avec PostGIS et pgvector compatibles.
+- [ ] Préparer l’image Python commune et les services Compose.
+- [ ] Documenter la configuration dans `.env.example`, sans secret réel.
+- [ ] Vérifier le moteur Docker, les healthchecks et les volumes persistants.
+- [ ] Tester depuis un conteneur l’accès à Ollama et aux deux modèles.
+- [ ] Enregistrer les versions et digests vérifiés dans le manifeste.
+- [ ] Documenter un démarrage reproductible et valider le Gate 2.
+
+## Gate 3 Ingestion RAW
+
+- [ ] Créer les migrations et leur historique d’application.
+- [ ] Implémenter l’adaptateur Telegram sur les formats constatés.
+- [ ] Conserver le payload original, la provenance et le texte reconstruit.
+- [ ] Définir le hash sémantique et la numérotation transactionnelle des éditions.
+- [ ] Journaliser l’avancement et les formats non reconnus.
+- [ ] Vérifier réimport identique, édition et interruption sans perte silencieuse.
+- [ ] Valider le Gate 3.
+
+## Gate 4 Jobs et reprise
+
+- [ ] Implémenter les étapes `EXTRACT`, `VALIDATE`, `EMBED`, `MATCH` et `APPLY`.
+- [ ] Ajouter les clés idempotentes, artefacts durables et versions par étape.
+- [ ] Implémenter réservation, token de possession, expiration et tentatives bornées.
+- [ ] Empêcher l’écriture d’un worker dont la réservation a expiré.
+- [ ] Tester reprise après panne et absence de réextraction inutile.
+- [ ] Séparer erreurs techniques, qualité métier et attente de revue.
+- [ ] Vérifier les conflits de concurrence et valider le Gate 4.
+
+## Gate 5 Extraction IA
+
+- [ ] Implémenter le fournisseur Ollama et les prompts versionnés.
+- [ ] Formaliser le JSON Schema et sa validation applicative.
+- [ ] Extraire zéro, un ou plusieurs candidats avec preuves par message.
+- [ ] Gérer les messages longs avec conservation des positions et réconciliation locale.
+- [ ] Mesurer latence, erreurs et qualité de Qwen 2.5:7b sur les jeux annotés.
+- [ ] Comparer les résultats aux critères préalablement fixés et valider le Gate 5.
+
+## Gate 6 Validation et normalisation
+
+- [ ] Contrôler la taxonomie, les sous-types et les tags autorisés.
+- [ ] Vérifier citations, positions et version du texte nettoyé.
+- [ ] Résoudre les dates avec une politique explicite de fuseau et de précision.
+- [ ] Normaliser les lieux avec un référentiel versionné, sans précision inventée.
+- [ ] Contrôler les impacts et conserver les valeurs inconnues à `NULL`.
+- [ ] Calculer les critères de qualité observables et orienter les cas incertains.
+- [ ] Vérifier les scénarios métier et valider le Gate 6.
+
+## Gate 7 Embeddings et recherche
+
+- [ ] Construire une signature déterministe et versionnée par candidat.
+- [ ] Évaluer le modèle d’embeddings et mesurer sa dimension réelle.
+- [ ] Enregistrer spécifications, signatures et vecteurs sans écraser les versions.
+- [ ] Comparer uniquement des vecteurs du même espace.
+- [ ] Implémenter la recherche exacte et le rappel élargi en cas de date/lieu inconnu.
+- [ ] Mesurer rappel des voisins, échecs et latence sur le jeu final réservé.
+- [ ] Vérifier le changement de modèle/recette et valider le Gate 7.
+
+## Gate 8 Matching et revue
+
+- [ ] Implémenter `NEW_EVENT`, `SAME_EVENT`, `UPDATE_PROPOSED` et `REVIEW_REQUIRED`.
+- [ ] Appliquer les blocages métier et conserver voisins, scores et justifications.
+- [ ] Créer mentions, observations, révisions et bilans courants de façon atomique.
+- [ ] Fournir la CLI de revue avec identité d’opérateur et motif obligatoires.
+- [ ] Tester décisions concurrentes, corrections et conservation de l’historique.
+- [ ] Documenter les fusions/séparations humaines et la réconciliation des quasi-doublons.
+- [ ] Vérifier le cas « 2 morts puis 3 » sans cumul et les contradictions.
+- [ ] Mesurer les fausses fusions et la charge de revue ; valider le Gate 8.
+
+## Gate 9 Analytique et exports
+
+- [ ] Définir les vues de référence sur les révisions courantes acceptées.
+- [ ] Produire les exports CSV, XLSX, Parquet et GeoJSON.
+- [ ] Inclure dictionnaire de données, provenance et métadonnées de traitement.
+- [ ] Préparer les notebooks et la connexion Power BI.
+- [ ] Exclure les identités personnelles par défaut des sorties analytiques.
+- [ ] Réconcilier les chiffres SQL, exports et tableaux de bord ; valider le Gate 9.
+
+## Gate 10 Historique complet
+
+- [ ] Vérifier les validations requises avant le traitement intégral.
+- [ ] Exécuter le traitement complet avec suivi des erreurs et de la progression.
+- [ ] Réconcilier les volumes sources, candidats, mentions et événements.
+- [ ] Inventorier les cas en revue et les quasi-doublons résiduels.
+- [ ] Publier le rapport qualité et vérifier la reconstruction des bilans.
+- [ ] Valider le Gate 10.
+
+## Gate 11 Fiabilisation
+
+- [ ] Tester installation et démarrage sur un environnement propre.
+- [ ] Tester sauvegarde et restauration PostgreSQL.
+- [ ] Vérifier portabilité des images, dépendances et manifeste Ollama.
+- [ ] Contrôler les accès, secrets, journaux et expositions réseau.
+- [ ] Documenter conservation, purge, anonymisation et cadre d’utilisation des sources.
+- [ ] Finaliser les procédures de reprise, exploitation et dépannage.
+- [ ] Valider la livraison de la V1.
+
+## Après la V1
+
+- [ ] Évaluer Telegram en direct et Kafka seulement selon les besoins constatés.
+- [ ] Évaluer Spark seulement si les mesures justifient le traitement distribué.
+- [ ] Évaluer une interface web de revue selon l’usage de la CLI.
+
+Ces extensions sont facultatives et ne conditionnent pas la livraison historique V1.
