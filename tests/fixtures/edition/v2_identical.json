@@ -1,0 +1,44 @@
+{
+  "name": "Canal Édition Test",
+  "type": "public_channel",
+  "id": 999999999,
+  "messages": [
+    {
+      "id": 1,
+      "type": "service",
+      "date": "2026-01-10T08:00:00",
+      "date_unixtime": "1768032000",
+      "action": "create_channel",
+      "title": "Canal Édition Test",
+      "text": ""
+    },
+    {
+      "id": 2,
+      "type": "message",
+      "date": "2026-01-10T08:30:00",
+      "date_unixtime": "1768033800",
+      "text": "Accident entre deux véhicules à Carrefour Nord. Deux personnes blessées.",
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 2,
+          "emoji": "⚠️"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "message",
+      "date": "2026-01-10T09:00:00",
+      "date_unixtime": "1768035600",
+      "text": "Incendie dans un entrepôt Zone Industrielle Sud. Pompiers sur les lieux.",
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 5,
+          "emoji": "🔥"
+        }
+      ]
+    }
+  ]
+}

@@ -5,7 +5,7 @@ Mis à jour le 20 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit 
 | Gate | Statut | Preuves disponibles ou travail restant |
 | --- | --- | --- |
 | 0 — Cadrage | **Validé pour le cadrage documentaire** | [Cadrage et contrôle de sortie](00-Cadrage.md), [ADR 0001](adr/0001-architecture-v1.md), [README](../README.md), plan et suivi. Les écarts documentaires sont consignés. |
-| 1 — Source et jeux annotés | **En cours** | [Profilage de 41 804 messages](01-Exploration_Source.md), [100 brouillons d’extraction](01-Annotations_Initiales.md), [jeu distinct de 30 paires proposées](01-Jeu_Rapprochement.md) et [protocole de revue](PROTOCOLE_ANNOTATION.md). Revue humaine, couverture métier, enrichissement des paires, partitions, fixtures et objectifs d’évaluation restent à valider. |
+| 1 — Source et jeux annotés | **En cours** | [Profilage de 41 804 messages](01-Exploration_Source.md), [100 brouillons d’extraction](01-Annotations_Initiales.md), [jeu distinct de 30 paires proposées](01-Jeu_Rapprochement.md), [protocole et objectifs d’évaluation](PROTOCOLE_ANNOTATION.md) et fixtures d'édition (`tests/fixtures/`). Revue humaine, couverture métier, enrichissement des paires et partitions restent à valider. |
 | 2 — Socle technique | À faire | Prérequis Git réalisé : dépôt local sur `main` et exclusions vérifiées. Restent le démarrage Compose, l’accès au moteur Docker et à Ollama, les extensions SQL, images et dépendances verrouillées. |
 | 3 — Ingestion RAW | À faire | Import progressif, identité de canal, réimport et éditions. |
 | 4 — Jobs et reprise | À faire | File durable, étapes, leases, idempotence et reprise après panne. |
@@ -39,6 +39,9 @@ Mis à jour le 20 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit 
 - À la demande de l’utilisateur, initialisation du dépôt Git local sur `main` et formalisation d’un commit par étape vérifiée dans `AGENTS.md`. Les sources, brouillons privés, exports et secrets restent exclus du versionnement.
 - Rattrapage du travail existant par commits thématiques, créés à la date de mise en place du dépôt : `20b4b60` (cadrage et spécifications), `98adf49` (profilage progressif), `a11b15b` (contrôles des annotations), `120489d` (préparation des paires). Le README, la checklist, le journal et les consignes Git sont enregistrés dans le commit de suivi de cette mise en place.
 - Contrôles avant versionnement : 32 tests réussis, liens documentaires valides, index inspecté et exclusions Git des données privées confirmées.
+- Préparation des fixtures d’export synthétiques anonymisées et des scénarios d’édition (`tests/fixtures/export_cases.json`, `tests/fixtures/edition/`) couvrant les 27 motifs structurels identifiés et 5 scénarios d’ingestion (réimport, édition de texte, modification de métadonnées, ajout incrémental), avec script générateur (`scripts/generate_fixtures.py`).
+- Fixation des objectifs chiffrés pour les évaluations finales des Gates 5, 7 et 8 dans le protocole d’annotation (100 % conformité schéma et preuves exactes, seuils F1, rappels vectoriels et tolérance zéro sur les fausses fusions automatiques).
+- Bilan des contrôles : 36 tests unitaires réussis (`tests/unit/test_fixtures.py` inclus), intégrité et anonymisation strictes des fixtures vérifiées.
 
 ## Règle de mise à jour
 

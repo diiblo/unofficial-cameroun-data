@@ -53,8 +53,8 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Préparer les labels proposés des paires avec passages cibles, raisons et citations ; 32 tests réussis pour les outils du Gate 1.
 - [ ] Faire valider les paires par un opérateur identifié, corriger et traiter les désaccords.
 - [ ] Définir les groupes de faits et les partitions calibration/évaluation sans fuite.
-- [ ] Préparer les fixtures réelles anonymisées et les scénarios d’édition.
-- [ ] Fixer les objectifs chiffrés des Gates 5, 7 et 8 avant les tests finaux.
+- [x] Préparer les fixtures réelles anonymisées et les scénarios d’édition : `tests/fixtures/export_cases.json` et `tests/fixtures/edition/`, validés par 36 tests unitaires.
+- [x] Fixer les objectifs chiffrés des Gates 5, 7 et 8 avant les tests finaux dans le [protocole d’annotation](PROTOCOLE_ANNOTATION.md).
 - [ ] Valider le Gate 1 avec les preuves de la [fiche d’exploration](01-Exploration_Source.md).
 
 ## Gate 2 Socle technique

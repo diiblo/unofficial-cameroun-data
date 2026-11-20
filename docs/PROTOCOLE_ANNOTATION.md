@@ -51,12 +51,14 @@ Le ratio et les effectifs restent à définir selon la couverture obtenue. Conse
 
 Les cas `UNCERTAIN` sont suivis séparément des références tranchées. Documenter leur nombre et les désaccords, plutôt que de les convertir automatiquement en doublons ou faits distincts.
 
-## Fixer les objectifs avant les tests finaux
+## Objectifs chiffrés pour les évaluations finales (Gates 5, 7 et 8)
 
-| Domaine | Mesures à prévoir | Objectif |
-| --- | --- | --- |
-| Extraction | Catégorie/sous-type, dates, lieux, impacts, nombre de faits et preuves exactes. | À fixer après le diagnostic et avant l’évaluation finale du Gate 5. |
-| Recherche | Rappel des événements connus parmi les voisins, cas difficiles, effets des filtres et latence. | À fixer avant l’évaluation finale du Gate 7. |
-| Matching | Précision des rapprochements, fausses fusions, actualisations correctes, couverture automatique et charge de revue. | À fixer avant l’évaluation finale du Gate 8. |
+Conformément au cadrage V1, les critères d’évaluation et seuils minimaux sont fixés avant les tests finaux pour éviter tout surapprentissage ou biais de confirmation :
 
-Une couverture trop faible ou des résultats insuffisants conduisent à enrichir les jeux et à conserver les décisions sensibles en revue. Aucun score cible, résultat de benchmark ou taux de déduplication sûre n’est présumé atteint par la préparation de ces fichiers.
+| Gate | Mesures | Seuil cible V1 | Règle d'arbitrage |
+| --- | --- | --- | --- |
+| **Gate 5 (Extraction)** | • Validité JSON strict<br>• Preuves textuelles (`evidence`) exactes<br>• Précision pertinence (`is_relevant`)<br>• F1-score macro-catégorie (`event_type`)<br>• F1-score sous-catégorie (`event_subtype`)<br>• Préservation des inconnus (`NULL`)<br>• Latence médiane inférence | • **100 %** conforme au schéma<br>• **100 %** de citations exactes du texte source<br>• **≥ 90 %**<br>• **≥ 85 %**<br>• **≥ 75 %**<br>• **≥ 98 %** (interdiction d'inventer des zéros)<br>• **< 5 s** par message | Tout échec de schéma ou citation inventée invalide l'extraction et bloque l'entrée dans le registre. |
+| **Gate 7 (Embeddings & Recherche)** | • Compatibilité espace vectoriel<br>• Rappel à 5 (Recall@5) sur faits liés / actualisations<br>• Rappel à 10 (Recall@10)<br>• Respect des filtres négatifs stricts<br>• Latence recherche pgvector exacte | • **100 %** même `embedding_spec_id`<br>• **≥ 85 %**<br>• **≥ 95 %**<br>• **100 %** d'exclusion des dates/lieux incompatibles<br>• **< 50 ms** par requête | Une proximité vectorielle forte ne peut jamais passer outre une contradiction spatio-temporelle explicite. |
+| **Gate 8 (Matching & Revue)** | • Précision des rapprochements automatiques<br>• Taux de fausses fusions automatiques<br>• Exactitude des bilans révisés (`UPDATE`)<br>• Charge d'orientation vers la revue<br>• Auditabilité et intégrité de décision CLI | • **≥ 99 %**<br>• **0 %** toléré en automatique<br>• **100 %** des bilans attribués aux sources, sans cumul<br>• **< 20 %** des publications après calibration<br>• **100 %** avec opérateur identifié et transaction atomique | En cas d'ambiguïté, la décision bascule obligatoirement en `REVIEW_REQUIRED`. Aucun seuil probabiliste seul ne fusionne deux faits. |
+
+Une couverture trop faible ou des résultats insuffisants sur le jeu de calibration conduisent à enrichir les jeux et à conserver les décisions sensibles en revue. Aucun score n'est présumé atteint sans mesure effective sur le jeu gelé.

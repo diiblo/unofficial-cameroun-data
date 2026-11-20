@@ -84,16 +84,20 @@ Les textes et références de messages restent locaux dans `data/private/gate1/`
 
 Les références de canaux et les textes de personnes ne sont pas recopiés dans les tests synthétiques. Les jeux privés ne sont pas anonymisés par simple placement dans ce répertoire ; leur éventuelle diffusion exige une anonymisation vérifiée.
 
+Les fixtures synthétiques anonymisées utilisables par les tests unitaires et le futur adaptateur RAW (Gate 3) sont versionnées sous `tests/fixtures/` :
+- `tests/fixtures/export_cases.json` : couvre les 27 motifs structurels identifiés (services, médias avec/sans légende, entités de texte mixtes, transferts, réponses, réactions et textes longs).
+- `tests/fixtures/edition/` : export initial (`v1_initial.json`), réimport identique (`v2_identical.json`), texte édité (`v2_edited_text.json`), mise à jour de métadonnées seules (`v2_metadata_change_only.json`) et ajout incrémental (`v2_incremental_new_message.json`).
+
 Depuis la racine du projet :
 
 ```bash
-python3 -m unittest discover -s tests/unit -p 'test_profile_telegram_export.py' -v
+python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
 python3 scripts/profile_telegram_export.py --file docs/result.json --output-dir data/private/gate1
 ```
 
 Résultat du profilage attendu pour cet export : `message_count=41804`, `sample_count=100`, `pair_suggestions=30`. Une relance identique réutilise les fichiers existants. Si une sortie diffère, notamment après un début d’annotation, la commande refuse de l’écraser : utiliser un autre `--output-dir` pour une nouvelle version.
 
-Contrôles effectués le 20 novembre 2026 : **10 tests synthétiques réussis**, relance du profilage avec sorties identiques, 100 identifiants d’échantillon uniques, références des 30 paires valides, annotations et labels toujours non renseignés. Les liens locaux des sept documents Markdown sont valides et les règles Git excluent les sources, échantillons privés et secrets tout en conservant la documentation et `.env.example`.
+Contrôles effectués le 20 novembre 2026 : **36 tests synthétiques réussis** (10 sur le profilage, 10 sur les annotations, 12 sur les paires de rapprochement, 4 sur les fixtures et scénarios d'édition), relance du profilage avec sorties identiques, 100 identifiants d’échantillon uniques, références des 30 paires valides, annotations et labels toujours non renseignés. Les liens locaux des documents Markdown sont valides et les règles Git excluent les sources, échantillons privés et secrets tout en conservant la documentation et `.env.example`.
 
 Le lecteur signale un JSON incomplet ou invalide, une entrée non objet, une clé dupliquée, une liste `messages` absente ou un élément dépassant la limite de profilage. Ces incidents doivent être examinés ; aucun résultat partiel ne vaut validation d’import.
 
@@ -106,7 +110,7 @@ Le lecteur signale un JSON incomplet ou invalide, une entrée non objet, une cl�
 - [ ] Annotations d’extraction revues par un opérateur identifié et couverture métier complétée.
 - [ ] Jeu distinct de paires annotées constitué, incluant mises à jour et faits distincts très proches.
 - [ ] Groupes d’événements et partitions calibration/évaluation fixés sans fuite.
-- [ ] Fixtures réelles anonymisées et scénarios d’édition préparés pour le futur adaptateur.
-- [ ] Objectifs chiffrés des Gates 5, 7 et 8 arrêtés avant les tests finaux.
+- [x] Fixtures réelles anonymisées et scénarios d’édition préparés pour le futur adaptateur.
+- [x] Objectifs chiffrés des Gates 5, 7 et 8 arrêtés avant les tests finaux.
 
 Le Gate 1 reste en cours tant que ces éléments ne sont pas validés. Aucun benchmark de modèle ni traitement de l’historique en base n’a été effectué à cette étape.
