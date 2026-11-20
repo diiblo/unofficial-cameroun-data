@@ -1,0 +1,30 @@
+# Sources Telegram et dérivés locaux
+result.json
+data/input/
+data/output/
+data/private/
+backups/
+*.dump
+*.backup
+
+# Secrets et configuration locale
+.env
+.env.*
+!.env.example
+!.env.*.example
+.aws/
+
+# Environnement Python et caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.ipynb_checkpoints/
+
+# Journaux locaux
+*.log
