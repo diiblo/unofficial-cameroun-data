@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Génération reproductible de fixtures synthétiques anonymisées pour Telegram Data.
+"""Génération reproductible de fixtures synthétiques pour Telegram Data.
 
-Ces fixtures reproduisent l'ensemble des formats constatés lors du profilage du Gate 1
+Ces exemples illustrent les formats constatés lors du profilage du Gate 1
 (textes simples, entités mixtes, médias, services, métadonnées, éditions)
 sans aucune donnée personnelle ni texte issu de l'export réel.
 """
@@ -9,11 +9,12 @@ sans aucune donnée personnelle ni texte issu de l'export réel.
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 
 
 def generate_export_cases() -> dict:
-    """Génère un export complet contenant les 27 motifs structurels observés."""
+    """Génère des exemples fabriqués, sans copie d'un message réel."""
     long_body = "Compte rendu détaillé de situation opérationnelle.\n" + ("Point de situation périodique. " * 140)
     messages = [
         # 1. service_create
@@ -34,8 +35,8 @@ def generate_export_cases() -> dict:
             "date": "2026-01-01T10:05:00",
             "date_unixtime": "1767261900",
             "actor": "Administrateur",
-            "action": "edit_chat_photo",
-            "photo": "(File not included)",
+            "action": "edit_group_photo",
+            "photo": "(File not included. Change data exporting settings to download.)",
             "width": 640,
             "height": 640,
             "text": "",
@@ -46,7 +47,7 @@ def generate_export_cases() -> dict:
             "type": "message",
             "date": "2026-01-01T10:30:00",
             "date_unixtime": "1767263400",
-            "photo": "(File not included)",
+            "photo": "(File not included. Change data exporting settings to download.)",
             "width": 1280,
             "height": 720,
             "text": "Accident de la circulation sur la RN1 à Hauteur du PK 45. Circulation ralentie.",
@@ -68,9 +69,8 @@ def generate_export_cases() -> dict:
             "date": "2026-01-01T11:30:00",
             "date_unixtime": "1767267000",
             "file": "(File not included)",
-            "media_type": "document",
-            "file_name": "bulletin_quotidien.pdf",
-            "mime_type": "application/pdf",
+            "file_name": "image-test.jpg",
+            "mime_type": "image/jpeg",
             "text": "Rapport quotidien de sécurité publique ci-joint.",
         },
         # 6. video_without_text
@@ -133,9 +133,8 @@ def generate_export_cases() -> dict:
             "type": "message",
             "date": "2026-01-01T14:30:00",
             "date_unixtime": "1767277800",
-            "views": 4250,
-            "forwards": 38,
-            "paid_media": {"stars": 0},
+            "price_stars": 0,
+            "is_broadcast_messages_allowed": True,
             "text": "Message d'information avec métadonnées d'audience.",
         },
         # 12. long_text
@@ -163,7 +162,7 @@ def generate_export_cases() -> dict:
                 ".\nContact : ",
                 {"type": "email", "text": "contact@securite.example.org"},
                 " ou permanence tél : ",
-                {"type": "phone", "text": "+33123456789"},
+                {"type": "phone", "text": "+00000000000"},
                 ".\nSuivi via ",
                 {"type": "mention", "text": "@secours_officiel"},
                 " et balise ",
@@ -272,13 +271,14 @@ def generate_edition_scenarios() -> dict[str, dict]:
         "messages": [msg1, msg2_v1, msg3_v1, msg4],
     }
 
-    return {
+    scenarios = {
         "v1_initial.json": v1_initial,
         "v2_identical.json": v2_identical,
         "v2_edited_text.json": v2_edited_text,
         "v2_metadata_change_only.json": v2_metadata_change_only,
         "v2_incremental_new_message.json": v2_incremental,
     }
+    return {name: deepcopy(data) for name, data in scenarios.items()}
 
 
 def write_fixtures(target_dir: Path):

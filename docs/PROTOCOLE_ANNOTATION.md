@@ -51,9 +51,9 @@ Le ratio et les effectifs restent à définir selon la couverture obtenue. Conse
 
 Les cas `UNCERTAIN` sont suivis séparément des références tranchées. Documenter leur nombre et les désaccords, plutôt que de les convertir automatiquement en doublons ou faits distincts.
 
-## Objectifs chiffrés pour les évaluations finales (Gates 5, 7 et 8)
+## Cibles proposées pour les évaluations finales des Gates 5 7 et 8
 
-Conformément au cadrage V1, les critères d’évaluation et seuils minimaux sont fixés avant les tests finaux pour éviter tout surapprentissage ou biais de confirmation :
+Les valeurs ci-dessous ont été proposées dans le commit `74e63e4`. Elles restent des cibles de travail, à confronter au diagnostic de calibration et aux jeux annotés, puis à arrêter avant toute consultation du jeu final. Leur présence ne clôt pas le critère « objectifs fixés » du Gate 1. Les règles de rejet des structures invalides, preuves inventées et vecteurs incompatibles restent obligatoires indépendamment de ces cibles.
 
 | Gate | Mesures | Seuil cible V1 | Règle d'arbitrage |
 | --- | --- | --- | --- |
@@ -61,4 +61,6 @@ Conformément au cadrage V1, les critères d’évaluation et seuils minimaux so
 | **Gate 7 (Embeddings & Recherche)** | • Compatibilité espace vectoriel<br>• Rappel à 5 (Recall@5) sur faits liés / actualisations<br>• Rappel à 10 (Recall@10)<br>• Respect des filtres négatifs stricts<br>• Latence recherche pgvector exacte | • **100 %** même `embedding_spec_id`<br>• **≥ 85 %**<br>• **≥ 95 %**<br>• **100 %** d'exclusion des dates/lieux incompatibles<br>• **< 50 ms** par requête | Une proximité vectorielle forte ne peut jamais passer outre une contradiction spatio-temporelle explicite. |
 | **Gate 8 (Matching & Revue)** | • Précision des rapprochements automatiques<br>• Taux de fausses fusions automatiques<br>• Exactitude des bilans révisés (`UPDATE`)<br>• Charge d'orientation vers la revue<br>• Auditabilité et intégrité de décision CLI | • **≥ 99 %**<br>• **0 %** toléré en automatique<br>• **100 %** des bilans attribués aux sources, sans cumul<br>• **< 20 %** des publications après calibration<br>• **100 %** avec opérateur identifié et transaction atomique | En cas d'ambiguïté, la décision bascule obligatoirement en `REVIEW_REQUIRED`. Aucun seuil probabiliste seul ne fusionne deux faits. |
 
-Une couverture trop faible ou des résultats insuffisants sur le jeu de calibration conduisent à enrichir les jeux et à conserver les décisions sensibles en revue. Aucun score n'est présumé atteint sans mesure effective sur le jeu gelé.
+Les latences de 5 secondes et 50 millisecondes sont des hypothèses à mesurer sur la machine et un volume précisés ; elles ne sont pas encore des engagements. L’orientation de moins de 20 % des publications vers la revue n’est pas un critère bloquant et ne doit jamais inciter à une fusion incertaine. Les fusions sémantiques et bilans sensibles restent soumis à la politique V1. Les filtres négatifs concernent les incompatibilités fiables : des dates ou lieux inconnus ne constituent pas un motif d’exclusion systématique.
+
+La tolérance zéro exprime une règle de décision ; observer zéro fausse fusion sur un petit jeu ne prouve pas un risque nul en exploitation. Le protocole final précisera les effectifs, les dénominateurs, la méthode d’alignement des événements multi-faits et les incertitudes. Une couverture trop faible ou des résultats insuffisants conduisent à enrichir les jeux et à conserver les décisions sensibles en revue. Aucun score n’est présumé atteint sans mesure effective sur le jeu gelé.

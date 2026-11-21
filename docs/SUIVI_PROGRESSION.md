@@ -1,6 +1,6 @@
 # Suivi de progression de Telegram Data
 
-Mis à jour le 20 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit les livrables et critères de passage ; la [checklist](CHECKLIST.md) suit les tâches réalisées et restantes. Un statut « validé » s’appuie sur des preuves adaptées au Gate ; un document d’architecture ne constitue pas une preuve de fonctionnement.
+Mis à jour le 21 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit les livrables et critères de passage ; la [checklist](CHECKLIST.md) suit les tâches réalisées et restantes. Un statut « validé » s’appuie sur des preuves adaptées au Gate ; un document d’architecture ne constitue pas une preuve de fonctionnement.
 
 | Gate | Statut | Preuves disponibles ou travail restant |
 | --- | --- | --- |
@@ -42,6 +42,12 @@ Mis à jour le 20 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit 
 - Préparation des fixtures d’export synthétiques anonymisées et des scénarios d’édition (`tests/fixtures/export_cases.json`, `tests/fixtures/edition/`) couvrant les 27 motifs structurels identifiés et 5 scénarios d’ingestion (réimport, édition de texte, modification de métadonnées, ajout incrémental), avec script générateur (`scripts/generate_fixtures.py`).
 - Fixation des objectifs chiffrés pour les évaluations finales des Gates 5, 7 et 8 dans le protocole d’annotation (100 % conformité schéma et preuves exactes, seuils F1, rappels vectoriels et tolérance zéro sur les fausses fusions automatiques).
 - Bilan des contrôles : 36 tests unitaires réussis (`tests/unit/test_fixtures.py` inclus), intégrité et anonymisation strictes des fixtures vérifiées.
+
+### 21 novembre 2026
+
+- Revue du commit `74e63e4` : 36 tests passent avant correction. Les exemples sont synthétiques, et les tests ajoutés ne suffisent pas à certifier la couverture de l’export ni l’anonymisation de sources réelles.
+- Alignement des actions de service et métadonnées de fichiers/payantes sur les formats constatés. Cibles chiffrées conservées comme propositions ; les objectifs définitifs restent à arrêter avant les tests finaux. Détails dans la [revue des fixtures](01-Revue_Fixtures.md).
+- Critères du Gate 1 rectifiés : fixtures de structures réelles et adoption des objectifs ne sont pas déclarées terminées sur la seule base d’exemples fabriqués ou de seuils non évalués.
 
 ## Règle de mise à jour
 

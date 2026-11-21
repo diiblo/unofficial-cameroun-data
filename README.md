@@ -44,6 +44,7 @@ La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kaf
 - [Protocole d’annotation](docs/PROTOCOLE_ANNOTATION.md)
 - [Annotations initiales et dossier local à revoir](docs/01-Annotations_Initiales.md)
 - [Jeu initial de rapprochement et dossier de paires à revoir](docs/01-Jeu_Rapprochement.md)
+- [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
 - [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
 - [CDC technique V4.4](docs/Telegram_Data_CDC_Technique_V4_4_Consolide.docx)
 - [Spécification des données et du contrat IA V4.4](docs/Telegram_Data_Specification_Donnees_Taxonomie_IA_V4_4_Alignee.docx)

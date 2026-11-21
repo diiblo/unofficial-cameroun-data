@@ -45,7 +45,7 @@ class FixturesValidationTests(unittest.TestCase):
         # 1. Services
         service_types = {m.get("action") for m in messages if m.get("type") == "service"}
         self.assertIn("create_channel", service_types)
-        self.assertIn("edit_chat_photo", service_types)
+        self.assertIn("edit_group_photo", service_types)
         self.assertIn("pin_message", service_types)
 
         pin_msg = next(m for m in messages if m.get("action") == "pin_message")
@@ -70,7 +70,13 @@ class FixturesValidationTests(unittest.TestCase):
         # 4. Vidéos et documents
         media_types = {m.get("media_type") for m in messages if "media_type" in m}
         self.assertIn("video_file", media_types)
-        self.assertIn("document", media_types)
+        file_other = next(m for m in messages if m["id"] == 5)
+        self.assertNotIn("media_type", file_other)
+        self.assertEqual(file_other["mime_type"], "image/jpeg")
+        paid = next(m for m in messages if m["id"] == 11)
+        self.assertEqual(paid["price_stars"], 0)
+        self.assertIs(paid["is_broadcast_messages_allowed"], True)
+        self.assertNotIn("paid_media", paid)
 
         # 5. Texte long (> 4000 caractères)
         msg12 = next(m for m in messages if m["id"] == 12)
@@ -90,10 +96,10 @@ class FixturesValidationTests(unittest.TestCase):
         self.assertTrue(expected_entities.issubset(entity_types))
         self.assertIn("COMMUNIQUÉ OFFICIEL :", text13)
         self.assertIn("contact@securite.example.org", text13)
-        self.assertIn("+33123456789", text13)
+        self.assertIn("+00000000000", text13)
 
-    def test_fixtures_are_strictly_anonymized(self):
-        """Vérifie l'absence de données réelles sensibles dans les fixtures."""
+    def test_synthetic_fixture_uses_test_channel_and_example_addresses(self):
+        """Contrôle limité : ce test ne certifie pas un anonymiseur général."""
         content = self.export_cases_path.read_text(encoding="utf-8")
         # Identifiant du canal réel exclu
         self.assertNotIn("1942777860", content)
@@ -125,7 +131,7 @@ class FixturesValidationTests(unittest.TestCase):
         self.assertNotEqual(m2_v1["text"], m2_v2["text"])
         self.assertIn("edited_unixtime", m2_v2)
         self.assertGreater(int(m2_v2["edited_unixtime"]), int(m2_v2["date_unixtime"]))
-        # Hash sémantique du texte différent
+        # Empreinte du texte seulement ; le hash sémantique RAW sera testé au Gate 3.
         h_text_v1 = hashlib.sha256(m2_v1["text"].encode()).hexdigest()
         h_text_v2 = hashlib.sha256(m2_v2["text"].encode()).hexdigest()
         self.assertNotEqual(h_text_v1, h_text_v2)
@@ -135,7 +141,7 @@ class FixturesValidationTests(unittest.TestCase):
         m3_v2 = next(m for m in v2_meta["messages"] if m["id"] == 3)
         self.assertEqual(m3_v1["text"], m3_v2["text"])
         self.assertNotEqual(m3_v1["reactions"], m3_v2["reactions"])
-        # Hash sémantique du texte inchangé
+        # Empreinte du texte inchangée, sans preuve d'idempotence SQL à ce stade.
         h3_v1 = hashlib.sha256(m3_v1["text"].encode()).hexdigest()
         h3_v2 = hashlib.sha256(m3_v2["text"].encode()).hexdigest()
         self.assertEqual(h3_v1, h3_v2)

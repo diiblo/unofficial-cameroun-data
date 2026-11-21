@@ -1,6 +1,6 @@
 # Checklist de progression de Telegram Data
 
-Mise à jour : 20 novembre 2026. Cette checklist suit les tâches du [plan global](PLAN_PROGRESSION.md). Le [journal de progression](SUIVI_PROGRESSION.md) rassemble les preuves et résultats des contrôles.
+Mise à jour : 21 novembre 2026. Cette checklist suit les tâches du [plan global](PLAN_PROGRESSION.md). Le [journal de progression](SUIVI_PROGRESSION.md) rassemble les preuves et résultats des contrôles.
 
 Une case cochée indique un livrable réalisé et vérifié. Une annotation proposée par une IA ne coche jamais la validation humaine. Un Gate est terminé lorsque tous ses critères de passage sont satisfaits.
 
@@ -53,8 +53,10 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Préparer les labels proposés des paires avec passages cibles, raisons et citations ; 32 tests réussis pour les outils du Gate 1.
 - [ ] Faire valider les paires par un opérateur identifié, corriger et traiter les désaccords.
 - [ ] Définir les groupes de faits et les partitions calibration/évaluation sans fuite.
-- [x] Préparer les fixtures réelles anonymisées et les scénarios d’édition : `tests/fixtures/export_cases.json` et `tests/fixtures/edition/`, validés par 36 tests unitaires.
-- [x] Fixer les objectifs chiffrés des Gates 5, 7 et 8 avant les tests finaux dans le [protocole d’annotation](PROTOCOLE_ANNOTATION.md).
+- [x] Préparer des fixtures synthétiques et cinq exports de scénarios d’édition sous `tests/fixtures/` ; leur contrôle ne prouve pas l’idempotence du futur import en base.
+- [ ] Ajouter des fixtures issues de structures réelles après réécriture du contenu et des identifiants.
+- [x] Consigner des cibles chiffrées proposées dans le [protocole d’annotation](PROTOCOLE_ANNOTATION.md).
+- [ ] Arrêter les critères des Gates 5, 7 et 8 après diagnostic de calibration et avant les tests finaux.
 - [ ] Valider le Gate 1 avec les preuves de la [fiche d’exploration](01-Exploration_Source.md).
 
 ## Gate 2 Socle technique
