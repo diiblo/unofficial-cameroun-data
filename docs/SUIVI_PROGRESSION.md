@@ -5,7 +5,7 @@ Mis à jour le 21 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit 
 | Gate | Statut | Preuves disponibles ou travail restant |
 | --- | --- | --- |
 | 0 — Cadrage | **Validé pour le cadrage documentaire** | [Cadrage et contrôle de sortie](00-Cadrage.md), [ADR 0001](adr/0001-architecture-v1.md), [README](../README.md), plan et suivi. Les écarts documentaires sont consignés. |
-| 1 — Source et jeux annotés | **En cours** | [Profilage de 41 804 messages](01-Exploration_Source.md), [100 brouillons d’extraction](01-Annotations_Initiales.md), [jeu distinct de 30 paires proposées](01-Jeu_Rapprochement.md), [protocole et objectifs d’évaluation](PROTOCOLE_ANNOTATION.md) et fixtures d'édition (`tests/fixtures/`). Revue humaine, couverture métier, enrichissement des paires et partitions restent à valider. |
+| 1 — Source et jeux annotés | **En cours** | [Profilage](01-Exploration_Source.md), [100 brouillons d’extraction](01-Annotations_Initiales.md), [30 paires proposées](01-Jeu_Rapprochement.md), [cibles à confirmer](PROTOCOLE_ANNOTATION.md) et [fixtures de sources réécrites et d’édition](01-Fixtures_Sources.md). Revue humaine, couverture métier, enrichissement des paires, partitions et critères définitifs restent à valider. |
 | 2 — Socle technique | À faire | Prérequis Git réalisé : dépôt local sur `main` et exclusions vérifiées. Restent le démarrage Compose, l’accès au moteur Docker et à Ollama, les extensions SQL, images et dépendances verrouillées. |
 | 3 — Ingestion RAW | À faire | Import progressif, identité de canal, réimport et éditions. |
 | 4 — Jobs et reprise | À faire | File durable, étapes, leases, idempotence et reprise après panne. |
@@ -48,6 +48,10 @@ Mis à jour le 21 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit 
 - Revue du commit `74e63e4` : 36 tests passent avant correction. Les exemples sont synthétiques, et les tests ajoutés ne suffisent pas à certifier la couverture de l’export ni l’anonymisation de sources réelles.
 - Alignement des actions de service et métadonnées de fichiers/payantes sur les formats constatés. Cibles chiffrées conservées comme propositions ; les objectifs définitifs restent à arrêter avant les tests finaux. Détails dans la [revue des fixtures](01-Revue_Fixtures.md).
 - Critères du Gate 1 rectifiés : fixtures de structures réelles et adoption des objectifs ne sont pas déclarées terminées sur la seule base d’exemples fabriqués ou de seuils non évalués.
+
+- Complément de la revue : 23 structures de messages réels réécrites, 27 motifs référencés dans un manifeste et correspondance d’origine conservée sous `data/private/`. Les clés et types ont été comparés aux sources avant versionnement ; une relance de génération est identique.
+- Ajout de deux exports pour une édition de destination de lien sans changement du texte visible. Les tests des fixtures sont distingués des futurs tests d’ingestion transactionnelle et d’idempotence.
+- Bilan de cette étape : 46 tests réussis. La revue humaine, les partitions et l’adoption des cibles de qualité restent ouvertes. Détails dans la [fiche des fixtures sources](01-Fixtures_Sources.md).
 
 ## Règle de mise à jour
 

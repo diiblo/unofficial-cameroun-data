@@ -186,7 +186,7 @@ def generate_export_cases() -> dict:
 
 
 def generate_edition_scenarios() -> dict[str, dict]:
-    """Génère les exports pour les 5 scénarios d'ingestion et d'édition."""
+    """Génère des exports comparables pour préparer les tests d'ingestion."""
     channel_id = 999999999
 
     msg1 = {
@@ -271,12 +271,29 @@ def generate_edition_scenarios() -> dict[str, dict]:
         "messages": [msg1, msg2_v1, msg3_v1, msg4],
     }
 
+    # Le texte affiché reste identique lorsque seule la destination du lien change.
+    # Ce cas empêche de réduire l'identité d'une révision au hash du texte seul.
+    link_initial = deepcopy(v1_initial)
+    link_message = link_initial["messages"][1]
+    link_message["text"] = ["Rapport de test : ", {
+        "type": "text_link", "text": "Voir le rapport", "href": "https://fixture.invalid/version-1"}]
+    link_message["text_entities"] = [{"type": "plain", "text": "Rapport de test : "},
+                                      deepcopy(link_message["text"][1])]
+    link_edited = deepcopy(link_initial)
+    changed_link = link_edited["messages"][1]
+    changed_link["text"][1]["href"] = "https://fixture.invalid/version-2"
+    changed_link["text_entities"][1]["href"] = "https://fixture.invalid/version-2"
+    changed_link["edited"] = "2026-01-10T10:00:00"
+    changed_link["edited_unixtime"] = "1768039200"
+
     scenarios = {
         "v1_initial.json": v1_initial,
         "v2_identical.json": v2_identical,
         "v2_edited_text.json": v2_edited_text,
         "v2_metadata_change_only.json": v2_metadata_change_only,
         "v2_incremental_new_message.json": v2_incremental,
+        "v1_link.json": link_initial,
+        "v2_edited_link.json": link_edited,
     }
     return {name: deepcopy(data) for name, data in scenarios.items()}
 

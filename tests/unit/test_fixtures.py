@@ -12,6 +12,9 @@ PROFILE_SCRIPT = SCRIPTS / "profile_telegram_export.py"
 SPEC = importlib.util.spec_from_file_location("profile_telegram_export", PROFILE_SCRIPT)
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
+GENERATOR_SPEC = importlib.util.spec_from_file_location("generate_fixtures", SCRIPTS / "generate_fixtures.py")
+GENERATOR = importlib.util.module_from_spec(GENERATOR_SPEC)
+GENERATOR_SPEC.loader.exec_module(GENERATOR)
 
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -105,6 +108,22 @@ class FixturesValidationTests(unittest.TestCase):
         self.assertNotIn("1942777860", content)
         # Pas d'emails réels
         self.assertIn("example.org", content)
+
+    def test_link_destination_edit_cannot_be_detected_by_visible_text_only(self):
+        initial = json.loads((self.edition_dir / "v1_link.json").read_text())
+        edited = json.loads((self.edition_dir / "v2_edited_link.json").read_text())
+        before = initial["messages"][1]
+        after = edited["messages"][1]
+        self.assertEqual(before["id"], after["id"])
+        self.assertEqual(MODULE.extract_text(before), MODULE.extract_text(after))
+        self.assertNotEqual(before["text"][1]["href"], after["text"][1]["href"])
+        self.assertNotEqual(before["text_entities"], after["text_entities"])
+
+    def test_revision_templates_do_not_share_mutable_payloads(self):
+        scenarios = GENERATOR.generate_edition_scenarios()
+        scenarios["v2_identical.json"]["messages"][1]["reactions"][0]["count"] = 900
+        self.assertEqual(scenarios["v1_initial.json"]["messages"][1]["reactions"][0]["count"], 2)
+        self.assertEqual(scenarios["v2_edited_text.json"]["messages"][1]["reactions"][0]["count"], 2)
 
     def test_edition_scenarios(self):
         v1_path = self.edition_dir / "v1_initial.json"

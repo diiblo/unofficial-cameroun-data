@@ -1,0 +1,1580 @@
+{
+  "name": "Canal de test réécrit",
+  "type": "public_channel",
+  "id": 900000001,
+  "messages": [
+    {
+      "id": 1001,
+      "type": "service",
+      "date": "2024-01-15T11:01:00",
+      "date_unixtime": "1705312860",
+      "actor": "Auteur de test",
+      "actor_id": "channel900000001",
+      "action": "create_channel",
+      "title": "Auteur de test",
+      "text": "",
+      "text_entities": []
+    },
+    {
+      "id": 1002,
+      "type": "service",
+      "date": "2024-07-15T12:02:00",
+      "date_unixtime": "1721037720",
+      "actor": "Auteur de test",
+      "actor_id": "channel900000001",
+      "action": "edit_group_photo",
+      "photo": "(File not included. Change data exporting settings to download.)",
+      "photo_file_size": 1,
+      "width": 1,
+      "height": 1,
+      "text": "",
+      "text_entities": []
+    },
+    {
+      "id": 1003,
+      "type": "message",
+      "date": "2024-01-15T11:03:00",
+      "date_unixtime": "1705312980",
+      "edited": "2024-01-15T11:04:00",
+      "edited_unixtime": "1705313040",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "photo": "(File not included. Change data exporting settings to download.)",
+      "photo_file_size": 1,
+      "width": 1,
+      "height": 1,
+      "text": "Texte synthétique é🧪 « cité ».\n",
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1004,
+      "type": "message",
+      "date": "2024-07-15T12:04:00",
+      "date_unixtime": "1721037840",
+      "edited": "2024-07-15T12:05:00",
+      "edited_unixtime": "1721037900",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "author": "Auteur de test",
+      "photo": "(File not included. Change data exporting settings to download.)",
+      "photo_file_size": 1,
+      "width": 1,
+      "height": 1,
+      "text": "Texte synthétique é🧪 « cité ».\n",
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1005,
+      "type": "message",
+      "date": "2024-01-15T11:05:00",
+      "date_unixtime": "1705313100",
+      "edited": "2024-01-15T11:06:00",
+      "edited_unixtime": "1705313160",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "author": "Auteur de test",
+      "file": "(File not included. Change data exporting settings to download.)",
+      "file_name": "media-fixture.jpg",
+      "file_size": 1,
+      "thumbnail": "(File not included. Change data exporting settings to download.)",
+      "thumbnail_file_size": 1,
+      "mime_type": "image/jpeg",
+      "width": 1,
+      "height": 1,
+      "text": "Texte synthétique é🧪 « cité ».\n",
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1006,
+      "type": "message",
+      "date": "2024-07-15T12:06:00",
+      "date_unixtime": "1721037960",
+      "edited": "2024-07-15T12:07:00",
+      "edited_unixtime": "1721038020",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "author": "Auteur de test",
+      "file": "(File not included. Change data exporting settings to download.)",
+      "file_name": "media-fixture.jpg",
+      "file_size": 1,
+      "thumbnail": "(File not included. Change data exporting settings to download.)",
+      "thumbnail_file_size": 1,
+      "mime_type": "image/jpeg",
+      "width": 1,
+      "height": 1,
+      "text": [
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "email",
+          "text": "contact@fixture.invalid"
+        },
+        "Texte synthétique é🧪 « cité ».\n"
+      ],
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "email",
+          "text": "contact@fixture.invalid"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1007,
+      "type": "message",
+      "date": "2024-01-15T11:07:00",
+      "date_unixtime": "1705313220",
+      "edited": "2024-01-15T11:08:00",
+      "edited_unixtime": "1705313280",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "author": "Auteur de test",
+      "file": "(File not included. Change data exporting settings to download.)",
+      "file_name": "media-fixture.jpg",
+      "file_size": 1,
+      "thumbnail": "(File not included. Change data exporting settings to download.)",
+      "thumbnail_file_size": 1,
+      "media_type": "video_file",
+      "mime_type": "video/mp4",
+      "duration_seconds": 1,
+      "width": 1,
+      "height": 1,
+      "text": "",
+      "text_entities": []
+    },
+    {
+      "id": 1008,
+      "type": "message",
+      "date": "2024-07-15T12:08:00",
+      "date_unixtime": "1721038080",
+      "edited": "2024-07-15T12:09:00",
+      "edited_unixtime": "1721038140",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "author": "Auteur de test",
+      "file": "(File not included. Change data exporting settings to download.)",
+      "file_name": "media-fixture.jpg",
+      "file_size": 1,
+      "thumbnail": "(File not included. Change data exporting settings to download.)",
+      "thumbnail_file_size": 1,
+      "media_type": "video_file",
+      "mime_type": "video/mp4",
+      "duration_seconds": 1,
+      "width": 1,
+      "height": 1,
+      "text": "Texte synthétique é🧪 « cité ».\n",
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1009,
+      "type": "message",
+      "date": "2024-01-15T11:09:00",
+      "date_unixtime": "1705313340",
+      "edited": "2024-01-15T11:10:00",
+      "edited_unixtime": "1705313400",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "author": "Auteur de test",
+      "photo": "(File not included. Change data exporting settings to download.)",
+      "photo_file_size": 1,
+      "width": 1,
+      "height": 1,
+      "text": [
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        "Texte synthétique é🧪 « cité ».\n"
+      ],
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1010,
+      "type": "message",
+      "date": "2024-07-15T12:10:00",
+      "date_unixtime": "1721038200",
+      "edited": "2024-07-15T12:11:00",
+      "edited_unixtime": "1721038260",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "author": "Auteur de test",
+      "file": "(File not included. Change data exporting settings to download.)",
+      "file_name": "media-fixture.jpg",
+      "file_size": 1,
+      "thumbnail": "(File not included. Change data exporting settings to download.)",
+      "thumbnail_file_size": 1,
+      "media_type": "video_file",
+      "mime_type": "video/mp4",
+      "duration_seconds": 1,
+      "width": 1,
+      "height": 1,
+      "text": [
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "mention",
+          "text": "@fixture_test"
+        },
+        "Texte synthétique é🧪 « cité ».\n"
+      ],
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "mention",
+          "text": "@fixture_test"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1011,
+      "type": "service",
+      "date": "2024-01-15T11:11:00",
+      "date_unixtime": "1705313460",
+      "actor": "Auteur de test",
+      "actor_id": "channel900000001",
+      "action": "pin_message",
+      "message_id": 880000001,
+      "text": "",
+      "text_entities": []
+    },
+    {
+      "id": 1012,
+      "type": "message",
+      "date": "2024-07-15T12:12:00",
+      "date_unixtime": "1721038320",
+      "edited": "2024-07-15T12:13:00",
+      "edited_unixtime": "1721038380",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "author": "Auteur de test",
+      "photo": "(File not included. Change data exporting settings to download.)",
+      "photo_file_size": 1,
+      "width": 1,
+      "height": 1,
+      "text": [
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "phone",
+          "text": "+00000000000"
+        },
+        "Texte synthétique é🧪 « cité ».\n"
+      ],
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "phone",
+          "text": "+00000000000"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1013,
+      "type": "message",
+      "date": "2024-01-15T11:13:00",
+      "date_unixtime": "1705313580",
+      "edited": "2024-01-15T11:14:00",
+      "edited_unixtime": "1705313640",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "author": "Auteur de test",
+      "photo": "(File not included. Change data exporting settings to download.)",
+      "photo_file_size": 1,
+      "width": 1,
+      "height": 1,
+      "text": [
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "hashtag",
+          "text": "#FixtureTest"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "hashtag",
+          "text": "#FixtureTest"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "hashtag",
+          "text": "#FixtureTest"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "hashtag",
+          "text": "#FixtureTest"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "hashtag",
+          "text": "#FixtureTest"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "mention",
+          "text": "@fixture_test"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "mention",
+          "text": "@fixture_test"
+        },
+        "Texte synthétique é🧪 « cité ».\n"
+      ],
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "hashtag",
+          "text": "#FixtureTest"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "hashtag",
+          "text": "#FixtureTest"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "hashtag",
+          "text": "#FixtureTest"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "hashtag",
+          "text": "#FixtureTest"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "hashtag",
+          "text": "#FixtureTest"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "mention",
+          "text": "@fixture_test"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "mention",
+          "text": "@fixture_test"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1014,
+      "type": "message",
+      "date": "2024-07-15T12:14:00",
+      "date_unixtime": "1721038440",
+      "edited": "2024-07-15T12:15:00",
+      "edited_unixtime": "1721038500",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "author": "Auteur de test",
+      "photo": "(File not included. Change data exporting settings to download.)",
+      "photo_file_size": 1,
+      "width": 1,
+      "height": 1,
+      "text": [
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "bot_command",
+          "text": "/fixture_test"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "email",
+          "text": "contact@fixture.invalid"
+        },
+        "Texte synthétique é🧪 « cité ».\n"
+      ],
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "bot_command",
+          "text": "/fixture_test"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "email",
+          "text": "contact@fixture.invalid"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1015,
+      "type": "message",
+      "date": "2024-01-15T11:15:00",
+      "date_unixtime": "1705313700",
+      "edited": "2024-01-15T11:16:00",
+      "edited_unixtime": "1705313760",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "author": "Auteur de test",
+      "photo": "(File not included. Change data exporting settings to download.)",
+      "photo_file_size": 1,
+      "width": 1,
+      "height": 1,
+      "text": [
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "bold",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        "Texte synthétique é🧪 « cité ».\n"
+      ],
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "bold",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1016,
+      "type": "message",
+      "date": "2024-07-15T12:16:00",
+      "date_unixtime": "1721038560",
+      "edited": "2024-07-15T12:17:00",
+      "edited_unixtime": "1721038620",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "text": "Texte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité »",
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité ».\nTexte synthétique é🧪 « cité »"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1017,
+      "type": "message",
+      "date": "2024-01-15T11:17:00",
+      "date_unixtime": "1705313820",
+      "edited": "2024-01-15T11:18:00",
+      "edited_unixtime": "1705313880",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "reply_to_message_id": 880000001,
+      "text": "Texte synthétique é🧪 « cité ».\n",
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1018,
+      "type": "message",
+      "date": "2024-07-15T12:18:00",
+      "date_unixtime": "1721038680",
+      "edited": "2024-07-15T12:19:00",
+      "edited_unixtime": "1721038740",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "text": [
+        {
+          "type": "bold",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "text_link",
+          "text": "Texte synthétique é🧪 « cité ».\n",
+          "href": "https://fixture.invalid/details"
+        },
+        {
+          "type": "text_link",
+          "text": "Texte synthétique é🧪 « cité ».\n",
+          "href": "https://fixture.invalid/details"
+        },
+        "Texte synthétique é🧪 « cité ».\n"
+      ],
+      "text_entities": [
+        {
+          "type": "bold",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "text_link",
+          "text": "Texte synthétique é🧪 « cité ».\n",
+          "href": "https://fixture.invalid/details"
+        },
+        {
+          "type": "text_link",
+          "text": "Texte synthétique é🧪 « cité ».\n",
+          "href": "https://fixture.invalid/details"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1019,
+      "type": "message",
+      "date": "2024-01-15T11:19:00",
+      "date_unixtime": "1705313940",
+      "edited": "2024-01-15T11:20:00",
+      "edited_unixtime": "1705314000",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "text": [
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "code",
+          "text": "CODE_TEST"
+        },
+        "Texte synthétique é🧪 « cité ».\n"
+      ],
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "code",
+          "text": "CODE_TEST"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1020,
+      "type": "message",
+      "date": "2024-07-15T12:20:00",
+      "date_unixtime": "1721038800",
+      "edited": "2024-07-15T12:21:00",
+      "edited_unixtime": "1721038860",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "forwarded_from": "Auteur de test",
+      "forwarded_from_id": "channel900000002",
+      "file": "(File not included. Change data exporting settings to download.)",
+      "file_size": 1,
+      "thumbnail": "(File not included. Change data exporting settings to download.)",
+      "thumbnail_file_size": 1,
+      "media_type": "video_file",
+      "mime_type": "video/mp4",
+      "duration_seconds": 1,
+      "width": 1,
+      "height": 1,
+      "text": [
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        ""
+      ],
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        {
+          "type": "plain",
+          "text": ""
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1021,
+      "type": "message",
+      "date": "2024-01-15T11:21:00",
+      "date_unixtime": "1705314060",
+      "edited": "2024-01-15T11:22:00",
+      "edited_unixtime": "1705314120",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "file": "(File not included. Change data exporting settings to download.)",
+      "file_size": 1,
+      "thumbnail": "(File not included. Change data exporting settings to download.)",
+      "thumbnail_file_size": 1,
+      "media_type": "video_file",
+      "mime_type": "video/mp4",
+      "duration_seconds": 1,
+      "width": 1,
+      "height": 1,
+      "text": [
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "italic",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        ""
+      ],
+      "text_entities": [
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "italic",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        {
+          "type": "plain",
+          "text": ""
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    },
+    {
+      "id": 1022,
+      "type": "service",
+      "date": "2024-07-15T12:22:00",
+      "date_unixtime": "1721038920",
+      "actor": "Auteur de test",
+      "actor_id": "channel900000001",
+      "action": "paid_messages_price_change",
+      "price_stars": 0,
+      "is_broadcast_messages_allowed": false,
+      "text": "",
+      "text_entities": []
+    },
+    {
+      "id": 1023,
+      "type": "message",
+      "date": "2024-01-15T11:23:00",
+      "date_unixtime": "1705314180",
+      "edited": "2024-01-15T11:24:00",
+      "edited_unixtime": "1705314240",
+      "from": "Auteur de test",
+      "from_id": "channel900000001",
+      "text": [
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        "Texte synthétique é🧪 « cité ».\n",
+        {
+          "type": "pre",
+          "text": "ligne de test\n",
+          "language": "text"
+        },
+        ""
+      ],
+      "text_entities": [
+        {
+          "type": "link",
+          "text": "https://fixture.invalid/info"
+        },
+        {
+          "type": "plain",
+          "text": "Texte synthétique é🧪 « cité ».\n"
+        },
+        {
+          "type": "pre",
+          "text": "ligne de test\n",
+          "language": "text"
+        },
+        {
+          "type": "plain",
+          "text": ""
+        }
+      ],
+      "reactions": [
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        },
+        {
+          "type": "emoji",
+          "count": 1,
+          "emoji": "🧪"
+        }
+      ]
+    }
+  ]
+}

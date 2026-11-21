@@ -45,12 +45,13 @@ La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kaf
 - [Annotations initiales et dossier local à revoir](docs/01-Annotations_Initiales.md)
 - [Jeu initial de rapprochement et dossier de paires à revoir](docs/01-Jeu_Rapprochement.md)
 - [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
+- [Fixtures de structures réelles et scénarios d’édition](docs/01-Fixtures_Sources.md)
 - [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
 - [CDC technique V4.4](docs/Telegram_Data_CDC_Technique_V4_4_Consolide.docx)
 - [Spécification des données et du contrat IA V4.4](docs/Telegram_Data_Specification_Donnees_Taxonomie_IA_V4_4_Alignee.docx)
 
 ## État du projet
 
-Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages ; 100 brouillons d’extraction et un jeu distinct de 30 paires de rapprochement sont préparés. Les annotations restent à valider humainement, dont neuf messages à arbitrer et quatre paires incertaines. La suite de 32 tests contrôle les outils du Gate 1. Les commandes applicatives `telegram-data`, les migrations, les conteneurs et les modèles restent à implémenter ou à tester ; aucune procédure de démarrage applicative n’est encore validée.
+Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages ; 100 brouillons d’extraction et un jeu distinct de 30 paires de rapprochement sont préparés. Les annotations restent à valider humainement, dont neuf messages à arbitrer et quatre paires incertaines. Des fixtures de formats réels réécrits et d’édition complètent la suite de 46 tests du Gate 1. Les commandes applicatives `telegram-data`, les migrations, les conteneurs et les modèles restent à implémenter ou à tester ; aucune procédure de démarrage applicative n’est encore validée.
 
 Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore`. Les fichiers d’export Telegram sont aussi exclus des futurs contextes de build par `.dockerignore`.

@@ -84,10 +84,12 @@ Les textes et références de messages restent locaux dans `data/private/gate1/`
 
 Les références de canaux et les textes de personnes ne sont pas recopiés dans les tests synthétiques. Les jeux privés ne sont pas anonymisés par simple placement dans ce répertoire ; leur éventuelle diffusion exige une anonymisation vérifiée.
 
-Les exemples synthétiques utilisables par les tests unitaires et le futur adaptateur RAW (Gate 3) sont versionnés sous `tests/fixtures/`. Ils sont fabriqués, sans copie de messages de l’export ; ils ne constituent pas encore les fixtures réelles anonymisées exigées au Gate 1.
+Les exemples synthétiques utilisables par les tests unitaires et le futur adaptateur RAW (Gate 3) sont versionnés sous `tests/fixtures/`. Ils sont fabriqués, sans copie de messages de l’export, et sont maintenant complétés par des [fixtures dérivées des structures réelles puis réécrites](01-Fixtures_Sources.md).
 
 - `tests/fixtures/export_cases.json` : illustre services, médias avec/sans légende, entités de texte mixtes, transferts, réponses, réactions et textes longs. La couverture des 27 motifs n’est pas démontrée par le simple nombre d’exemples.
 - `tests/fixtures/edition/` : export initial (`v1_initial.json`), réimport identique (`v2_identical.json`), texte édité (`v2_edited_text.json`), mise à jour de métadonnées seules (`v2_metadata_change_only.json`) et ajout incrémental (`v2_incremental_new_message.json`).
+- `tests/fixtures/edition/v1_link.json` et `v2_edited_link.json` : destination d’un lien modifiée sans changement du texte affiché.
+- `tests/fixtures/source_shapes/` : 23 messages aux structures conservées, toutes valeurs de contenu réécrites, et manifeste des 27 motifs couverts ; provenance originale privée.
 
 Depuis la racine du projet :
 
@@ -111,7 +113,7 @@ Le lecteur signale un JSON incomplet ou invalide, une entrée non objet, une cl�
 - [ ] Annotations d’extraction revues par un opérateur identifié et couverture métier complétée.
 - [ ] Jeu distinct de paires annotées constitué, incluant mises à jour et faits distincts très proches.
 - [ ] Groupes d’événements et partitions calibration/évaluation fixés sans fuite.
-- [ ] Fixtures réelles anonymisées complétant les scénarios synthétiques pour le futur adaptateur.
+- [x] Fixtures dérivées de structures réelles et réécrites, complétant les scénarios synthétiques ; voir la [fiche des fixtures](01-Fixtures_Sources.md).
 - [ ] Objectifs chiffrés des Gates 5, 7 et 8 arrêtés avant les tests finaux ; les valeurs proposées restent à confirmer.
 
 Le Gate 1 reste en cours tant que ces éléments ne sont pas validés. Aucun benchmark de modèle ni traitement de l’historique en base n’a été effectué à cette étape.
