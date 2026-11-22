@@ -2,6 +2,8 @@
 
 Date : 20 novembre 2026. État : 100 brouillons IA préparés et contrôlés techniquement ; aucune validation humaine. Le Gate 1 reste en cours.
 
+Cette fiche décrit la préparation initiale. La [revue du 22 novembre](01-Revue_Humaine.md) a depuis enregistré 85 annotations validées et 15 restant à terminer dans une version distincte.
+
 ## Résultat de la préparation
 
 Les propositions d’annotation couvrent les 100 messages de l’échantillon initial, qui reste inchangé. Chaque brouillon conserve le lien à sa source, les champs du contrat d’extraction, des citations exactes et les points à revoir. Les cas non tranchés gardent `is_relevant=null` et `events=null` ; ils ne sont pas assimilés aux messages sans événement.

@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Étape active : Gate 1 — jeux d’extraction et de rapprochement préparés ; revue humaine et autres critères du Gate à finaliser.**
+**Étape active : Gate 1 — 85 annotations et 3 paires validées humainement ; revue restante et autres critères du Gate à finaliser.**
 
 ## Vue des Gates
 
@@ -47,11 +47,13 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Écrire le [protocole d’annotation](PROTOCOLE_ANNOTATION.md).
 - [x] Préparer les annotations d’extraction proposées, avec preuves, dans un fichier distinct de l’échantillon initial : [100 brouillons](01-Annotations_Initiales.md), dont 9 cas à arbitrer.
 - [x] Contrôler leur structure, leur lien aux sources et leurs citations exactes ; 20 tests réussis pour le profilage et les annotations.
+- [x] Intégrer la [revue humaine de `diiblo`](01-Revue_Humaine.md) dans une nouvelle version privée : 85 annotations validées, commentaires et décisions en attente conservés.
 - [ ] Faire revoir les annotations par un opérateur identifié et conserver les corrections.
 - [ ] Compléter la couverture des catégories, régions, périodes et récits multi-faits.
 - [x] Constituer un premier [jeu distinct de 30 paires](01-Jeu_Rapprochement.md), incluant mêmes faits, actualisations, faits distincts proches et incertitudes, à enrichir après revue.
 - [x] Préparer les labels proposés des paires avec passages cibles, raisons et citations ; 32 tests réussis pour les outils du Gate 1.
 - [x] Enregistrer deux décisions humaines attribuées à `diiblo` (`match-001` et `match-026`) ; la revue des autres paires reste ouverte.
+- [x] Contrôler les validations humaines, corriger les preuves de `match-026` et intégrer `match-028` ; 3 paires validées, 27 restantes et 56 tests réussis.
 - [ ] Faire valider les paires par un opérateur identifié, corriger et traiter les désaccords.
 - [ ] Définir les groupes de faits et les partitions calibration/évaluation sans fuite.
 - [x] Préparer des fixtures synthétiques et sept exports de scénarios d’édition sous `tests/fixtures/` ; leur contrôle ne prouve pas l’idempotence du futur import en base.

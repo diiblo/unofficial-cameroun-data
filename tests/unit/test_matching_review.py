@@ -107,6 +107,23 @@ class MatchingReviewTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "proposition IA"):
             self.validate()
 
+    def test_review_accepts_attributed_human_decision_and_counts_statuses(self):
+        self.pairs[0].update(status="VALIDATED", annotation_method="HUMAN_REVIEWED", annotator_id="operator-test")
+        result = MODULE.validate_pairs(self.pairs, self.messages[:2], allow_human=True)
+        self.assertEqual(result["human_validations"], 1)
+        self.assertEqual(result["drafts"], 0)
+        for actor in (None, "", "   "):
+            self.pairs[0]["annotator_id"] = actor
+            with self.assertRaisesRegex(ValueError, "non attribuée"):
+                MODULE.validate_pairs(self.pairs, self.messages[:2], allow_human=True)
+
+    def test_reviewed_update_still_requires_exact_source_quotes(self):
+        self.update_pair()
+        self.pairs[0].update(status="VALIDATED", annotation_method="HUMAN_REVIEWED", annotator_id="operator-test")
+        self.pairs[0]["changes"][0]["before_quote"] = "Suspect non identifié"
+        with self.assertRaisesRegex(ValueError, "preuve de changement"):
+            MODULE.validate_pairs(self.pairs, self.messages[:2], allow_human=True)
+
     def test_tampered_message_hash_is_rejected(self):
         self.messages[0]["raw_text"] += " Modification."
         with self.assertRaisesRegex(ValueError, "Empreinte"):

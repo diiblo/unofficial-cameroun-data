@@ -5,7 +5,7 @@ Mis à jour le 22 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit 
 | Gate | Statut | Preuves disponibles ou travail restant |
 | --- | --- | --- |
 | 0 — Cadrage | **Validé pour le cadrage documentaire** | [Cadrage et contrôle de sortie](00-Cadrage.md), [ADR 0001](adr/0001-architecture-v1.md), [README](../README.md), plan et suivi. Les écarts documentaires sont consignés. |
-| 1 — Source et jeux annotés | **En cours** | [Profilage](01-Exploration_Source.md), [100 brouillons d’extraction](01-Annotations_Initiales.md), [30 paires proposées](01-Jeu_Rapprochement.md), [cibles à confirmer](PROTOCOLE_ANNOTATION.md) et [fixtures de sources réécrites et d’édition](01-Fixtures_Sources.md). Deux décisions de paires sont validées par `diiblo`; revue humaine complète, couverture métier, partitions et critères définitifs restent à valider. |
+| 1 — Source et jeux annotés | **En cours** | [Profilage](01-Exploration_Source.md), [jeux initiaux](01-Annotations_Initiales.md), [rapprochement](01-Jeu_Rapprochement.md), [revue humaine](01-Revue_Humaine.md), [cibles à confirmer](PROTOCOLE_ANNOTATION.md) et [fixtures](01-Fixtures_Sources.md). 85 annotations et 3 paires validées par `diiblo` ; revue restante, couverture métier, partitions et critères définitifs à finaliser. |
 | 2 — Socle technique | À faire | Prérequis Git réalisé : dépôt local sur `main` et exclusions vérifiées. Restent le démarrage Compose, l’accès au moteur Docker et à Ollama, les extensions SQL, images et dépendances verrouillées. |
 | 3 — Ingestion RAW | À faire | Import progressif, identité de canal, réimport et éditions. |
 | 4 — Jobs et reprise | À faire | File durable, étapes, leases, idempotence et reprise après panne. |
@@ -57,6 +57,10 @@ Mis à jour le 22 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit 
 
 - Revue humaine partielle attribuée à `diiblo` : `match-001` est confirmé comme `SAME_EVENT` (suite du même récit) et `match-026` est corrigé en `UPDATE` (arrestation ultérieure du même suspect après l’homicide).
 - Les deux décisions sont enregistrées dans le brouillon privé de rapprochement ; les autres paires et les annotations d’extraction restent en attente de normalisation et de validation.
+- Intégration des commentaires de `diiblo` dans une nouvelle version privée avec empreintes des entrées et registre des décisions : 85 annotations validées (23 pertinentes, 62 exclues), 15 annotations en attente, 3 paires validées et 27 en attente. Les rapports originaux sont conservés.
+- Réparation du contrôle de l’étape précédente : deux citations ajoutées à `match-026` étaient absentes de ses sources, et le bilan technique était périmé. Les preuves exactes et le calcul des statuts sont corrigés ; le préparateur IA reste distinct du contrôle des versions relues.
+- Demandes `UPDATE` des paires `027`, `029` et `030` conservées dans le registre, en attente d’un lien sourcé ou d’une précision du fait ciblé. Les labels inchangés des 24 autres paires ne constituent pas une validation.
+- Contrôles : 56 tests réussis, rapports comparés aux sources et propositions initiales, sorties reproductibles, données privées exclues de Git et liens documentaires vérifiés. La [fiche de revue humaine](01-Revue_Humaine.md) précise les points métier restants.
 
 ## Règle de mise à jour
 

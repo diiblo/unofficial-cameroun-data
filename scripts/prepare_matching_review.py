@@ -39,7 +39,7 @@ class Components:
         self.parents[self.find(right)] = self.find(left)
 
 
-def validate_pairs(pairs: list, messages: list) -> dict:
+def validate_pairs(pairs: list, messages: list, *, allow_human: bool = False) -> dict:
     require(isinstance(pairs, list) and bool(pairs), "Liste de paires vide ou invalide")
     require(isinstance(messages, list), "Sources non listées")
     sources = {}
@@ -56,7 +56,7 @@ def validate_pairs(pairs: list, messages: list) -> dict:
     seen_ids, seen_pairs, used = set(), set(), set()
     same_facts, partition_groups = Components(), Components()
     distinct, splits = [], []
-    counts = Counter()
+    counts, statuses = Counter(), Counter()
     for pair in pairs:
         require(isinstance(pair, dict), "Paire non objet")
         pair_id = pair.get("pair_id")
@@ -65,8 +65,15 @@ def validate_pairs(pairs: list, messages: list) -> dict:
         seen_ids.add(pair_id)
         label = pair.get("proposed_label")
         require(isinstance(label, str) and label in LABELS, f"{pair_id}: label inconnu")
-        require(pair.get("status") == "DRAFT" and pair.get("annotation_method") == "AI_PROPOSED"
-                and pair.get("annotator_id") is None, f"{pair_id}: seule une proposition IA est attendue")
+        status = pair.get("status")
+        if allow_human and status == "VALIDATED":
+            require(pair.get("annotation_method") == "HUMAN_REVIEWED"
+                    and isinstance(pair.get("annotator_id"), str) and bool(pair["annotator_id"].strip()),
+                    f"{pair_id}: validation humaine non attribuée")
+        else:
+            require(status == "DRAFT" and pair.get("annotation_method") == "AI_PROPOSED"
+                    and pair.get("annotator_id") is None, f"{pair_id}: seule une proposition IA est attendue")
+        statuses[status] += 1
         require(isinstance(pair.get("reason"), str) and bool(pair["reason"].strip()), f"{pair_id}: motif absent")
         flags = pair.get("review_flags")
         require(isinstance(flags, list) and all(isinstance(flag, str) and bool(flag) for flag in flags),
@@ -128,7 +135,7 @@ def validate_pairs(pairs: list, messages: list) -> dict:
             assigned[component] = split
     require(used == set(sources), "Sources absentes des paires ou paires sans source")
     return {"pairs": len(pairs), "source_messages": len(sources), "labels": dict(sorted(counts.items())),
-            "drafts": len(pairs), "human_validations": 0,
+            "drafts": statuses["DRAFT"], "human_validations": statuses["VALIDATED"],
             "partition_components": len({partition_groups.find(message_id) for message_id in used}),
             "assigned_components": len(assigned)}
 
@@ -184,14 +191,16 @@ def render_review(dataset: dict, sources: dict) -> str:
     lookup = {item["message_id"]: item for item in sources["messages"]}
     summary = dataset["technical_summary"]
     lines = ["# Paires de rapprochement à revoir", "",
-             "Sélection exploratoire de publications réelles. Tous les labels sont des propositions IA DRAFT ; "
-             "aucune validation humaine ni mesure de performance n'est acquise.", "",
+             "Sélection exploratoire de publications réelles. Les statuts distinguent les brouillons IA "
+             "des décisions humaines attribuées ; aucune mesure de performance n'est acquise.", "",
              f"Paires : {summary['pairs']}. Publications : {summary['source_messages']}. "
-             f"Répartition : {json.dumps(summary['labels'], ensure_ascii=False)}.", "",
+             f"Répartition : {json.dumps(summary['labels'], ensure_ascii=False)}. "
+             f"Validations humaines : {summary['human_validations']}. Brouillons : {summary['drafts']}.", "",
              "Chaque passage cible précise le fait comparé : deux publications peuvent décrire plusieurs faits. "
              "Les citations brutes ne sont pas des bilans canoniques à additionner.", ""]
     for pair in dataset["pairs"]:
         lines += [f"## {pair['pair_id']} {pair['proposed_label']}", "", pair["reason"], "",
+                  f"Statut : {pair['status']}. Relecteur : {pair['annotator_id'] or 'non attribué'}.", "",
                   "Points à revoir : " + ", ".join(pair["review_flags"]), ""]
         for side in ("left", "right"):
             target = pair[side]

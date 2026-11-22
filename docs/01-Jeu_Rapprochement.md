@@ -2,6 +2,8 @@
 
 Date : 20 novembre 2026. État : sélection exploratoire de 30 paires, labels IA proposés et contrôlés techniquement. Aucune validation humaine, partition finale ou mesure de qualité du matching n’est acquise.
 
+Cette fiche décrit la sélection initiale. La [revue du 22 novembre](01-Revue_Humaine.md) enregistre désormais trois paires validées dans une version distincte, dont une décision d’actualisation après capture du suspect. Les sections suivantes conservent les propositions initiales pour comparaison.
+
 ## Objectif et sélection
 
 Préparer un jeu distinct de comparaisons pour évaluer la recherche de faits voisins et les décisions de rapprochement. La sélection porte sur des publications de l’export réel, au-delà des 100 messages du premier échantillon d’extraction. Elle n’est pas dérivée du score des 30 pistes lexicales initiales : celles-ci restent inchangées et sans label.
