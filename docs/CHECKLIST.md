@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Gates 2, 3 et 4 — socle, ingestion RAW et file durable vérifiés dans Docker. Gate 5 — moteur d’extraction IA et contrat JSON vérifiés ; benchmark final lié au gel du Gate 1. Prochaine étape technique : Gate 6 — validation et normalisation.**
+**Gates 2, 3, 4 et 6 — socle, ingestion RAW, file durable et validation/normalisation vérifiés dans Docker. Gate 5 — moteur d’extraction IA vérifié ; benchmark final lié au gel du Gate 1. Prochaine étape technique : Gate 7 — embeddings et recherche.**
 
 ## Vue des Gates
 
@@ -18,7 +18,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 | 3 — Ingestion RAW | Terminé |
 | 4 — Jobs et reprise | Terminé |
 | 5 — Extraction IA | En cours (moteur et contrat vérifiés) |
-| 6 — Validation et normalisation | À faire |
+| 6 — Validation et normalisation | Terminé |
 | 7 — Embeddings et recherche | À faire |
 | 8 — Matching et revue | À faire |
 | 9 — Analytique et exports | À faire |
@@ -120,13 +120,13 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Gate 6 Validation et normalisation
 
-- [ ] Contrôler la taxonomie, les sous-types et les tags autorisés.
-- [ ] Vérifier citations, positions et version du texte nettoyé.
-- [ ] Résoudre les dates avec une politique explicite de fuseau et de précision.
-- [ ] Normaliser les lieux avec un référentiel versionné, sans précision inventée.
-- [ ] Contrôler les impacts et conserver les valeurs inconnues à `NULL`.
-- [ ] Calculer les critères de qualité observables et orienter les cas incertains.
-- [ ] Vérifier les scénarios métier et valider le Gate 6.
+- [x] Contrôler la taxonomie V3, les sous-types et les tags autorisés (`validate_and_normalize_candidate`).
+- [x] Vérifier citations, positions Unicode `[start_offset, end_offset)` et empreinte `clean_text_hash` du texte nettoyé.
+- [x] Résoudre les dates (`resolve_event_datetime`) avec la politique explicite de fuseau `africa_douala_utc_plus_1_v1` et les précisions `EXACT`, `DAY`, `APPROX`, `UNKNOWN`.
+- [x] Normaliser les lieux (`normalize_event_location`) avec le référentiel versionné `geo_ref_v1.json`, sans centroïde ni précision inventée.
+- [x] Contrôler les impacts, ramener à `NULL` les pluralités sans quantité explicite et signaler les valeurs approximatives.
+- [x] Calculer le score de qualité déterministe (`quality_score`) et orienter les candidats vers `AUTO_VALIDATED`, `REVIEW_REQUIRED` (avec ouverture de dossier `staging.review_cases`) ou `REJECTED`.
+- [x] Vérifier les scénarios métier et valider le [Gate 6](06-Validation_Normalisation.md) (`process_next_validate_job`, 151 tests unitaires et 15 tests SQL réussis dans Docker).
 
 ## Gate 7 Embeddings et recherche
 

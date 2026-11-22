@@ -81,6 +81,7 @@ JupyterLab est accessible sur `http://127.0.0.1:8888` avec le jeton obtenu par `
 - [Ingestion RAW, hash sémantique et versionnement des éditions](docs/03-Ingestion_RAW.md)
 - [File durable des jobs, réservations à bail et reprise](docs/04-Jobs_Reprise.md)
 - [Extraction IA structurée, preuves et découpage des messages longs](docs/05-Extraction_IA.md)
+- [Validation déterministe, résolution temporelle et normalisation géographique](docs/06-Validation_Normalisation.md)
 - [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
 - [Fixtures de structures réelles et scénarios d’édition](docs/01-Fixtures_Sources.md)
 - [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
@@ -89,6 +90,6 @@ JupyterLab est accessible sur `http://127.0.0.1:8888` avec le jeton obtenu par `
 
 ## État du projet
 
-Le socle technique du Gate 2, l’ingestion RAW du Gate 3, la file durable des jobs du Gate 4 et le moteur d’extraction IA du Gate 5 (`OllamaExtractionProvider`, contrat JSON `event-candidate-v1`, preuves avec offsets Unicode et découpage des messages longs) sont vérifiés dans Docker : **147 tests unitaires**, **14 tests d’intégration PostgreSQL** et le contrôle réel `extract-smoke` sur `qwen2.5:7b` passent. Le Gate 1 et l’évaluation finale du Gate 5 restent ouverts : sur 109 messages d’extraction, 105 annotations sont validées et quatre restent en brouillon ; trois paires sont validées et 27 restent à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. Le [suivi](docs/SUIVI_PROGRESSION.md) distingue ces validations métier de l’avancement technique ; la validation et normalisation des candidats (Gate 6) est la prochaine étape technique.
+Les Gates 2 (socle technique), 3 (ingestion RAW), 4 (file durable des jobs) et 6 (validation déterministe, résolution temporelle et géographie), ainsi que le moteur d’extraction IA du Gate 5 (`OllamaExtractionProvider`, contrat JSON `event-candidate-v1`, preuves avec offsets Unicode et découpage des messages longs), sont vérifiés dans Docker : **151 tests unitaires**, **15 tests d’intégration PostgreSQL** et le contrôle réel `extract-smoke` sur `qwen2.5:7b` passent. Le Gate 1 et l’évaluation finale du Gate 5 restent ouverts : sur 109 messages d’extraction, 105 annotations sont validées et quatre restent en brouillon ; trois paires sont validées et 27 restent à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. Le [suivi](docs/SUIVI_PROGRESSION.md) distingue ces validations métier de l’avancement technique ; les signatures vectorielles, embeddings et la recherche pgvector (Gate 7) constituent la prochaine étape technique.
 
 Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore` et des contextes de build par `.dockerignore`.

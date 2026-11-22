@@ -1,0 +1,181 @@
+{
+  "version": "geo-v1",
+  "default_country": "Cameroun",
+  "country_aliases": {
+    "cameroun": "Cameroun",
+    "cameroon": "Cameroun",
+    "republique du cameroun": "Cameroun"
+  },
+  "regions": {
+    "Adamaoua": ["adamaoua", "l'adamaoua", "region de l'adamaoua"],
+    "Centre": ["centre", "region du centre"],
+    "Est": ["est", "l'est", "region de l'est"],
+    "Extrême-Nord": ["extreme-nord", "extrême-nord", "l'extreme-nord", "l'extrême-nord", "extreme nord", "extrême nord"],
+    "Littoral": ["littoral", "region du littoral"],
+    "Nord": ["nord", "region du nord"],
+    "Nord-Ouest": ["nord-ouest", "nord ouest", "north-west", "northwest"],
+    "Ouest": ["ouest", "l'ouest", "region de l'ouest"],
+    "Sud": ["sud", "region du sud"],
+    "Sud-Ouest": ["sud-ouest", "sud ouest", "south-west", "southwest"]
+  },
+  "cities": {
+    "Yaoundé": {
+      "aliases": ["yaounde", "yaoundé", "yde"],
+      "country": "Cameroun",
+      "region": "Centre",
+      "department": "Mfoundi",
+      "latitude": 3.8480,
+      "longitude": 11.5021
+    },
+    "Douala": {
+      "aliases": ["douala", "dla"],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "department": "Wouri",
+      "latitude": 4.0511,
+      "longitude": 9.7679
+    },
+    "Bafoussam": {
+      "aliases": ["bafoussam"],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "department": "Mifi",
+      "latitude": 5.4778,
+      "longitude": 10.4176
+    },
+    "Maroua": {
+      "aliases": ["maroua"],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "department": "Diamaré",
+      "latitude": 10.5910,
+      "longitude": 14.3159
+    },
+    "Garoua": {
+      "aliases": ["garoua"],
+      "country": "Cameroun",
+      "region": "Nord",
+      "department": "Bénoué",
+      "latitude": 9.3014,
+      "longitude": 13.3977
+    },
+    "Bamenda": {
+      "aliases": ["bamenda"],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "department": "Mezam",
+      "latitude": 5.9597,
+      "longitude": 10.1460
+    },
+    "Buea": {
+      "aliases": ["buea", "buéa"],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "department": "Fako",
+      "latitude": 4.1527,
+      "longitude": 9.2410
+    },
+    "Limbe": {
+      "aliases": ["limbe", "limbé"],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "department": "Fako",
+      "latitude": 4.0242,
+      "longitude": 9.2149
+    },
+    "Kribi": {
+      "aliases": ["kribi"],
+      "country": "Cameroun",
+      "region": "Sud",
+      "department": "Océan",
+      "latitude": 2.9373,
+      "longitude": 9.9077
+    },
+    "Bertoua": {
+      "aliases": ["bertoua"],
+      "country": "Cameroun",
+      "region": "Est",
+      "department": "Lom-et-Djérem",
+      "latitude": 4.5773,
+      "longitude": 13.6846
+    },
+    "Ngaoundéré": {
+      "aliases": ["ngaoundere", "ngaoundéré"],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "department": "Vina",
+      "latitude": 7.3276,
+      "longitude": 13.5847
+    },
+    "Ebolowa": {
+      "aliases": ["ebolowa"],
+      "country": "Cameroun",
+      "region": "Sud",
+      "department": "Mvila",
+      "latitude": 2.9000,
+      "longitude": 11.1500
+    },
+    "Mokolo": {
+      "aliases": ["mokolo"],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "department": "Mayo-Tsanaga",
+      "latitude": 10.7424,
+      "longitude": 13.8023
+    },
+    "Mora": {
+      "aliases": ["mora"],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "department": "Mayo-Sava",
+      "latitude": 11.0461,
+      "longitude": 14.1401
+    },
+    "Kousséri": {
+      "aliases": ["kousseri", "kousséri"],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "department": "Logone-et-Chari",
+      "latitude": 12.0769,
+      "longitude": 15.0306
+    }
+  },
+  "neighborhoods": {
+    "Santa Barbara": {
+      "aliases": ["santa barbara"],
+      "city": "Yaoundé",
+      "latitude": 3.8925,
+      "longitude": 11.5314
+    },
+    "Bastos": {
+      "aliases": ["bastos"],
+      "city": "Yaoundé",
+      "latitude": 3.8889,
+      "longitude": 11.5117
+    },
+    "Biyem-Assi": {
+      "aliases": ["biyem-assi", "biyem assi"],
+      "city": "Yaoundé",
+      "latitude": 3.8347,
+      "longitude": 11.4842
+    },
+    "Makepe Missoke": {
+      "aliases": ["makepe missoke", "makepe missokè", "makepe"],
+      "city": "Douala",
+      "latitude": 4.0694,
+      "longitude": 9.7547
+    },
+    "Bonabéri": {
+      "aliases": ["bonaberi", "bonabéri"],
+      "city": "Douala",
+      "latitude": 4.0769,
+      "longitude": 9.6808
+    },
+    "Akwa": {
+      "aliases": ["akwa"],
+      "city": "Douala",
+      "latitude": 4.0531,
+      "longitude": 9.7042
+    }
+  }
+}

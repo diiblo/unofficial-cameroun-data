@@ -1,0 +1,174 @@
+"""Contrôles unitaires de la validation déterministe, des dates, de la géographie et du score qualité (Gate 6)."""
+
+from datetime import datetime, timezone
+from importlib.resources import files
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src"
+sys.path.insert(0, str(SRC))
+try:
+    from telegram_data import extraction, validation
+finally:
+    sys.path.pop(0)
+
+
+class ValidationUnitTests(unittest.TestCase):
+    def test_packaged_geo_reference_matches_repository_file(self):
+        repo_geo = (ROOT / "taxonomy" / "geo_ref_v1.json").read_text(encoding="utf-8").strip()
+        pkg_geo = files("telegram_data").joinpath("taxonomy/geo_ref_v1.json").read_text(encoding="utf-8").strip()
+        self.assertEqual(repo_geo, pkg_geo)
+        loaded = validation.load_geo_reference()
+        self.assertEqual(loaded["version"], "geo-v1")
+        self.assertIn("Yaoundé", loaded["cities"])
+        self.assertIn("Douala", loaded["cities"])
+
+    def test_temporal_resolution_handles_explicit_relative_partial_and_implausible_dates(self):
+        # 2026-01-09 à 23:30 UTC correspond déjà au 2026-01-10 à 00:30 en fuseau source UTC+1 (Douala)
+        pub_utc = datetime(2026, 1, 9, 23, 30, 0, tzinfo=timezone.utc)
+
+        # 1. "ce matin" + "8h15" -> 2026-01-10 (ancré en UTC+1), heure 08:15:00, précision EXACT
+        r_exact = validation.resolve_event_datetime("ce matin", "8h15", pub_utc)
+        self.assertEqual(r_exact.event_date, "2026-01-10")
+        self.assertEqual(r_exact.event_time, "08:15:00")
+        self.assertEqual(r_exact.temporal_precision, "EXACT")
+
+        # 2. "hier soir" -> 2026-01-09, pas d'heure inventée pour "soir", précision DAY
+        r_hier = validation.resolve_event_datetime("hier soir", None, pub_utc)
+        self.assertEqual(r_hier.event_date, "2026-01-09")
+        self.assertIsNone(r_hier.event_time)
+        self.assertEqual(r_hier.temporal_precision, "DAY")
+
+        # 3. Date relative sans ancrage published_at -> UNKNOWN, aucune date inventée
+        r_no_anchor = validation.resolve_event_datetime("hier", None, None)
+        self.assertIsNone(r_no_anchor.event_date)
+        self.assertEqual(r_no_anchor.temporal_precision, "UNKNOWN")
+        self.assertIn("RELATIVE_DATE_WITHOUT_PUBLISHED_ANCHOR", r_no_anchor.flags)
+
+        # 4. Date française complète -> résolue même sans published_at
+        r_fr = validation.resolve_event_datetime("le 15 août 2024", "14:30", None)
+        self.assertEqual(r_fr.event_date, "2024-08-15")
+        self.assertEqual(r_fr.event_time, "14:30:00")
+        self.assertEqual(r_fr.temporal_precision, "EXACT")
+
+        # 5. Année seule ("en 2022") -> pas de 1er janvier inventé, précision APPROX
+        r_year = validation.resolve_event_datetime("en 2022", None, pub_utc)
+        self.assertIsNone(r_year.event_date)
+        self.assertEqual(r_year.temporal_precision, "APPROX")
+        self.assertIn("PARTIAL_YEAR_OR_MONTH_ONLY", r_year.flags)
+
+        # 6. Date dans le futur par rapport à published_at -> rejetée comme implausible
+        r_future = validation.resolve_event_datetime("2026-03-15", None, pub_utc)
+        self.assertIsNone(r_future.event_date)
+        self.assertEqual(r_future.temporal_precision, "UNKNOWN")
+        self.assertIn("IMPLAUSIBLE_EVENT_DATE", r_future.flags)
+
+    def test_geographic_normalization_resolves_hierarchy_and_avoids_invented_points(self):
+        base_loc = {k: None for k in extraction.LOCATION_FIELDS}
+
+        # 1. Quartier connu -> résout quartier, ville, département, région, pays et Point(4326)
+        loc_nb = {**base_loc, "city_raw": "Yaoundé", "neighborhood_raw": "Santa Barbara"}
+        res_nb = validation.normalize_event_location(loc_nb)
+        self.assertEqual(res_nb.location_precision, "NEIGHBORHOOD")
+        self.assertEqual((res_nb.country, res_nb.region, res_nb.department, res_nb.city, res_nb.neighborhood),
+                         ("Cameroun", "Centre", "Mfoundi", "Yaoundé", "Santa Barbara"))
+        self.assertEqual(res_nb.srid, 4326)
+        self.assertIsNotNone(res_nb.latitude)
+
+        # 2. Duplication de la ville dans country_raw / region_raw par le LLM -> nettoyée sans fausse contradiction
+        loc_dup = {**base_loc, "country_raw": "Douala", "region_raw": "Douala", "city_raw": "Douala"}
+        res_dup = validation.normalize_event_location(loc_dup)
+        self.assertEqual(res_dup.location_precision, "CITY")
+        self.assertEqual((res_dup.country, res_dup.region, res_dup.city), ("Cameroun", "Littoral", "Douala"))
+        self.assertEqual(res_dup.srid, 4326)
+
+        # 3. Région seule ("l'Extrême-Nord") -> normalise région et pays mais N'INVENTE AUCUN point PostGIS
+        loc_reg = {**base_loc, "region_raw": "l’Extrême-Nord"}
+        res_reg = validation.normalize_event_location(loc_reg)
+        self.assertEqual(res_reg.location_precision, "REGION")
+        self.assertEqual(res_reg.region, "Extrême-Nord")
+        self.assertEqual(res_reg.country, "Cameroun")
+        self.assertIsNone(res_reg.city)
+        self.assertIsNone(res_reg.latitude)
+        self.assertIsNone(res_reg.longitude)
+        self.assertIsNone(res_reg.srid)
+
+        # 4. Contradiction explicite entre ville et région -> AMBIGUOUS, aucun point PostGIS
+        loc_conflict = {**base_loc, "region_raw": "Extrême-Nord", "city_raw": "Douala"}
+        res_conflict = validation.normalize_event_location(loc_conflict)
+        self.assertEqual(res_conflict.location_precision, "AMBIGUOUS")
+        self.assertIn("GEO_HIERARCHY_CONTRADICTION", res_conflict.flags)
+        self.assertIsNone(res_conflict.latitude)
+        self.assertIsNone(res_conflict.srid)
+
+        # 5. Localité hors référentiel -> conservée telle quelle, sans coordonnées inventées
+        loc_unknown = {**base_loc, "locality_raw": "Carrefour Nord"}
+        res_unknown = validation.normalize_event_location(loc_unknown)
+        self.assertEqual(res_unknown.location_precision, "UNRESOLVED_LOCALITY")
+        self.assertEqual(res_unknown.locality, "Carrefour Nord")
+        self.assertIsNone(res_unknown.latitude)
+
+    def test_validate_and_normalize_candidate_routes_auto_review_and_rejected(self):
+        pub = datetime(2026, 1, 10, 12, 0, 0, tzinfo=timezone.utc)
+        text = "Un grave accident de la route à Yaoundé ce matin a fait 2 morts et plusieurs blessés, environ 10 déplacés."
+
+        # 1. Candidat complet et précis -> AUTO_VALIDATED, score 1.0
+        cand_auto = {
+            "event_type": "ACCIDENT",
+            "event_subtype": "ROAD",
+            "event_date_raw": "ce matin",
+            "event_time_raw": None,
+            "location": {**{k: None for k in extraction.LOCATION_FIELDS}, "city_raw": "Yaoundé"},
+            "impact": {**{k: None for k in extraction.IMPACT_FIELDS}, "death_count": 2},
+            "context_tags": ["ROAD_TRAFFIC"],
+            "weapon_raw": None,
+            "factual_summary": "Accident à Yaoundé avec deux morts.",
+            "evidence": [
+                {"field": "event_type", "quote": "accident de la route"},
+                {"field": "event_date_raw", "quote": "ce matin"},
+                {"field": "location.city_raw", "quote": "Yaoundé"},
+                {"field": "impact.death_count", "quote": "2 morts"},
+            ],
+        }
+        res_auto = validation.validate_and_normalize_candidate(cand_auto, clean_text=text, published_at=pub)
+        self.assertEqual(res_auto.quality_status, "AUTO_VALIDATED")
+        self.assertEqual(res_auto.quality_score, 1.0)
+        self.assertEqual(res_auto.normalized_json["event_date"], "2026-01-10")
+        self.assertEqual(res_auto.normalized_json["location"]["city"], "Yaoundé")
+        self.assertEqual(res_auto.normalized_json["location"]["srid"], 4326)
+
+        # 2. Pluralité non chiffrée ("plusieurs blessés") transformée à tort en entier par le LLM -> ramenée à NULL + REVIEW_REQUIRED
+        cand_plural = dict(cand_auto)
+        cand_plural["impact"] = {**cand_auto["impact"], "injured_count": 3}
+        cand_plural["evidence"] = list(cand_auto["evidence"]) + [
+            {"field": "impact.injured_count", "quote": "plusieurs blessés"}
+        ]
+        res_plural = validation.validate_and_normalize_candidate(cand_plural, clean_text=text, published_at=pub)
+        self.assertEqual(res_plural.quality_status, "REVIEW_REQUIRED")
+        self.assertIsNone(res_plural.normalized_json["impact"]["injured_count"])
+        self.assertEqual(res_plural.normalized_json["impact"]["death_count"], 2)
+        self.assertEqual(res_plural.review_reason_code, "UNQUANTIFIED_IMPACT_NUMBER")
+
+        # 3. Impact approximatif ("environ 10 déplacés") -> valeur conservée mais orientée en REVIEW_REQUIRED
+        cand_approx = dict(cand_auto)
+        cand_approx["impact"] = {**cand_auto["impact"], "displaced_count": 10}
+        cand_approx["evidence"] = list(cand_auto["evidence"]) + [
+            {"field": "impact.displaced_count", "quote": "environ 10 déplacés"}
+        ]
+        res_approx = validation.validate_and_normalize_candidate(cand_approx, clean_text=text, published_at=pub)
+        self.assertEqual(res_approx.quality_status, "REVIEW_REQUIRED")
+        self.assertEqual(res_approx.normalized_json["impact"]["displaced_count"], 10)
+        self.assertEqual(res_approx.review_reason_code, "APPROXIMATE_IMPACT_COUNT")
+
+        # 4. Empreinte clean_text_hash altérée ou taxonomie invalide -> REJECTED, score 0.0
+        res_bad_hash = validation.validate_and_normalize_candidate(
+            cand_auto, clean_text=text, clean_text_hash="0" * 64, published_at=pub
+        )
+        self.assertEqual(res_bad_hash.quality_status, "REJECTED")
+        self.assertEqual(res_bad_hash.quality_score, 0.0)
+
+
+if __name__ == "__main__":
+    unittest.main()
