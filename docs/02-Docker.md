@@ -19,6 +19,7 @@ docker compose run --rm tests
 docker compose up -d --wait db
 docker compose run --rm app doctor --json
 docker compose run --rm app doctor --check-services --json
+docker compose run --rm app models-smoke --json --timeout 180
 ```
 
 Le service `app` utilise le profil `tools` et `tests` le profil `test`. Les commandes `run` et `build` qui les nomment les sélectionnent explicitement. Un simple `docker compose up -d` lance seulement la base. Les [profils Compose](https://docs.docker.com/compose/how-tos/profiles/) évitent de lancer la suite de tests à chaque démarrage.
@@ -53,6 +54,8 @@ Le délai de connexion est configurable par `--timeout` (3 secondes par défaut,
 | `2` | Configuration ou argument invalide. |
 
 L’adresse par défaut est `http://host.docker.internal:11434`. L’accès depuis le conteneur doit être vérifié même si Ollama répond sur l’hôte ; la configuration d’écoute et le pare-feu de l’hôte peuvent intervenir. Les résultats mesurés figurent dans le [manifeste](docker-lock.md) et le [suivi](SUIVI_PROGRESSION.md).
+
+Les modèles pilotes actuels sont `qwen2.5:7b` et `qwen3-embedding:4b`. La commande distincte `models-smoke` lance des inférences synthétiques et un contrôle pgvector ; ses résultats, limites et digests sont décrits dans la [fiche Ollama](02-Ollama.md).
 
 ## Dépendances
 

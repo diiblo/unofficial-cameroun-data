@@ -30,14 +30,34 @@ def main(argv: list[str] | None = None) -> int:
     doctor.add_argument("--json", action="store_true", help="Afficher un rapport JSON sans secret de connexion.")
     doctor.add_argument("--check-services", action="store_true", help="Tester PostgreSQL, ses extensions et les modèles disponibles dans Ollama.")
     doctor.add_argument("--timeout", type=float, default=3.0, help="Délai de connexion par service, entre 0 et 30 secondes.")
+    smoke = commands.add_parser("models-smoke", help="Tester les deux modèles sur des exemples synthétiques et vérifier pgvector.")
+    smoke.add_argument("--json", action="store_true", help="Afficher les résultats techniques et digests en JSON.")
+    smoke.add_argument("--timeout", type=float, default=120.0, help="Délai réseau par appel, au plus 300 secondes.")
     args = parser.parse_args(argv)
-    if not math.isfinite(args.timeout) or not 0 < args.timeout <= 30:
-        parser.error("--timeout doit être supérieur à 0 et inférieur ou égal à 30.")
+    max_timeout = 30 if args.command == "doctor" else 300
+    if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
+        parser.error(f"--timeout doit être supérieur à 0 et inférieur ou égal à {max_timeout}.")
     try:
         settings = Settings.from_env()
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "models-smoke":
+        from telegram_data.model_smoke import SmokeError, run_model_smoke
+        try:
+            report = run_model_smoke(settings, args.timeout)
+        except SmokeError as error:
+            if args.json:
+                print(json.dumps({"status": "FAILED", "error": str(error)}, ensure_ascii=False))
+            else:
+                print(f"Contrôle des modèles échoué : {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        else:
+            print(f"Modèles et pgvector : OK ; embeddings de {report['embedding']['dimension']} dimensions.")
+            print("Essais synthétiques uniquement ; qualité métier non validée.")
+        return 0
     report = doctor_report(settings)
     if args.check_services:
         from telegram_data.diagnostics import check_services

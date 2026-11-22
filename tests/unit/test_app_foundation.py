@@ -27,6 +27,7 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(settings.batch_size, 20)
         self.assertEqual(settings.llm_concurrency, 1)
         self.assertEqual(settings.extraction_model, "qwen2.5:7b")
+        self.assertEqual(settings.embedding_model, "qwen3-embedding:4b")
         self.assertEqual(settings.input_dir, Path("/tmp/project/data/input"))
 
     def test_overrides_include_relative_and_absolute_directories(self):

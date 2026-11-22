@@ -22,7 +22,7 @@ pgvector est compilé depuis le tag `v0.8.7`, avec vérification du commit `f37c
 | PostgreSQL | `17.12`, paquet `17.12-1.pgdg13+1` |
 | Extension PostGIS | `3.7.0` |
 | Extension vector | `0.8.7` |
-| Ollama depuis `app` | API accessible ; `qwen2.5:7b` présent ; `qwen3-embedding:0.6b` absent |
+| Ollama depuis `app` | `0.40.16` ; essais réussis pour `qwen2.5:7b` et `qwen3-embedding:4b` ; voir le [manifeste des modèles](02-Ollama.md) |
 
 Les versions SQL sont lues dans le serveur et `pg_extension`. Les requêtes `ST_AsText(ST_SetSRID(ST_MakePoint(9.7,4.0),4326))` et `'[1,0,0]'::vector <=> '[1,0,0]'::vector` retournent respectivement `POINT(9.7 4)` et `0`.
 
@@ -32,16 +32,16 @@ Identifiants relevés après la construction et les tests de cette étape. Ces i
 
 | Image | Identifiant local |
 | --- | --- |
-| `telegram-data-app:gate2` | `sha256:c7bcfce313763a652a3e188998fd3787ebbe388fd49a7567a7560e844f03cfb5` |
-| `telegram-data-tests:gate2` | `sha256:059feb11df5a786d47d4bade5a89071c84c49912cf87c0384e1fcaaefd859314` |
+| `telegram-data-app:gate2` | `sha256:d6e3c7f33f9cc161efe2518b2c56c89e4ffaa590d3be2f5a683e9233970b5688` |
+| `telegram-data-tests:gate2` | `sha256:c45044cdcb18baae8ebc4f72f969235173028fadd12dda6db4f67d15face95aa` |
 | `telegram-data-db:gate2` | `sha256:809374fff9beb9ae5f8fcc8055b561a5d07f36fd0d26bd2f86630926f3513ca3` |
 
 ## Contrôles et limites
 
-Les 107 tests passent dans le conteneur sans réseau et utilisent le package installé. La construction vérifie également la commande installée `telegram-data --version`, avant toute copie des tests. L’application fonctionne sous UID 1000 ; aucun fichier `.env`, export source, dossier privé ou environnement Python de l’hôte n’est présent dans son répertoire `/app`.
+Les 114 tests passent dans le conteneur sans réseau et utilisent le package installé. La construction vérifie également la commande installée `telegram-data --version`, avant toute copie des tests. L’application fonctionne sous UID 1000 ; aucun fichier `.env`, export source, dossier privé ou environnement Python de l’hôte n’est présent dans son répertoire `/app`.
 
 Le volume `telegram-data_postgres_data` est monté sur `/var/lib/postgresql/data`. Une ligne synthétique a été conservée après `docker compose up -d --force-recreate --wait db` ; la table de contrôle a ensuite été supprimée. Le conteneur PostgreSQL reste actif et sain.
 
-`doctor --check-services --json` confirme PostgreSQL et ses extensions (`OK`) et signale le modèle absent (`MODELS_MISSING`), avec code de sortie `1`. Le contrôle des noms par `/api/tags` ne prouve pas l’inférence, la qualité d’extraction ou la dimension des embeddings. Aucun téléchargement de modèle ni traitement du corpus n’a été effectué pendant cette étape. Les versions et digests Ollama ainsi que les appels réels restent à relever.
+Après adoption du modèle 4b, `doctor --check-services --json` confirme PostgreSQL, ses extensions et les deux noms de modèles. Le contrôle distinct `models-smoke` vérifie de vraies inférences synthétiques, mesure 2 560 dimensions et contrôle un aller-retour SQL ; les [résultats et digests Ollama](02-Ollama.md) sont relevés séparément. Aucun téléchargement de modèle ni traitement du corpus n’a été effectué pendant ces vérifications. La qualité métier reste à évaluer.
 
 Références : [uv dans Docker](https://docs.astral.sh/uv/guides/integration/docker/), [images PostGIS](https://github.com/postgis/docker-postgis), [construction de pgvector](https://github.com/pgvector/pgvector), [liste des modèles Ollama](https://docs.ollama.com/api/tags). Le [guide Docker](02-Docker.md) décrit le démarrage.

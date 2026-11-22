@@ -28,7 +28,7 @@ Export Telegram
     → vues analytiques et exports
 ```
 
-Le package Python est `src/telegram_data`. Docker Compose héberge PostgreSQL avec PostGIS/pgvector, l’application et ses tests. Ollama reste sur l’hôte : Qwen 2.5:7b est le modèle pilote d’extraction et Qwen3-Embedding:0.6b le candidat initial pour les embeddings. Les dimensions et performances seront mesurées aux Gates correspondants.
+Le package Python est `src/telegram_data`. Docker Compose héberge PostgreSQL avec PostGIS/pgvector, l’application et ses tests. Ollama reste sur l’hôte : `qwen2.5:7b` est le modèle pilote d’extraction et `qwen3-embedding:4b` celui des embeddings, selon la [décision du 22 novembre](docs/adr/0002-modele-embeddings-4b.md). Les performances métier seront évaluées aux Gates correspondants.
 
 La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kafka et Spark sont des extensions facultatives.
 
@@ -41,9 +41,12 @@ docker compose build db app tests
 docker compose run --rm tests
 docker compose up -d --wait db
 docker compose run --rm app doctor --check-services --json
+docker compose run --rm app models-smoke --json --timeout 180
 ```
 
 Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retourne un code `1` si PostgreSQL, ses extensions ou les modèles Ollama ne sont pas disponibles ; sans `--check-services`, il valide seulement la configuration.
+
+`models-smoke` lance des inférences sur des exemples synthétiques, mesure la dimension des embeddings et vérifie leur stockage temporaire dans pgvector. Les [résultats Ollama](docs/02-Ollama.md) distinguent ces essais techniques de l’évaluation métier.
 
 ## Documentation
 
@@ -64,6 +67,7 @@ Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retou
 - [Installation du socle Python et diagnostic local](docs/02-Socle_Python.md)
 - [Construction, démarrage et diagnostic dans Docker](docs/02-Docker.md)
 - [Versions et digests des images Docker](docs/docker-lock.md)
+- [Modèles Ollama, digests et essais synthétiques](docs/02-Ollama.md)
 - [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
 - [Fixtures de structures réelles et scénarios d’édition](docs/01-Fixtures_Sources.md)
 - [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
@@ -72,6 +76,6 @@ Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retou
 
 ## État du projet
 
-Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages. Le jeu d’extraction enrichi contient 109 messages : 105 annotations validées après intégration des réponses de `diiblo` (40 pertinentes et 65 exclusions), et quatre propositions en brouillon. Les huit catégories sont représentées parmi les annotations validées. Le jeu de rapprochement conserve trois paires validées et 27 à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. L’application et les 107 tests s’exécutent dans Docker. Le [suivi du Gate 2](docs/SUIVI_PROGRESSION.md) distingue les services vérifiés des validations restantes ; les migrations métier restent à implémenter.
+Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages. Le jeu d’extraction enrichi contient 109 messages : 105 annotations validées après intégration des réponses de `diiblo` (40 pertinentes et 65 exclusions), et quatre propositions en brouillon. Les huit catégories sont représentées parmi les annotations validées. Le jeu de rapprochement conserve trois paires validées et 27 à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. L’application et les 114 tests s’exécutent dans Docker. Les deux modèles Ollama répondent aux essais synthétiques, avec des embeddings de 2 560 dimensions. Le [suivi du Gate 2](docs/SUIVI_PROGRESSION.md) distingue les services vérifiés des validations restantes ; les migrations métier restent à implémenter.
 
 Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore` et des contextes de build par `.dockerignore`.

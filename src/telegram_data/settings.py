@@ -34,7 +34,7 @@ class Settings:
     database_url: str | None = field(default=None, repr=False)
     ollama_base_url: str = "http://host.docker.internal:11434"
     extraction_model: str = "qwen2.5:7b"
-    embedding_model: str = "qwen3-embedding:0.6b"
+    embedding_model: str = "qwen3-embedding:4b"
     batch_size: int = 20
     llm_concurrency: int = 1
     input_dir: Path = Path("data/input")

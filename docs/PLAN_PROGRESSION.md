@@ -12,7 +12,7 @@ Transformer l’historique Telegram en un registre d’événements structurés 
 
 Un message peut décrire plusieurs événements ; plusieurs messages peuvent mentionner le même événement. Les statistiques comptent les faits distincts et utilisent leurs bilans courants acceptés, sans additionner les annonces successives.
 
-La stack cible comprend Python, PostgreSQL avec PostGIS et pgvector, Docker Compose et Ollama sur la machine hôte. Qwen 2.5:7b est le modèle pilote d’extraction ; Qwen3-Embedding:0.6b est le candidat initial pour les embeddings. Leur qualité et leur compatibilité restent à mesurer. L’analyse repose sur Jupyter, Polars, DuckDB, les exports et Power BI.
+La stack cible comprend Python, PostgreSQL avec PostGIS et pgvector, Docker Compose et Ollama sur la machine hôte. Qwen 2.5:7b est le modèle pilote d’extraction ; le candidat initial Qwen3-Embedding:0.6b est remplacé par `qwen3-embedding:4b` à la demande de l’utilisateur le 22 novembre 2026 ([ADR 0002](adr/0002-modele-embeddings-4b.md)). Leur qualité reste à évaluer. L’analyse repose sur Jupyter, Polars, DuckDB, les exports et Power BI.
 
 ## Étapes et critères de validation
 

@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Étapes actives : Gate 1 — validations et jeu final à terminer ; Gate 2 — application, tests et PostgreSQL dans Docker vérifiés ; modèle d’embeddings et inférences Ollama à vérifier.**
+**Étapes actives : Gate 1 — validations et jeu final à terminer ; Gate 2 — Docker, PostgreSQL et deux modèles Ollama vérifiés ; migrations et services worker/Jupyter à préparer.**
 
 ## Vue des Gates
 
@@ -80,10 +80,13 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Documenter la configuration du socle dans `.env.example`, sans secret réel.
 - [x] Vérifier le moteur Docker, le healthcheck PostgreSQL et la persistance du volume après recréation du conteneur.
 - [x] Vérifier depuis `app` que l’API Ollama répond et que `qwen2.5:7b` est présent ; `qwen3-embedding:0.6b` est absent.
-- [ ] Tester depuis un conteneur l’accès à Ollama et aux deux modèles.
+- [x] Retenir `qwen3-embedding:4b` à la demande de l’utilisateur et aligner Python, Compose et la configuration locale ([ADR 0002](adr/0002-modele-embeddings-4b.md)).
+- [x] Tester depuis un conteneur les inférences structurées de `qwen2.5:7b` et les embeddings de `qwen3-embedding:4b` sur des exemples synthétiques ; 2 560 dimensions, aller-retour pgvector vérifié.
 - [x] Enregistrer les versions et digests Docker vérifiés dans le [manifeste](docker-lock.md).
-- [ ] Compléter le manifeste avec les versions et digests des modèles Ollama et leurs essais réels.
+- [x] Compléter le [manifeste Ollama](02-Ollama.md) avec la version, les digests et les essais réels ; 114 tests unitaires réussis sans réseau dans Docker.
 - [x] Documenter le [démarrage et les diagnostics dans Docker](02-Docker.md), sans installation Python sur l’hôte.
+- [ ] Préparer le mécanisme de migrations exécutables du socle, avant les migrations métier du Gate 3.
+- [ ] Préparer les services worker/Jupyter prévus au Gate 2 ; le worker durable relève du Gate 4.
 - [ ] Documenter un démarrage reproductible et valider le Gate 2.
 
 ## Gate 3 Ingestion RAW
