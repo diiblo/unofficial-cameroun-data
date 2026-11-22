@@ -59,6 +59,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Contrôler les validations humaines, corriger les preuves de `match-026` et intégrer `match-028` ; 3 paires validées, 27 restantes et 56 tests réussis.
 - [ ] Faire valider les paires par un opérateur identifié, corriger et traiter les désaccords.
 - [ ] Définir les groupes de faits et les partitions calibration/évaluation sans fuite.
+- [x] Préparer le [manifeste des groupes de partition](01-Groupes_Evaluation.md) : 147 sources, deux réservations liées, 118 groupes en calibration et aucun jeu final présumé ; 79 tests réussis.
 - [x] Préparer des fixtures synthétiques et sept exports de scénarios d’édition sous `tests/fixtures/` ; leur contrôle ne prouve pas l’idempotence du futur import en base.
 - [x] Ajouter des [fixtures issues de 23 structures réelles](01-Fixtures_Sources.md), couvrant 27 motifs après réécriture du contenu et des identifiants ; 46 tests réussis.
 - [x] Consigner des cibles chiffrées proposées dans le [protocole d’annotation](PROTOCOLE_ANNOTATION.md).

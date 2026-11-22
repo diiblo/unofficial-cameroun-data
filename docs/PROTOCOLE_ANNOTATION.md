@@ -55,6 +55,8 @@ Le ratio et les effectifs restent à définir selon la couverture obtenue. Conse
 
 Les cas `UNCERTAIN` sont suivis séparément des références tranchées. Documenter leur nombre et les désaccords, plutôt que de les convertir automatiquement en doublons ou faits distincts.
 
+Le [manifeste préparatoire des groupes](01-Groupes_Evaluation.md) rassemble les liens connus entre extraction et matching. Les publications explorées sont affectées à `CALIBRATION` dans ce fichier auxiliaire ; les annotations gardent `split=null` jusqu’au gel. Les paires négatives et incertaines imposent aussi des regroupements de partition sans fusionner les événements. Les copies textuelles vides n’établissent aucun lien. Aucun `HOLDOUT` indépendant n’est déclaré sur les publications déjà utilisées pour préciser les règles.
+
 ## Cibles proposées pour les évaluations finales des Gates 5 7 et 8
 
 Les valeurs ci-dessous ont été proposées dans le commit `74e63e4`. Elles restent des cibles de travail, à confronter au diagnostic de calibration et aux jeux annotés, puis à arrêter avant toute consultation du jeu final. Leur présence ne clôt pas le critère « objectifs fixés » du Gate 1. Les règles de rejet des structures invalides, preuves inventées et vecteurs incompatibles restent obligatoires indépendamment de ces cibles.
