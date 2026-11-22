@@ -130,13 +130,13 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Gate 7 Embeddings et recherche
 
-- [ ] Construire une signature déterministe et versionnée par candidat.
-- [ ] Évaluer le modèle d’embeddings et mesurer sa dimension réelle.
-- [ ] Enregistrer spécifications, signatures et vecteurs sans écraser les versions.
-- [ ] Comparer uniquement des vecteurs du même espace.
-- [ ] Implémenter la recherche exacte et le rappel élargi en cas de date/lieu inconnu.
-- [ ] Mesurer rappel des voisins, échecs et latence sur le jeu final réservé.
-- [ ] Vérifier le changement de modèle/recette et valider le Gate 7.
+- [x] Construire une signature déterministe et versionnée par candidat (`build_candidate_signature`, `SIGNATURE_VERSION=sig-v1`, neutralisation des compteurs d’impact évolutifs).
+- [x] Évaluer le modèle d’embeddings et mesurer sa dimension réelle (`qwen3-embedding:4b`, 2 560 dimensions, `telegram-data embed-smoke`).
+- [x] Enregistrer spécifications (`staging.embedding_specs`), signatures et vecteurs (`staging.event_candidate_embeddings`, `core.event_embeddings`) sans écraser les versions (`0004_embeddings_search.sql`).
+- [x] Comparer uniquement des vecteurs du même espace (`WHERE ee.embedding_spec_id = %s` et contrôle de dimension).
+- [x] Implémenter la recherche exacte (`search_canonical_neighbors`) et le rappel élargi (`EXPANDED_UNKNOWN_DATE_OR_LOCATION`) en cas de date/lieu inconnu (`process_next_embed_job`, [fiche Gate 7](07-Embeddings_Pgvector.md)).
+- [ ] Mesurer rappel des voisins, échecs et latence sur le jeu final réservé (`evaluate_neighbor_recall`).
+- [ ] Vérifier le changement de modèle/recette sur le benchmark complet et valider le Gate 7.
 
 ## Gate 8 Matching et revue
 

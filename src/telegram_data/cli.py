@@ -54,8 +54,11 @@ def main(argv: list[str] | None = None) -> int:
     ext_smoke = commands.add_parser("extract-smoke", help="Tester le contrat complet d’extraction IA (0, 1 et 2 faits avec preuves) sur cas synthétiques.")
     ext_smoke.add_argument("--json", action="store_true", help="Afficher le résultat du contrat d’extraction en JSON.")
     ext_smoke.add_argument("--timeout", type=float, default=180.0, help="Délai réseau par appel Ollama, au plus 300 secondes.")
+    emb_smoke = commands.add_parser("embed-smoke", help="Tester les signatures versionnées et la discrimination cosinus sur cas synthétiques.")
+    emb_smoke.add_argument("--json", action="store_true", help="Afficher le résultat des signatures et embeddings en JSON.")
+    emb_smoke.add_argument("--timeout", type=float, default=180.0, help="Délai réseau par appel Ollama, au plus 300 secondes.")
     args = parser.parse_args(argv)
-    max_timeout = 300 if args.command in {"models-smoke", "extract-smoke"} else 30
+    max_timeout = 300 if args.command in {"models-smoke", "extract-smoke", "embed-smoke"} else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
         parser.error(f"--timeout doit être supérieur à 0 et inférieur ou égal à {max_timeout}.")
     if args.command == "ingest":
@@ -70,6 +73,24 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "embed-smoke":
+        from telegram_data.embeddings import EmbeddingError, run_embedding_search_smoke
+        try:
+            report = run_embedding_search_smoke(settings, timeout=args.timeout)
+        except EmbeddingError as error:
+            if args.json:
+                print(json.dumps({"status": "FAILED", "error": str(error), "error_code": error.error_code}, ensure_ascii=False))
+            else:
+                print(f"Contrôle des signatures et embeddings échoué : {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        else:
+            print(
+                f"Signatures ({report['signature_version']}) et embeddings ({report['dimensions']} dim) : "
+                f"OK (cosinus mise à jour={report['same_event_update_cosine']}, distinct={report['distinct_event_cosine']})."
+            )
+        return 0
     if args.command == "extract-smoke":
         from telegram_data.extraction import ExtractionError, run_extraction_contract_smoke
         try:
