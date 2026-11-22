@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Étape active : Gate 1 — 109 messages, 105 annotations validées, quatre brouillons et 3 paires validées ; couverture approfondie, paires et autres critères du Gate à finaliser.**
+**Étapes actives : Gate 1 — validations et jeu final à terminer ; Gate 2 — socle Python installable et diagnostic local vérifiés, intégration des services à poursuivre.**
 
 ## Vue des Gates
 
@@ -14,7 +14,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 | --- | --- |
 | 0 — Cadrage documentaire | Terminé |
 | 1 — Source et jeux annotés | En cours |
-| 2 — Socle technique | À faire |
+| 2 — Socle technique | En cours |
 | 3 — Ingestion RAW | À faire |
 | 4 — Jobs et reprise | À faire |
 | 5 — Extraction IA | À faire |
@@ -70,11 +70,13 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 ## Gate 2 Socle technique
 
 - [x] Initialiser le versionnement Git local sur `main` et vérifier les exclusions avant le premier ajout de fichiers.
-- [ ] Créer le package Python, `pyproject.toml` et `uv.lock`.
-- [ ] Choisir et vérifier les versions Python et dépendances.
+- [x] Créer le [package Python, `pyproject.toml` et `uv.lock`](02-Socle_Python.md).
+- [x] Vérifier les versions du socle actuel : Python 3.14.4, uv 0.13.9 et `uv_build==0.13.9`, sans dépendance d’exécution pour ce premier diagnostic.
+- [x] Installer une wheel dans un environnement vierge et vérifier la CLI hors du dépôt ; 99 tests réussis.
+- [ ] Choisir et vérifier les versions des pilotes SQL et des futures dépendances applicatives lors de leur intégration.
 - [ ] Construire l’image PostgreSQL avec PostGIS et pgvector compatibles.
 - [ ] Préparer l’image Python commune et les services Compose.
-- [ ] Documenter la configuration dans `.env.example`, sans secret réel.
+- [x] Documenter la configuration du socle dans `.env.example`, sans secret réel.
 - [ ] Vérifier le moteur Docker, les healthchecks et les volumes persistants.
 - [ ] Tester depuis un conteneur l’accès à Ollama et aux deux modèles.
 - [ ] Enregistrer les versions et digests vérifiés dans le manifeste.

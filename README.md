@@ -32,6 +32,18 @@ Le package Python cible est `src/telegram_data`. Docker Compose hébergera Postg
 
 La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kafka et Spark sont des extensions facultatives.
 
+## Démarrage du socle Python
+
+Avec Python 3.14.4 et uv installé, depuis le dépôt :
+
+```bash
+uv sync --locked
+uv run --locked telegram-data doctor
+uv run --locked python -m unittest discover -s tests/unit -p 'test_*.py' -q
+```
+
+Dans l’environnement déjà installé, `.venv/bin/telegram-data doctor` fonctionne directement. Ce diagnostic vérifie la configuration locale ; l’accès à PostgreSQL et à Ollama sera vérifié lors de l’intégration des services. Voir les [instructions de configuration](docs/02-Socle_Python.md).
+
 ## Documentation
 
 - [Consignes de travail et commits par étape](AGENTS.md)
@@ -48,6 +60,7 @@ La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kaf
 - [Couverture du jeu annoté et complément ciblé](docs/01-Couverture_Annotations.md)
 - [Groupes de partition et préparation de l’évaluation](docs/01-Groupes_Evaluation.md)
 - [Réserve de candidats au jeu final](docs/01-Reservation_Jeu_Final.md)
+- [Installation du socle Python et diagnostic local](docs/02-Socle_Python.md)
 - [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
 - [Fixtures de structures réelles et scénarios d’édition](docs/01-Fixtures_Sources.md)
 - [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
@@ -56,6 +69,6 @@ La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kaf
 
 ## État du projet
 
-Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages. Le jeu d’extraction enrichi contient 109 messages : 105 annotations validées après intégration des réponses de `diiblo` (40 pertinentes et 65 exclusions), et quatre propositions en brouillon. Les huit catégories sont représentées parmi les annotations validées. Le jeu de rapprochement conserve trois paires validées et 27 à finaliser. Les groupes de partition connus sont préparés pour la calibration ; 24 candidats distincts sont réservés pour préparer un jeu final indépendant, encore non annoté et non gelé. La suite comprend 87 tests du Gate 1. Les commandes applicatives `telegram-data`, les migrations, les conteneurs et les modèles restent à implémenter ou à tester ; aucune procédure de démarrage applicative n’est encore validée.
+Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages. Le jeu d’extraction enrichi contient 109 messages : 105 annotations validées après intégration des réponses de `diiblo` (40 pertinentes et 65 exclusions), et quatre propositions en brouillon. Les huit catégories sont représentées parmi les annotations validées. Le jeu de rapprochement conserve trois paires validées et 27 à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. Le socle Python et la commande `telegram-data doctor` sont installables et vérifiés ; la suite comprend 99 tests. Les migrations, conteneurs et modèles restent à implémenter ou à tester.
 
 Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore`. Les fichiers d’export Telegram sont aussi exclus des futurs contextes de build par `.dockerignore`.
