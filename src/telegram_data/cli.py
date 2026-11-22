@@ -47,6 +47,10 @@ def main(argv: list[str] | None = None) -> int:
     ingest.add_argument("--batch-size", type=int, default=None, help="Taille de lot transactionnel (défaut : TELEGRAM_DATA_BATCH_SIZE).")
     ingest.add_argument("--json", action="store_true", help="Afficher le bilan d’ingestion en JSON.")
     ingest.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
+    jobs_cmd = commands.add_parser("jobs", help="Consulter l’état de la file durable PostgreSQL (lecture seule).")
+    jobs_cmd.add_argument("action", choices=("status",))
+    jobs_cmd.add_argument("--json", action="store_true", help="Afficher les compteurs de jobs, candidats et revues en JSON.")
+    jobs_cmd.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
     args = parser.parse_args(argv)
     max_timeout = 300 if args.command == "models-smoke" else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
@@ -58,11 +62,29 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--batch-size doit être un entier strictement positif.")
     try:
         settings = Settings.from_env()
-        if args.command in {"migrate", "ingest"} and settings.database_url is None:
+        if args.command in {"migrate", "ingest", "jobs"} and settings.database_url is None:
             raise ConfigurationError(f"DATABASE_URL : nécessaire pour {args.command}.")
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "jobs":
+        from telegram_data.jobs import JobError, JobQueue
+        try:
+            report = JobQueue(settings, timeout=args.timeout).queue_status()
+        except JobError as error:
+            if args.json:
+                print(json.dumps({"status": "FAILED", "error": str(error)}, ensure_ascii=False))
+            else:
+                print(f"Consultation des jobs échouée : {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        else:
+            print(
+                f"File durable : {report['processing_runs']} exécution(s), "
+                f"baux expirés={report['stale_lease_count']}, erreurs={report['pipeline_error_count']}."
+            )
+        return 0
     if args.command == "ingest":
         from telegram_data.ingestion import HistoricalAdapter, IngestionError
         try:

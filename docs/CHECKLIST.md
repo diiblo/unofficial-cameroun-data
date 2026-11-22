@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Gate 2 — socle technique vérifié. Gate 3 — ingestion RAW et éditions vérifiées dans Docker. Gate 1 — validations et jeu final toujours ouverts. Prochaine étape technique : Gate 4 — jobs et reprise.**
+**Gate 2 — socle technique vérifié. Gate 3 — ingestion RAW vérifiée. Gate 4 — file durable des jobs et reprise vérifiées dans Docker. Gate 1 — validations et jeu final toujours ouverts. Prochaine étape technique : Gate 5 — extraction IA.**
 
 ## Vue des Gates
 
@@ -16,7 +16,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 | 1 — Source et jeux annotés | En cours |
 | 2 — Socle technique | Terminé pour le socle |
 | 3 — Ingestion RAW | Terminé |
-| 4 — Jobs et reprise | À faire |
+| 4 — Jobs et reprise | Terminé |
 | 5 — Extraction IA | À faire |
 | 6 — Validation et normalisation | À faire |
 | 7 — Embeddings et recherche | À faire |
@@ -101,13 +101,13 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Gate 4 Jobs et reprise
 
-- [ ] Implémenter les étapes `EXTRACT`, `VALIDATE`, `EMBED`, `MATCH` et `APPLY`.
-- [ ] Ajouter les clés idempotentes, artefacts durables et versions par étape.
-- [ ] Implémenter réservation, token de possession, expiration et tentatives bornées.
-- [ ] Empêcher l’écriture d’un worker dont la réservation a expiré.
-- [ ] Tester reprise après panne et absence de réextraction inutile.
-- [ ] Séparer erreurs techniques, qualité métier et attente de revue.
-- [ ] Vérifier les conflits de concurrence et valider le Gate 4.
+- [x] Implémenter les étapes `EXTRACT`, `VALIDATE`, `EMBED`, `MATCH` et `APPLY` dans `JobQueue` et la migration `0003_jobs_pipeline.sql`.
+- [x] Ajouter les clés idempotentes (`job_key`, `input_fingerprint`, `run_fingerprint`), artefacts durables (`pipeline.stage_artifacts`, `staging.extraction_runs`, `staging.event_candidates`) et versions par étape.
+- [x] Implémenter réservation atomique (`FOR UPDATE SKIP LOCKED`), token de possession (`lease_token`), expiration et tentatives bornées (`max_attempts`, `RETRY_WAIT`, `FAILED`).
+- [x] Empêcher l’écriture d’un worker dont la réservation a expiré ou a été reprise (`LeaseExpiredError`).
+- [x] Tester reprise après panne et absence de réextraction inutile lors d’un échec aval.
+- [x] Séparer erreurs techniques (`audit.pipeline_errors`), qualité métier (`staging.event_candidates.quality_status`) et attente de revue (`staging.review_cases`, job `APPLY` à l’état `BLOCKED`).
+- [x] Vérifier les conflits de concurrence, la sérialisation de `APPLY` et valider le [Gate 4](04-Jobs_Reprise.md) (139 tests unitaires et 13 tests SQL réussis dans Docker).
 
 ## Gate 5 Extraction IA
 
