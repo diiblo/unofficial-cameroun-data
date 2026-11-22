@@ -55,4 +55,4 @@ Les **6 tests d’intégration réussis** contrôlent : statut sans écriture ; 
 
 Dans la base du projet, `0001_socle.sql` est appliquée avec l’empreinte `70579b2247322b84b2700ebab7f889f6c7b86415adf2dbf3811bd2e7123d4ecb`. La relance ne l’applique pas à nouveau. Les six schémas et les extensions PostGIS 3.7.0 et vector 0.8.7 sont présents. Aucune base temporaire de test ne reste après la suite.
 
-Le [suivi](SUIVI_PROGRESSION.md) conserve les travaux restants : services worker/Jupyter au Gate 2, puis migrations métier et ingestion au Gate 3.
+Les [services worker/Jupyter](02-Services.md) complètent désormais le socle. Le [suivi](SUIVI_PROGRESSION.md) conserve les travaux restants : migrations métier et ingestion au Gate 3, puis traitement durable au Gate 4.

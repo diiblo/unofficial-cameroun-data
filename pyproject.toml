@@ -6,6 +6,9 @@ readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = ["psycopg[binary]>=3.3,<4"]
 
+[project.optional-dependencies]
+notebook = ["jupyterlab>=4.4,<5", "ipykernel>=6.30,<8"]
+
 [project.scripts]
 telegram-data = "telegram_data.cli:main"
 

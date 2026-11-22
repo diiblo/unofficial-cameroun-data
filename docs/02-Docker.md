@@ -14,13 +14,15 @@ Dans un nouvel environnement, remplacer `change-me` dans `POSTGRES_PASSWORD` et 
 
 ```bash
 docker compose config --quiet
-docker compose build db app tests
+docker compose build db app tests notebook
 docker compose run --rm tests
 docker compose up -d --wait db
 docker compose run --rm app migrate apply --json
 docker compose run --rm app doctor --json
 docker compose run --rm app doctor --check-services --json
 docker compose run --rm app models-smoke --json --timeout 180
+docker compose run --rm worker
+docker compose up -d --wait notebook
 ```
 
 Le service `app` utilise le profil `tools` et `tests` le profil `test`. Les commandes `run` et `build` qui les nomment les sélectionnent explicitement. Un simple `docker compose up -d` lance seulement la base. Les [profils Compose](https://docs.docker.com/compose/how-tos/profiles/) évitent de lancer la suite de tests à chaque démarrage.
@@ -35,6 +37,8 @@ Le service `app` utilise le profil `tools` et `tests` le profil `test`. Les comm
 - Les services applicatifs et les tests ne montent aucun répertoire privé. Le contexte Docker exclut les exports, secrets, sauvegardes, la `.venv` et la documentation contenant l’export source.
 
 Le service `integration-tests` (profil `test`) utilise l’image de tests et le réseau PostgreSQL. `docker compose run --rm integration-tests` vérifie les migrations sur des bases temporaires distinctes de la base applicative ; le service `tests` conserve son réseau désactivé.
+
+Le [guide des services](02-Services.md) décrit `worker` (profil `worker`, contrôle ponctuel sans traitement) et `notebook` (profil `analysis`, JupyterLab local avec authentification). Jupyter possède une image dédiée avec l’extra `notebook` ; l’application et le worker partagent l’image légère. Le dossier `notebooks/` est le seul montage applicatif ajouté, persistant sur l’hôte et sans source Telegram.
 
 Pour consulter la base sans publier de port :
 

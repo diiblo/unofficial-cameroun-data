@@ -37,6 +37,9 @@ def main(argv: list[str] | None = None) -> int:
     migrate.add_argument("action", choices=("status", "apply"))
     migrate.add_argument("--json", action="store_true", help="Afficher l’historique et les migrations en attente en JSON.")
     migrate.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
+    worker = commands.add_parser("worker-check", help="Vérifier les prérequis du futur worker sans traiter de message.")
+    worker.add_argument("--json", action="store_true", help="Afficher les services et l’état des migrations en JSON.")
+    worker.add_argument("--timeout", type=float, default=3.0, help="Délai de connexion par contrôle, au plus 30 secondes.")
     args = parser.parse_args(argv)
     max_timeout = 300 if args.command == "models-smoke" else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
@@ -48,6 +51,15 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "worker-check":
+        from telegram_data.worker import worker_check
+        report = worker_check(settings, args.timeout)
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        else:
+            print(f"Prérequis du worker : {report['status']}.")
+            print("Contrôle préalable uniquement ; aucun traitement de message activé.")
+        return 0 if report["status"] == "READY" else 1
     if args.command == "migrate":
         from telegram_data.migrations import MigrationError, run_migrations
         try:

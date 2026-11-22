@@ -29,7 +29,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    environment:
+    environment: &application-environment
       DATABASE_URL: ${DATABASE_URL:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       TELEGRAM_DATA_EXTRACTION_MODEL: ${TELEGRAM_DATA_EXTRACTION_MODEL:-qwen2.5:7b}
@@ -39,6 +39,48 @@ services:
       TELEGRAM_DATA_OPERATOR_ID: ${TELEGRAM_DATA_OPERATOR_ID:-}
     extra_hosts:
       - host.docker.internal:host-gateway
+
+  worker:
+    image: telegram-data-app:gate2
+    profiles: ["worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *application-environment
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    command: ["worker-check", "--json"]
+
+  notebook:
+    image: telegram-data-notebook:gate2
+    profiles: ["analysis"]
+    build:
+      context: .
+      target: notebook
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *application-environment
+      JUPYTER_RUNTIME_DIR: /tmp/jupyter-runtime
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      - "127.0.0.1:${TELEGRAM_DATA_NOTEBOOK_PORT:-8888}:8888"
+    volumes:
+      - type: bind
+        source: ./notebooks
+        target: /workspace/notebooks
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-m", "telegram_data.notebook_health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    init: true
+    stop_grace_period: 15s
 
   tests:
     image: telegram-data-tests:gate2

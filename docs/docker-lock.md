@@ -19,6 +19,7 @@ pgvector est compilé depuis le tag `v0.8.7`, avec vérification du commit `f37c
 | Python | `3.14.4` |
 | Backend de construction | `uv_build==0.13.9` |
 | Pilote SQL | `psycopg==3.3.9`, `psycopg-binary==3.3.9` |
+| Extra notebook | JupyterLab `4.6.6`, Jupyter Server `2.21.1`, ipykernel `7.4.0` ; 96 paquets résolus dans le verrouillage multiplateforme |
 | PostgreSQL | `17.12`, paquet `17.12-1.pgdg13+1` |
 | Extension PostGIS | `3.7.0` |
 | Extension vector | `0.8.7` |
@@ -38,7 +39,9 @@ Identifiants relevés après la construction et les tests de cette étape. Ces i
 
 ## Contrôles et limites
 
-Les 121 tests unitaires passent dans le conteneur sans réseau et utilisent le package installé ; les 6 tests d’intégration SQL passent dans le service distinct `integration-tests`. Les [migrations](02-Migrations.md) sont embarquées avec le paquet et vérifiées sur des bases temporaires. La construction vérifie également la commande installée `telegram-data --version`, avant toute copie des tests. L’application fonctionne sous UID 1000 ; aucun fichier `.env`, export source, dossier privé ou environnement Python de l’hôte n’est présent dans son répertoire `/app`.
+Les 127 tests unitaires passent dans le conteneur sans réseau et utilisent le package installé ; les 6 tests d’intégration SQL passent dans le service distinct `integration-tests`. Les [migrations](02-Migrations.md) sont embarquées avec le paquet et vérifiées sur des bases temporaires. La construction vérifie également la commande installée `telegram-data --version`, avant toute copie des tests. L’application fonctionne sous UID 1000 ; aucun fichier `.env`, export source, dossier privé ou environnement Python de l’hôte n’est présent dans son répertoire `/app`.
+
+Les [services worker/Jupyter](02-Services.md) sont vérifiés : précontrôle worker prêt, serveur notebook authentifié publié sur le seul port local, noyau exécuté et dossier persistant après recréation. L’extra Jupyter est installé uniquement dans son image ; le worker partage l’image applicative.
 
 Le volume `telegram-data_postgres_data` est monté sur `/var/lib/postgresql/data`. Une ligne synthétique a été conservée après `docker compose up -d --force-recreate --wait db` ; la table de contrôle a ensuite été supprimée. Le conteneur PostgreSQL reste actif et sain.
 

@@ -29,4 +29,17 @@ COPY --chown=app:app tests/ ./tests/
 ENTRYPOINT ["python", "-m", "unittest"]
 CMD ["discover", "-s", "tests/unit", "-p", "test_*.py", "-v"]
 
+FROM build AS notebook-build
+RUN uv sync --locked --no-dev --no-editable --extra notebook \
+    && /opt/venv/bin/jupyter lab --version
+
+FROM runtime AS notebook
+COPY --from=notebook-build /opt/venv /opt/venv
+COPY docker/jupyter/jupyter_server_config.py /etc/jupyter/jupyter_server_config.py
+COPY --chown=app:app notebooks/ /workspace/notebooks/
+ENV JUPYTER_RUNTIME_DIR=/tmp/jupyter-runtime
+WORKDIR /workspace/notebooks
+ENTRYPOINT ["jupyter", "lab"]
+CMD ["--config=/etc/jupyter/jupyter_server_config.py"]
+
 FROM runtime AS app

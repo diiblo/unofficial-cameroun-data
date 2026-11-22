@@ -37,13 +37,15 @@ La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kaf
 Avec Docker Desktop et Compose, depuis le dépôt, préparer `.env` selon les [instructions Docker](docs/02-Docker.md), puis :
 
 ```bash
-docker compose build db app tests
+docker compose build db app tests notebook
 docker compose run --rm tests
 docker compose up -d --wait db
 docker compose run --rm app migrate status --json
 docker compose run --rm app migrate apply --json
 docker compose run --rm app doctor --check-services --json
 docker compose run --rm app models-smoke --json --timeout 180
+docker compose run --rm worker
+docker compose up -d --wait notebook
 ```
 
 Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retourne un code `1` si PostgreSQL, ses extensions ou les modèles Ollama ne sont pas disponibles ; sans `--check-services`, il valide seulement la configuration.
@@ -51,6 +53,8 @@ Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retou
 `models-smoke` lance des inférences sur des exemples synthétiques, mesure la dimension des embeddings et vérifie leur stockage temporaire dans pgvector. Les [résultats Ollama](docs/02-Ollama.md) distinguent ces essais techniques de l’évaluation métier.
 
 `migrate status` consulte l’historique en lecture seule ; `migrate apply` applique les scripts manquants dans une transaction. Les [migrations du socle](docs/02-Migrations.md) sont vérifiées par `docker compose run --rm integration-tests` dans des bases temporaires.
+
+JupyterLab est accessible sur `http://127.0.0.1:8888` avec le jeton obtenu par `docker compose exec notebook jupyter server list`. Le [guide des services](docs/02-Services.md) décrit le dossier persistant et le précontrôle du worker, qui ne traite encore aucun message.
 
 ## Documentation
 
@@ -73,6 +77,7 @@ Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retou
 - [Versions et digests des images Docker](docs/docker-lock.md)
 - [Modèles Ollama, digests et essais synthétiques](docs/02-Ollama.md)
 - [Migrations PostgreSQL et tests d’intégration](docs/02-Migrations.md)
+- [Services worker et Jupyter, accès et contrôles](docs/02-Services.md)
 - [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
 - [Fixtures de structures réelles et scénarios d’édition](docs/01-Fixtures_Sources.md)
 - [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
@@ -81,6 +86,6 @@ Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retou
 
 ## État du projet
 
-Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages. Le jeu d’extraction enrichi contient 109 messages : 105 annotations validées après intégration des réponses de `diiblo` (40 pertinentes et 65 exclusions), et quatre propositions en brouillon. Les huit catégories sont représentées parmi les annotations validées. Le jeu de rapprochement conserve trois paires validées et 27 à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. L’application, les 121 tests unitaires et les 6 tests d’intégration s’exécutent dans Docker. Les deux modèles Ollama répondent aux essais synthétiques, avec des embeddings de 2 560 dimensions. Le mécanisme de migrations et les six schémas du socle sont vérifiés. Le [suivi du Gate 2](docs/SUIVI_PROGRESSION.md) distingue les services vérifiés des validations restantes ; les migrations métier restent à implémenter.
+Le socle technique du Gate 2 est vérifié dans Docker : base et migrations, deux modèles Ollama, précontrôle worker et Jupyter. Les 127 tests unitaires et les 6 tests d’intégration passent. Le Gate 1 reste ouvert : sur 109 messages d’extraction, 105 annotations sont validées et quatre restent en brouillon ; trois paires sont validées et 27 restent à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. Le [suivi](docs/SUIVI_PROGRESSION.md) distingue ces validations métier du socle technique ; l’ingestion RAW et le traitement durable restent à implémenter.
 
 Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore` et des contextes de build par `.dockerignore`.

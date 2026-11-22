@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Étapes actives : Gate 1 — validations et jeu final à terminer ; Gate 2 — Docker, modèles et migrations du socle vérifiés ; services worker/Jupyter à préparer.**
+**Gate 2 — socle technique vérifié. Gate 1 — validations et jeu final toujours ouverts. Prochaine étape technique : Gate 3 — ingestion RAW.**
 
 ## Vue des Gates
 
@@ -14,7 +14,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 | --- | --- |
 | 0 — Cadrage documentaire | Terminé |
 | 1 — Source et jeux annotés | En cours |
-| 2 — Socle technique | En cours |
+| 2 — Socle technique | Terminé pour le socle |
 | 3 — Ingestion RAW | À faire |
 | 4 — Jobs et reprise | À faire |
 | 5 — Extraction IA | À faire |
@@ -73,7 +73,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Créer le [package Python, `pyproject.toml` et `uv.lock`](02-Socle_Python.md).
 - [x] Vérifier les versions du socle actuel : Python 3.14.4, uv 0.13.9 et `uv_build==0.13.9`, sans dépendance d’exécution pour ce premier diagnostic.
 - [x] Installer une wheel dans un environnement vierge et vérifier la CLI hors du dépôt ; 99 tests réussis.
-- [ ] Choisir et vérifier les versions des pilotes SQL et des futures dépendances applicatives lors de leur intégration.
+- [x] Choisir et vérifier les dépendances du socle intégré : psycopg et extra Jupyter verrouillés ; les dépendances des traitements seront vérifiées aux Gates concernés.
 - [x] Intégrer `psycopg[binary]` 3.3.9, verrouillé et testé depuis Docker ; les autres dépendances seront vérifiées à leur intégration.
 - [x] Construire l’image PostgreSQL 17.12 avec PostGIS 3.7.0 et pgvector 0.8.7 ; requêtes SQL vérifiées.
 - [x] Préparer l’image Python commune et les services Compose ; 107 tests réussis dans Docker, sans réseau et avec le paquet installé.
@@ -86,8 +86,8 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Compléter le [manifeste Ollama](02-Ollama.md) avec la version, les digests et les essais réels ; 114 tests unitaires réussis sans réseau dans Docker.
 - [x] Documenter le [démarrage et les diagnostics dans Docker](02-Docker.md), sans installation Python sur l’hôte.
 - [x] Préparer les [migrations exécutables du socle](02-Migrations.md) : historique SHA-256, verrou et transaction atomique ; six schémas créés, relance vérifiée, 121 tests unitaires et 6 tests SQL réussis dans Docker.
-- [ ] Préparer les services worker/Jupyter prévus au Gate 2 ; le worker durable relève du Gate 4.
-- [ ] Documenter un démarrage reproductible et valider le Gate 2.
+- [x] Préparer les [services worker/Jupyter](02-Services.md) : précontrôle worker sans traitement, Jupyter authentifié et local, noyau et persistance vérifiés ; 127 tests unitaires et 6 tests SQL réussis dans Docker.
+- [x] Documenter le démarrage reproductible et vérifier le contrôle de sortie du Gate 2 ; les validations métier du Gate 1 et le worker durable du Gate 4 restent distincts.
 
 ## Gate 3 Ingestion RAW
 

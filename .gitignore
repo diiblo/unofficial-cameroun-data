@@ -26,5 +26,14 @@ build/
 dist/
 .ipynb_checkpoints/
 
+# Les notebooks personnels peuvent contenir des résultats privés.
+/notebooks/*
+!/notebooks/00_diagnostic.ipynb
+!/notebooks/README.md
+
+# Mémoire opérationnelle et éditeur local
+.umem/
+.vscode/
+
 # Journaux locaux
 *.log
