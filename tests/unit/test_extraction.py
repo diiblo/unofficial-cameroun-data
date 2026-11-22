@@ -1,0 +1,301 @@
+"""Contrôles unitaires du fournisseur d’extraction Ollama, du schéma JSON, du chunking et des preuves (Gate 5)."""
+
+import copy
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+SRC = ROOT / "src"
+sys.path.insert(0, str(SRC))
+try:
+    from telegram_data import extraction
+    from telegram_data.settings import Settings
+finally:
+    sys.path.pop(0)
+
+
+def make_valid_event(
+    *,
+    event_type: str = "ACCIDENT",
+    event_subtype: str | None = "ROAD",
+    city_raw: str | None = "Yaoundé",
+    death_count: int | None = 2,
+    quote_type: str = "accident de la circulation",
+    quote_city: str = "Yaoundé",
+    quote_deaths: str = "2 morts",
+) -> dict:
+    location = {k: None for k in extraction.LOCATION_FIELDS}
+    location["city_raw"] = city_raw
+    impact = {k: None for k in extraction.IMPACT_FIELDS}
+    impact["death_count"] = death_count
+    evidence = [{"field": "event_type", "quote": quote_type}]
+    if event_subtype is not None:
+        evidence.append({"field": "event_subtype", "quote": quote_type})
+    if city_raw is not None:
+        evidence.append({"field": "location.city_raw", "quote": quote_city})
+    if death_count is not None:
+        evidence.append({"field": "impact.death_count", "quote": quote_deaths})
+    return {
+        "event_type": event_type,
+        "event_subtype": event_subtype,
+        "event_date_raw": None,
+        "event_time_raw": None,
+        "location": location,
+        "impact": impact,
+        "context_tags": [],
+        "weapon_raw": None,
+        "factual_summary": "Selon le message, un accident a causé deux morts à Yaoundé.",
+        "evidence": evidence,
+    }
+
+
+class ExtractionUnitTests(unittest.TestCase):
+    def test_packaged_taxonomy_matches_repository_taxonomy(self):
+        from importlib.resources import files
+        repo_taxonomy = (ROOT / "taxonomy" / "v3.json").read_text(encoding="utf-8").strip()
+        pkg_taxonomy = files("telegram_data").joinpath("taxonomy/v3.json").read_text(encoding="utf-8").strip()
+        self.assertEqual(repo_taxonomy, pkg_taxonomy)
+        loaded = extraction.load_taxonomy()
+        self.assertEqual(loaded["version"], "3")
+        self.assertEqual(len(loaded["event_types"]), 8)
+
+    def test_json_schema_and_prompts_cover_taxonomy_and_strict_rules(self):
+        schema = extraction.build_extraction_json_schema()
+        self.assertFalse(schema["additionalProperties"])
+        item_schema = schema["properties"]["events"]["items"]
+        self.assertFalse(item_schema["additionalProperties"])
+        self.assertEqual(set(item_schema["required"]), set(extraction.EVENT_FIELDS))
+
+        sys_prompt = extraction.build_extraction_system_prompt()
+        for category in ("CRIME", "ARMED_CONFLICT", "DISASTER", "OTHER_PUBLIC_SAFETY"):
+            self.assertIn(category, sys_prompt)
+        user_prompt = extraction.build_extraction_user_prompt(
+            42, "Texte de test", published_at="2026-01-10T08:30:00+00:00", chunk_index=1, total_chunks=3
+        )
+        self.assertIn("message_id : 42", user_prompt)
+        self.assertIn("Segment : 2/3", user_prompt)
+
+    def test_validate_extraction_payload_enriches_exact_unicode_offsets(self):
+        text = "Alerte 🚨 : un grave accident de la circulation à Yaoundé a fait 2 morts."
+        ev = make_valid_event()
+        payload = {"message_id": "101", "is_relevant": True, "events": [ev]}
+        is_rel, validated = extraction.validate_extraction_payload(payload, text, expected_message_id=101)
+        self.assertTrue(is_rel)
+        self.assertEqual(len(validated), 1)
+        for proof in validated[0]["evidence"]:
+            start, end = proof["start_offset"], proof["end_offset"]
+            self.assertEqual(text[start:end], proof["quote"])
+
+        # Cas 0 événement
+        empty_payload = {"message_id": "102", "is_relevant": False, "events": []}
+        is_rel0, validated0 = extraction.validate_extraction_payload(empty_payload, text, expected_message_id="102")
+        self.assertFalse(is_rel0)
+        self.assertEqual(validated0, [])
+
+    def test_validate_extraction_payload_rejects_invalid_taxonomy_fabricated_quotes_and_missing_proofs(self):
+        text = "Un accident de la circulation à Yaoundé a fait 2 morts."
+        base_ev = make_valid_event()
+
+        # 1. Incohérence is_relevant / events
+        with self.assertRaises(extraction.ExtractionError) as err:
+            extraction.validate_extraction_payload({"message_id": "1", "is_relevant": False, "events": [base_ev]}, text)
+        self.assertEqual(err.exception.error_code, "RELEVANCE_EVENTS_INCONSISTENT")
+
+        # 2. Sous-type incompatible avec event_type
+        bad_sub = copy.deepcopy(base_ev)
+        bad_sub["event_subtype"] = "HOMICIDE"
+        with self.assertRaises(extraction.ExtractionError) as err:
+            extraction.validate_extraction_payload({"message_id": "1", "is_relevant": True, "events": [bad_sub]}, text)
+        self.assertEqual(err.exception.error_code, "INCOMPATIBLE_EVENT_SUBTYPE")
+
+        # 3. Impact booléen ou négatif
+        for bad_count in (True, -1):
+            bad_imp = copy.deepcopy(base_ev)
+            bad_imp["impact"]["death_count"] = bad_count
+            with self.assertRaises(extraction.ExtractionError) as err:
+                extraction.validate_extraction_payload({"message_id": "1", "is_relevant": True, "events": [bad_imp]}, text)
+            self.assertEqual(err.exception.error_code, "INVALID_IMPACT_VALUE")
+
+        # 4. Citation inventée absente du texte source
+        fab = copy.deepcopy(base_ev)
+        fab["evidence"][0]["quote"] = "citation totalement inventée"
+        with self.assertRaises(extraction.ExtractionError) as err:
+            extraction.validate_extraction_payload({"message_id": "1", "is_relevant": True, "events": [fab]}, text)
+        self.assertEqual(err.exception.error_code, "FABRICATED_EVIDENCE_QUOTE")
+
+        # 5. Champ critique renseigné sans preuve correspondante
+        unbacked = copy.deepcopy(base_ev)
+        unbacked["impact"]["injured_count"] = 5
+        with self.assertRaises(extraction.ExtractionError) as err:
+            extraction.validate_extraction_payload({"message_id": "1", "is_relevant": True, "events": [unbacked]}, text)
+        self.assertEqual(err.exception.error_code, "UNSUPPORTED_CRITICAL_FIELDS")
+
+    def test_long_message_chunking_preserves_offsets_and_reconciles_local_candidates(self):
+        intro = "Premier fait : un accident de la circulation à Yaoundé a fait 2 morts.\n\n"
+        filler = ("Contexte intermédiaire sans autre incident particulier sur cet axe routier. " * 35) + "\n\n"
+        overlap_fact = "Rappel à la frontière : un incendie industriel à Douala a ravagé un entrepôt.\n\n"
+        outro = "Dernier fait distinct : une inondation à Maroua a déplacé 30 personnes."
+        full_text = intro + filler + overlap_fact + filler + outro
+        self.assertGreater(len(full_text), 4000)
+
+        chunks = extraction.chunk_clean_text(
+            full_text, source_message_id=77, max_chunk_chars=1800, overlap_chars=300
+        )
+        self.assertGreaterEqual(len(chunks), 3)
+        for chunk in chunks:
+            self.assertEqual(full_text[chunk.start_offset:chunk.end_offset], chunk.text)
+
+        # Simuler l'extraction de l'accident dans le chunk 0, de l'incendie dans deux chunks chevauchants, et de l'inondation dans le dernier chunk
+        tax = extraction.load_taxonomy()
+        ev_road = extraction.validate_and_enrich_event_candidate(
+            make_valid_event(), full_text, tax, chunk_start=chunks[0].start_offset, chunk_end=chunks[0].end_offset
+        )
+        ev_fire_a = extraction.validate_and_enrich_event_candidate(
+            make_valid_event(
+                event_type="ACCIDENT",
+                event_subtype="FIRE",
+                city_raw="Douala",
+                death_count=None,
+                quote_type="incendie industriel",
+                quote_city="Douala",
+            ),
+            full_text,
+            tax,
+        )
+        ev_fire_b = copy.deepcopy(ev_fire_a)
+        ev_flood = extraction.validate_and_enrich_event_candidate(
+            make_valid_event(
+                event_type="DISASTER",
+                event_subtype="FLOOD",
+                city_raw="Maroua",
+                death_count=None,
+                quote_type="inondation",
+                quote_city="Maroua",
+            ),
+            full_text,
+            tax,
+        )
+
+        reconciled = extraction.reconcile_chunk_candidates([[ev_road, ev_fire_a], [ev_fire_b, ev_flood]])
+        self.assertEqual(len(reconciled), 3)
+        self.assertEqual([c["event_subtype"] for c in reconciled], ["ROAD", "FIRE", "FLOOD"])
+
+    def test_provider_skips_llm_on_service_or_empty_messages_and_parses_valid_output(self):
+        settings = Settings.from_env({})
+        provider = extraction.OllamaExtractionProvider(settings)
+
+        with patch.object(provider, "_call_ollama_generate") as mock_call:
+            res_service = provider.extract_message(
+                source_message_id=1, message_id=10, clean_text="Texte de service", message_type="service"
+            )
+            res_empty = provider.extract_message(
+                source_message_id=2, message_id=11, clean_text="   \n ", message_type="message"
+            )
+            mock_call.assert_not_called()
+            self.assertFalse(res_service.is_relevant)
+            self.assertEqual(res_service.candidates, [])
+            self.assertFalse(res_empty.is_relevant)
+            self.assertEqual(res_empty.candidates, [])
+
+        text = "Un accident de la circulation à Yaoundé a fait 2 morts."
+        model_json = {"message_id": "12", "is_relevant": True, "events": [make_valid_event()]}
+        ollama_envelope = {"model": settings.extraction_model, "done": True, "response": __import__("json").dumps(model_json)}
+        with patch.object(provider, "_call_ollama_generate", return_value=ollama_envelope):
+            res_valid = provider.extract_message(
+                source_message_id=3, message_id=12, clean_text=text, message_type="message"
+            )
+        self.assertTrue(res_valid.is_relevant)
+        self.assertEqual(len(res_valid.candidates), 1)
+        self.assertEqual(res_valid.candidates[0]["impact"]["death_count"], 2)
+
+    def test_evaluation_metrics_ignore_drafts_and_check_targets(self):
+        text1 = "Un accident de la circulation à Yaoundé a fait 2 morts."
+        text2 = "Bonjour à tous."
+        sample = [
+            {"sample_id": "s1", "raw_text": text1},
+            {"sample_id": "s2", "raw_text": text2},
+            {"sample_id": "s3-draft", "raw_text": text2},
+        ]
+        ev1 = make_valid_event()
+        dataset = {
+            "records": [
+                {
+                    "sample_id": "s1",
+                    "annotation": {
+                        "status": "VALIDATED",
+                        "annotation_method": "HUMAN_REVIEWED",
+                        "is_relevant": True,
+                        "events": [ev1],
+                    },
+                },
+                {
+                    "sample_id": "s2",
+                    "annotation": {
+                        "status": "VALIDATED",
+                        "annotation_method": "HUMAN_REVIEWED",
+                        "is_relevant": False,
+                        "events": [],
+                    },
+                },
+                {
+                    "sample_id": "s3-draft",
+                    "annotation": {
+                        "status": "DRAFT",
+                        "annotation_method": "AI_PROPOSED",
+                        "is_relevant": False,
+                        "events": [],
+                    },
+                },
+            ]
+        }
+        predictions = {
+            "s1": {"latency_ms": 1200, "payload": {"message_id": "s1", "is_relevant": True, "events": [ev1]}},
+            "s2": {"latency_ms": 400, "payload": {"message_id": "s2", "is_relevant": False, "events": []}},
+        }
+        report = extraction.evaluate_extraction_predictions(
+            sample_records=sample,
+            annotation_dataset=dataset,
+            predictions_by_sample_id=predictions,
+        )
+        self.assertEqual(report["evaluated_messages"], 2)
+        self.assertEqual(report["skipped_draft_messages"], 1)
+        self.assertEqual(report["schema_compliance_rate"], 1.0)
+        self.assertEqual(report["evidence_exact_quote_rate"], 1.0)
+        self.assertEqual(report["null_impact_preservation_rate"], 1.0)
+        self.assertEqual(report["relevance"]["f1"], 1.0)
+        self.assertTrue(all(report["proposed_targets_check"].values()))
+
+    def test_cli_extract_smoke_reports_status_and_handles_errors(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        import json
+        from telegram_data.cli import main
+
+        sample_report = {
+            "status": "OK",
+            "model": "qwen2.5:7b",
+            "prompt_version": "extract-v1",
+            "schema_version": "event-candidate-v1",
+            "cases": [{"case": "zero_event", "expected_candidates": 0, "extracted_candidates": 0}],
+            "holdout_evaluated": False,
+        }
+        stdout = StringIO()
+        with patch.dict("os.environ", {}, clear=True), \
+                patch.object(extraction, "run_extraction_contract_smoke", return_value=sample_report), \
+                redirect_stdout(stdout):
+            self.assertEqual(main(["extract-smoke", "--json"]), 0)
+        self.assertEqual(json.loads(stdout.getvalue())["status"], "OK")
+
+        stdout = StringIO()
+        with patch.dict("os.environ", {}, clear=True), \
+                patch.object(extraction, "run_extraction_contract_smoke",
+                             side_effect=extraction.ExtractionError("Échec test", error_code="SMOKE_COUNT_MISMATCH")), \
+                redirect_stdout(stdout):
+            self.assertEqual(main(["extract-smoke", "--json"]), 1)
+        self.assertEqual(json.loads(stdout.getvalue())["error_code"], "SMOKE_COUNT_MISMATCH")
+
+
+if __name__ == "__main__":
+    unittest.main()

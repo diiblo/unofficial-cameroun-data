@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Gate 2 — socle technique vérifié. Gate 3 — ingestion RAW vérifiée. Gate 4 — file durable des jobs et reprise vérifiées dans Docker. Gate 1 — validations et jeu final toujours ouverts. Prochaine étape technique : Gate 5 — extraction IA.**
+**Gates 2, 3 et 4 — socle, ingestion RAW et file durable vérifiés dans Docker. Gate 5 — moteur d’extraction IA et contrat JSON vérifiés ; benchmark final lié au gel du Gate 1. Prochaine étape technique : Gate 6 — validation et normalisation.**
 
 ## Vue des Gates
 
@@ -17,7 +17,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 | 2 — Socle technique | Terminé pour le socle |
 | 3 — Ingestion RAW | Terminé |
 | 4 — Jobs et reprise | Terminé |
-| 5 — Extraction IA | À faire |
+| 5 — Extraction IA | En cours (moteur et contrat vérifiés) |
 | 6 — Validation et normalisation | À faire |
 | 7 — Embeddings et recherche | À faire |
 | 8 — Matching et revue | À faire |
@@ -111,11 +111,11 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Gate 5 Extraction IA
 
-- [ ] Implémenter le fournisseur Ollama et les prompts versionnés.
-- [ ] Formaliser le JSON Schema et sa validation applicative.
-- [ ] Extraire zéro, un ou plusieurs candidats avec preuves par message.
-- [ ] Gérer les messages longs avec conservation des positions et réconciliation locale.
-- [ ] Mesurer latence, erreurs et qualité de Qwen 2.5:7b sur les jeux annotés.
+- [x] Implémenter le [fournisseur Ollama et les prompts versionnés](05-Extraction_IA.md) (`OllamaExtractionProvider`, `PROMPT_VERSION=extract-v1`, taxonomie V3 embarquée).
+- [x] Formaliser le JSON Schema (`SCHEMA_VERSION=event-candidate-v1`) et sa validation applicative (`validate_extraction_payload`, rejet des citations inventées et des champs sans preuve).
+- [x] Extraire zéro, un ou plusieurs candidats avec preuves et offsets Unicode `[start_offset, end_offset)` par message, intégré à `JobQueue` (`process_next_extract_job`).
+- [x] Gérer les messages longs avec conservation des positions (`chunk_clean_text`) et réconciliation locale (`reconcile_chunk_candidates`) ; essai réel `extract-smoke` (`qwen2.5:7b` sur 0, 1 et 2 faits), 147 tests unitaires et 14 tests SQL réussis dans Docker.
+- [ ] Mesurer latence, erreurs et qualité de Qwen 2.5:7b sur les jeux annotés complets.
 - [ ] Comparer les résultats aux critères préalablement fixés et valider le Gate 5.
 
 ## Gate 6 Validation et normalisation

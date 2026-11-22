@@ -51,8 +51,11 @@ def main(argv: list[str] | None = None) -> int:
     jobs_cmd.add_argument("action", choices=("status",))
     jobs_cmd.add_argument("--json", action="store_true", help="Afficher les compteurs de jobs, candidats et revues en JSON.")
     jobs_cmd.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
+    ext_smoke = commands.add_parser("extract-smoke", help="Tester le contrat complet d’extraction IA (0, 1 et 2 faits avec preuves) sur cas synthétiques.")
+    ext_smoke.add_argument("--json", action="store_true", help="Afficher le résultat du contrat d’extraction en JSON.")
+    ext_smoke.add_argument("--timeout", type=float, default=180.0, help="Délai réseau par appel Ollama, au plus 300 secondes.")
     args = parser.parse_args(argv)
-    max_timeout = 300 if args.command == "models-smoke" else 30
+    max_timeout = 300 if args.command in {"models-smoke", "extract-smoke"} else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
         parser.error(f"--timeout doit être supérieur à 0 et inférieur ou égal à {max_timeout}.")
     if args.command == "ingest":
@@ -67,6 +70,21 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "extract-smoke":
+        from telegram_data.extraction import ExtractionError, run_extraction_contract_smoke
+        try:
+            report = run_extraction_contract_smoke(settings, timeout=args.timeout)
+        except ExtractionError as error:
+            if args.json:
+                print(json.dumps({"status": "FAILED", "error": str(error), "error_code": error.error_code}, ensure_ascii=False))
+            else:
+                print(f"Contrôle du contrat d’extraction échoué : {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        else:
+            print(f"Contrat d’extraction ({report['schema_version']}) : OK sur 0, 1 et 2 faits synthétiques.")
+        return 0
     if args.command == "jobs":
         from telegram_data.jobs import JobError, JobQueue
         try:
