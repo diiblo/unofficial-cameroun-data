@@ -1,0 +1,69 @@
+# Exécution dans Docker
+
+Étape du Gate 2 du 22 novembre 2026. Docker contient le Python applicatif, son pilote SQL, les tests et PostgreSQL. Ollama reste un service de l’hôte. Aucune installation Python sur l’hôte n’est nécessaire pour les commandes suivantes.
+
+## Configuration et démarrage
+
+Depuis la racine du dépôt, créer `.env` seulement s’il n’existe pas :
+
+```bash
+test -e .env || cp .env.example .env
+```
+
+Dans un nouvel environnement, remplacer `change-me` dans `POSTGRES_PASSWORD` et `DATABASE_URL` par le même mot de passe ; les caractères spéciaux d’une URL doivent être encodés. Un secret aléatoire local a déjà été préparé pour l’environnement de développement actuel. `.env` est exclu de Git et des builds. Compose transmet explicitement les variables utiles aux services ; le programme Python ne charge pas lui-même `.env`.
+
+```bash
+docker compose config --quiet
+docker compose build db app tests
+docker compose run --rm tests
+docker compose up -d --wait db
+docker compose run --rm app doctor --json
+docker compose run --rm app doctor --check-services --json
+```
+
+Le service `app` utilise le profil `tools` et `tests` le profil `test`. Les commandes `run` et `build` qui les nomment les sélectionnent explicitement. Un simple `docker compose up -d` lance seulement la base. Les [profils Compose](https://docs.docker.com/compose/how-tos/profiles/) évitent de lancer la suite de tests à chaque démarrage.
+
+## Services et données
+
+- [Dockerfile](../Dockerfile) : Python 3.14.4, installation figée par `uv sync --locked`, paquet installé sans mode editable, exécution sous l’utilisateur `app` (UID 1000). Les outils de construction restent dans leurs étapes dédiées.
+- [compose.yaml](../compose.yaml) : PostgreSQL possède un healthcheck ; `app` attend une base saine. Aucun port PostgreSQL n’est publié sur l’hôte. Le conteneur de tests utilise `network_mode: none`.
+- [Image PostgreSQL](../docker/postgres/Dockerfile) : PostGIS fourni par l’image officielle ; pgvector compilé depuis un commit vérifié, sans optimisation liée au processeur de construction. Les compilateurs ne sont pas copiés dans l’image finale.
+- [Initialisation SQL](../docker/postgres/20-extensions.sql) : activation de PostGIS et vector lors de la création d’une base vierge. Ces scripts ne sont pas des migrations et ne sont pas rejoués pour un volume déjà initialisé.
+- Le volume nommé `telegram-data_postgres_data` conserve la base lors de l’arrêt des conteneurs. `docker compose down` le conserve également ; l’option `--volumes` le supprimerait. Le rôle `telegram` est le rôle d’initialisation du pilote ; les rôles applicatifs et migrations seront traités au Gate 3.
+- Les services applicatifs et les tests ne montent aucun répertoire privé. Le contexte Docker exclut les exports, secrets, sauvegardes, la `.venv` et la documentation contenant l’export source.
+
+Pour consulter la base sans publier de port :
+
+```bash
+docker compose exec db psql -U telegram -d telegram_data
+```
+
+Modifier le mot de passe dans `.env` ne modifie pas celui d’un rôle déjà créé dans le volume ; une rotation doit aussi être appliquée dans PostgreSQL.
+
+## Diagnostic des services
+
+`doctor` seul conserve son diagnostic sans appel réseau. `doctor --check-services` effectue deux contrôles en lecture seule : connexion PostgreSQL et présence des extensions ; `GET /api/tags` sur Ollama et présence exacte des deux noms de modèles configurés. Il ne lit aucun message Telegram, ne lance aucune inférence et ne télécharge aucun modèle.
+
+Le délai de connexion est configurable par `--timeout` (3 secondes par défaut, supérieur à 0 et au plus 30). Les requêtes SQL ont un `statement_timeout` de 5 secondes et la réponse Ollama est limitée à 1 Mio. Le rapport ne contient ni URL SQL, ni mot de passe, ni liste des modèles sans rapport avec la configuration.
+
+| Code | Signification |
+| --- | --- |
+| `0` | Configuration valide ; avec `--check-services`, tous les contrôles sont `OK`. |
+| `1` | Service inaccessible, extension absente, réponse Ollama invalide ou modèle manquant. |
+| `2` | Configuration ou argument invalide. |
+
+L’adresse par défaut est `http://host.docker.internal:11434`. L’accès depuis le conteneur doit être vérifié même si Ollama répond sur l’hôte ; la configuration d’écoute et le pare-feu de l’hôte peuvent intervenir. Les résultats mesurés figurent dans le [manifeste](docker-lock.md) et le [suivi](SUIVI_PROGRESSION.md).
+
+## Dépendances
+
+Les images de base sont référencées par digest dans les Dockerfiles. [uv.lock](../uv.lock) verrouille les dépendances Python, dont `psycopg[binary]`. Pour mettre à jour ce fichier, utiliser l’étape `toolchain` dans Docker :
+
+```bash
+docker build --target toolchain -t telegram-data-toolchain:gate2 .
+docker run --rm --user "$(id -u):$(id -g)" \
+  --mount "type=bind,source=$PWD,target=/workspace" --workdir /workspace \
+  --env UV_CACHE_DIR=/tmp/uv-cache --env UV_PYTHON_DOWNLOADS=never \
+  --entrypoint uv telegram-data-toolchain:gate2 lock --python /usr/local/bin/python
+```
+
+Ce montage sert uniquement à modifier le verrouillage du dépôt ; les commandes applicatives habituelles n’en ont pas besoin. La construction suit le [guide Docker de uv](https://docs.astral.sh/uv/guides/integration/docker/). Le choix de la base suit les versions maintenues de [docker-postgis](https://github.com/postgis/docker-postgis), et la compilation suit les instructions de [pgvector](https://github.com/pgvector/pgvector).

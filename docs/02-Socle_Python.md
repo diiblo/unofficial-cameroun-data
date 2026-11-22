@@ -1,6 +1,6 @@
 # Socle Python et diagnostic local
 
-Étape du 22 novembre 2026. Le Gate 2 est commencé sur ses travaux indépendants des validations métier restantes du Gate 1. Le package installable et sa configuration sont vérifiés ; les services PostgreSQL et Ollama restent à tester séparément.
+Compte rendu de la première étape du 22 novembre 2026, réalisée localement avant l’intégration Docker. Le démarrage courant et les tests passent désormais par les [conteneurs Docker](02-Docker.md). Les résultats ci-dessous décrivent cette première étape ; les dépendances et services actuels figurent dans le [manifeste Docker](docker-lock.md).
 
 ## Livrables
 

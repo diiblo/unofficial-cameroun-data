@@ -1,4 +1,6 @@
 .git
+.umem
+.vscode
 .venv
 **/__pycache__
 **/*.py[cod]
@@ -17,3 +19,7 @@ backups
 **/*.dump
 **/*.backup
 **/*.log
+docs
+build
+dist
+**/*.egg-info

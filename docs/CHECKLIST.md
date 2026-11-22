@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Étapes actives : Gate 1 — validations et jeu final à terminer ; Gate 2 — socle Python installable et diagnostic local vérifiés, intégration des services à poursuivre.**
+**Étapes actives : Gate 1 — validations et jeu final à terminer ; Gate 2 — application, tests et PostgreSQL dans Docker vérifiés ; modèle d’embeddings et inférences Ollama à vérifier.**
 
 ## Vue des Gates
 
@@ -74,12 +74,16 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Vérifier les versions du socle actuel : Python 3.14.4, uv 0.13.9 et `uv_build==0.13.9`, sans dépendance d’exécution pour ce premier diagnostic.
 - [x] Installer une wheel dans un environnement vierge et vérifier la CLI hors du dépôt ; 99 tests réussis.
 - [ ] Choisir et vérifier les versions des pilotes SQL et des futures dépendances applicatives lors de leur intégration.
-- [ ] Construire l’image PostgreSQL avec PostGIS et pgvector compatibles.
-- [ ] Préparer l’image Python commune et les services Compose.
+- [x] Intégrer `psycopg[binary]` 3.3.9, verrouillé et testé depuis Docker ; les autres dépendances seront vérifiées à leur intégration.
+- [x] Construire l’image PostgreSQL 17.12 avec PostGIS 3.7.0 et pgvector 0.8.7 ; requêtes SQL vérifiées.
+- [x] Préparer l’image Python commune et les services Compose ; 107 tests réussis dans Docker, sans réseau et avec le paquet installé.
 - [x] Documenter la configuration du socle dans `.env.example`, sans secret réel.
-- [ ] Vérifier le moteur Docker, les healthchecks et les volumes persistants.
+- [x] Vérifier le moteur Docker, le healthcheck PostgreSQL et la persistance du volume après recréation du conteneur.
+- [x] Vérifier depuis `app` que l’API Ollama répond et que `qwen2.5:7b` est présent ; `qwen3-embedding:0.6b` est absent.
 - [ ] Tester depuis un conteneur l’accès à Ollama et aux deux modèles.
-- [ ] Enregistrer les versions et digests vérifiés dans le manifeste.
+- [x] Enregistrer les versions et digests Docker vérifiés dans le [manifeste](docker-lock.md).
+- [ ] Compléter le manifeste avec les versions et digests des modèles Ollama et leurs essais réels.
+- [x] Documenter le [démarrage et les diagnostics dans Docker](02-Docker.md), sans installation Python sur l’hôte.
 - [ ] Documenter un démarrage reproductible et valider le Gate 2.
 
 ## Gate 3 Ingestion RAW

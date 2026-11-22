@@ -1,0 +1,52 @@
+name: telegram-data
+
+services:
+  db:
+    image: telegram-data-db:gate2
+    build:
+      context: .
+      dockerfile: docker/postgres/Dockerfile
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-telegram_data}
+      POSTGRES_USER: ${POSTGRES_USER:-telegram}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  app:
+    image: telegram-data-app:gate2
+    profiles: ["tools"]
+    build:
+      context: .
+      target: runtime
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      TELEGRAM_DATA_EXTRACTION_MODEL: ${TELEGRAM_DATA_EXTRACTION_MODEL:-qwen2.5:7b}
+      TELEGRAM_DATA_EMBEDDING_MODEL: ${TELEGRAM_DATA_EMBEDDING_MODEL:-qwen3-embedding:0.6b}
+      TELEGRAM_DATA_BATCH_SIZE: ${TELEGRAM_DATA_BATCH_SIZE:-20}
+      TELEGRAM_DATA_LLM_CONCURRENCY: ${TELEGRAM_DATA_LLM_CONCURRENCY:-1}
+      TELEGRAM_DATA_OPERATOR_ID: ${TELEGRAM_DATA_OPERATOR_ID:-}
+    extra_hosts:
+      - host.docker.internal:host-gateway
+
+  tests:
+    image: telegram-data-tests:gate2
+    profiles: ["test"]
+    build:
+      context: .
+      target: tests
+    network_mode: none
+
+volumes:
+  postgres_data:

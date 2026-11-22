@@ -28,21 +28,22 @@ Export Telegram
     → vues analytiques et exports
 ```
 
-Le package Python cible est `src/telegram_data`. Docker Compose hébergera PostgreSQL avec PostGIS/pgvector et les services applicatifs. Ollama restera sur l’hôte : Qwen 2.5:7b est le modèle pilote d’extraction et Qwen3-Embedding:0.6b le candidat initial pour les embeddings. Les versions, dimensions et performances seront mesurées aux Gates correspondants.
+Le package Python est `src/telegram_data`. Docker Compose héberge PostgreSQL avec PostGIS/pgvector, l’application et ses tests. Ollama reste sur l’hôte : Qwen 2.5:7b est le modèle pilote d’extraction et Qwen3-Embedding:0.6b le candidat initial pour les embeddings. Les dimensions et performances seront mesurées aux Gates correspondants.
 
 La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kafka et Spark sont des extensions facultatives.
 
-## Démarrage du socle Python
+## Démarrage avec Docker
 
-Avec Python 3.14.4 et uv installé, depuis le dépôt :
+Avec Docker Desktop et Compose, depuis le dépôt, préparer `.env` selon les [instructions Docker](docs/02-Docker.md), puis :
 
 ```bash
-uv sync --locked
-uv run --locked telegram-data doctor
-uv run --locked python -m unittest discover -s tests/unit -p 'test_*.py' -q
+docker compose build db app tests
+docker compose run --rm tests
+docker compose up -d --wait db
+docker compose run --rm app doctor --check-services --json
 ```
 
-Dans l’environnement déjà installé, `.venv/bin/telegram-data doctor` fonctionne directement. Ce diagnostic vérifie la configuration locale ; l’accès à PostgreSQL et à Ollama sera vérifié lors de l’intégration des services. Voir les [instructions de configuration](docs/02-Socle_Python.md).
+Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retourne un code `1` si PostgreSQL, ses extensions ou les modèles Ollama ne sont pas disponibles ; sans `--check-services`, il valide seulement la configuration.
 
 ## Documentation
 
@@ -61,6 +62,8 @@ Dans l’environnement déjà installé, `.venv/bin/telegram-data doctor` foncti
 - [Groupes de partition et préparation de l’évaluation](docs/01-Groupes_Evaluation.md)
 - [Réserve de candidats au jeu final](docs/01-Reservation_Jeu_Final.md)
 - [Installation du socle Python et diagnostic local](docs/02-Socle_Python.md)
+- [Construction, démarrage et diagnostic dans Docker](docs/02-Docker.md)
+- [Versions et digests des images Docker](docs/docker-lock.md)
 - [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
 - [Fixtures de structures réelles et scénarios d’édition](docs/01-Fixtures_Sources.md)
 - [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
@@ -69,6 +72,6 @@ Dans l’environnement déjà installé, `.venv/bin/telegram-data doctor` foncti
 
 ## État du projet
 
-Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages. Le jeu d’extraction enrichi contient 109 messages : 105 annotations validées après intégration des réponses de `diiblo` (40 pertinentes et 65 exclusions), et quatre propositions en brouillon. Les huit catégories sont représentées parmi les annotations validées. Le jeu de rapprochement conserve trois paires validées et 27 à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. Le socle Python et la commande `telegram-data doctor` sont installables et vérifiés ; la suite comprend 99 tests. Les migrations, conteneurs et modèles restent à implémenter ou à tester.
+Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages. Le jeu d’extraction enrichi contient 109 messages : 105 annotations validées après intégration des réponses de `diiblo` (40 pertinentes et 65 exclusions), et quatre propositions en brouillon. Les huit catégories sont représentées parmi les annotations validées. Le jeu de rapprochement conserve trois paires validées et 27 à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. L’application et les 107 tests s’exécutent dans Docker. Le [suivi du Gate 2](docs/SUIVI_PROGRESSION.md) distingue les services vérifiés des validations restantes ; les migrations métier restent à implémenter.
 
-Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore`. Les fichiers d’export Telegram sont aussi exclus des futurs contextes de build par `.dockerignore`.
+Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore` et des contextes de build par `.dockerignore`.
