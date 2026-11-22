@@ -1,0 +1,2 @@
+# Conserver les octets des migrations identiques entre les clones Linux et Windows.
+*.sql text eol=lf

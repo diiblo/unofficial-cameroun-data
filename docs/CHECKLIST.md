@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Étapes actives : Gate 1 — validations et jeu final à terminer ; Gate 2 — Docker, PostgreSQL et deux modèles Ollama vérifiés ; migrations et services worker/Jupyter à préparer.**
+**Étapes actives : Gate 1 — validations et jeu final à terminer ; Gate 2 — Docker, modèles et migrations du socle vérifiés ; services worker/Jupyter à préparer.**
 
 ## Vue des Gates
 
@@ -85,13 +85,13 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Enregistrer les versions et digests Docker vérifiés dans le [manifeste](docker-lock.md).
 - [x] Compléter le [manifeste Ollama](02-Ollama.md) avec la version, les digests et les essais réels ; 114 tests unitaires réussis sans réseau dans Docker.
 - [x] Documenter le [démarrage et les diagnostics dans Docker](02-Docker.md), sans installation Python sur l’hôte.
-- [ ] Préparer le mécanisme de migrations exécutables du socle, avant les migrations métier du Gate 3.
+- [x] Préparer les [migrations exécutables du socle](02-Migrations.md) : historique SHA-256, verrou et transaction atomique ; six schémas créés, relance vérifiée, 121 tests unitaires et 6 tests SQL réussis dans Docker.
 - [ ] Préparer les services worker/Jupyter prévus au Gate 2 ; le worker durable relève du Gate 4.
 - [ ] Documenter un démarrage reproductible et valider le Gate 2.
 
 ## Gate 3 Ingestion RAW
 
-- [ ] Créer les migrations et leur historique d’application.
+- [ ] Créer les migrations des tables RAW en utilisant l’historique d’application du socle.
 - [ ] Implémenter l’adaptateur Telegram sur les formats constatés.
 - [ ] Conserver le payload original, la provenance et le texte reconstruit.
 - [ ] Définir le hash sémantique et la numérotation transactionnelle des éditions.

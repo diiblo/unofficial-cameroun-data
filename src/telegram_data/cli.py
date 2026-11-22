@@ -33,15 +33,38 @@ def main(argv: list[str] | None = None) -> int:
     smoke = commands.add_parser("models-smoke", help="Tester les deux modèles sur des exemples synthétiques et vérifier pgvector.")
     smoke.add_argument("--json", action="store_true", help="Afficher les résultats techniques et digests en JSON.")
     smoke.add_argument("--timeout", type=float, default=120.0, help="Délai réseau par appel, au plus 300 secondes.")
+    migrate = commands.add_parser("migrate", help="Consulter ou appliquer les migrations SQL embarquées.")
+    migrate.add_argument("action", choices=("status", "apply"))
+    migrate.add_argument("--json", action="store_true", help="Afficher l’historique et les migrations en attente en JSON.")
+    migrate.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
     args = parser.parse_args(argv)
-    max_timeout = 30 if args.command == "doctor" else 300
+    max_timeout = 300 if args.command == "models-smoke" else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
         parser.error(f"--timeout doit être supérieur à 0 et inférieur ou égal à {max_timeout}.")
     try:
         settings = Settings.from_env()
+        if args.command == "migrate" and settings.database_url is None:
+            raise ConfigurationError("DATABASE_URL : nécessaire aux migrations.")
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "migrate":
+        from telegram_data.migrations import MigrationError, run_migrations
+        try:
+            report = run_migrations(settings, apply=args.action == "apply", timeout=args.timeout)
+        except MigrationError as error:
+            if args.json:
+                print(json.dumps({"status": "FAILED", "error": str(error)}, ensure_ascii=False))
+            else:
+                print(f"Migrations échouées : {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        else:
+            print(f"Migrations : {report['status']} ; {len(report['applied'])} appliquée(s), {len(report['pending'])} en attente.")
+            for migration in report["migrations"]:
+                print(f"{migration['name']} : {migration['state']}")
+        return 0
     if args.command == "models-smoke":
         from telegram_data.model_smoke import SmokeError, run_model_smoke
         try:

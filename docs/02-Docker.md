@@ -17,6 +17,7 @@ docker compose config --quiet
 docker compose build db app tests
 docker compose run --rm tests
 docker compose up -d --wait db
+docker compose run --rm app migrate apply --json
 docker compose run --rm app doctor --json
 docker compose run --rm app doctor --check-services --json
 docker compose run --rm app models-smoke --json --timeout 180
@@ -29,9 +30,11 @@ Le service `app` utilise le profil `tools` et `tests` le profil `test`. Les comm
 - [Dockerfile](../Dockerfile) : Python 3.14.4, installation figée par `uv sync --locked`, paquet installé sans mode editable, exécution sous l’utilisateur `app` (UID 1000). Les outils de construction restent dans leurs étapes dédiées.
 - [compose.yaml](../compose.yaml) : PostgreSQL possède un healthcheck ; `app` attend une base saine. Aucun port PostgreSQL n’est publié sur l’hôte. Le conteneur de tests utilise `network_mode: none`.
 - [Image PostgreSQL](../docker/postgres/Dockerfile) : PostGIS fourni par l’image officielle ; pgvector compilé depuis un commit vérifié, sans optimisation liée au processeur de construction. Les compilateurs ne sont pas copiés dans l’image finale.
-- [Initialisation SQL](../docker/postgres/20-extensions.sql) : activation de PostGIS et vector lors de la création d’une base vierge. Ces scripts ne sont pas des migrations et ne sont pas rejoués pour un volume déjà initialisé.
-- Le volume nommé `telegram-data_postgres_data` conserve la base lors de l’arrêt des conteneurs. `docker compose down` le conserve également ; l’option `--volumes` le supprimerait. Le rôle `telegram` est le rôle d’initialisation du pilote ; les rôles applicatifs et migrations seront traités au Gate 3.
+- [Initialisation SQL](../docker/postgres/20-extensions.sql) : activation de PostGIS et vector lors de la création d’une base vierge. Ces scripts ne sont pas rejoués pour un volume déjà initialisé. La commande [migrate](02-Migrations.md) gère séparément les évolutions versionnées sur les volumes existants.
+- Le volume nommé `telegram-data_postgres_data` conserve la base lors de l’arrêt des conteneurs. `docker compose down` le conserve également ; l’option `--volumes` le supprimerait. Le rôle `telegram` est le rôle d’initialisation du pilote ; les rôles applicatifs et migrations métier seront traités au Gate 3.
 - Les services applicatifs et les tests ne montent aucun répertoire privé. Le contexte Docker exclut les exports, secrets, sauvegardes, la `.venv` et la documentation contenant l’export source.
+
+Le service `integration-tests` (profil `test`) utilise l’image de tests et le réseau PostgreSQL. `docker compose run --rm integration-tests` vérifie les migrations sur des bases temporaires distinctes de la base applicative ; le service `tests` conserve son réseau désactivé.
 
 Pour consulter la base sans publier de port :
 

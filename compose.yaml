@@ -48,5 +48,15 @@ services:
       target: tests
     network_mode: none
 
+  integration-tests:
+    image: telegram-data-tests:gate2
+    profiles: ["test"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-}
+    command: ["discover", "-s", "tests/integration", "-p", "test_*.py", "-v"]
+
 volumes:
   postgres_data:

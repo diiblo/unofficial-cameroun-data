@@ -40,6 +40,8 @@ Avec Docker Desktop et Compose, depuis le dépôt, préparer `.env` selon les [i
 docker compose build db app tests
 docker compose run --rm tests
 docker compose up -d --wait db
+docker compose run --rm app migrate status --json
+docker compose run --rm app migrate apply --json
 docker compose run --rm app doctor --check-services --json
 docker compose run --rm app models-smoke --json --timeout 180
 ```
@@ -47,6 +49,8 @@ docker compose run --rm app models-smoke --json --timeout 180
 Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retourne un code `1` si PostgreSQL, ses extensions ou les modèles Ollama ne sont pas disponibles ; sans `--check-services`, il valide seulement la configuration.
 
 `models-smoke` lance des inférences sur des exemples synthétiques, mesure la dimension des embeddings et vérifie leur stockage temporaire dans pgvector. Les [résultats Ollama](docs/02-Ollama.md) distinguent ces essais techniques de l’évaluation métier.
+
+`migrate status` consulte l’historique en lecture seule ; `migrate apply` applique les scripts manquants dans une transaction. Les [migrations du socle](docs/02-Migrations.md) sont vérifiées par `docker compose run --rm integration-tests` dans des bases temporaires.
 
 ## Documentation
 
@@ -68,6 +72,7 @@ Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retou
 - [Construction, démarrage et diagnostic dans Docker](docs/02-Docker.md)
 - [Versions et digests des images Docker](docs/docker-lock.md)
 - [Modèles Ollama, digests et essais synthétiques](docs/02-Ollama.md)
+- [Migrations PostgreSQL et tests d’intégration](docs/02-Migrations.md)
 - [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
 - [Fixtures de structures réelles et scénarios d’édition](docs/01-Fixtures_Sources.md)
 - [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
@@ -76,6 +81,6 @@ Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retou
 
 ## État du projet
 
-Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages. Le jeu d’extraction enrichi contient 109 messages : 105 annotations validées après intégration des réponses de `diiblo` (40 pertinentes et 65 exclusions), et quatre propositions en brouillon. Les huit catégories sont représentées parmi les annotations validées. Le jeu de rapprochement conserve trois paires validées et 27 à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. L’application et les 114 tests s’exécutent dans Docker. Les deux modèles Ollama répondent aux essais synthétiques, avec des embeddings de 2 560 dimensions. Le [suivi du Gate 2](docs/SUIVI_PROGRESSION.md) distingue les services vérifiés des validations restantes ; les migrations métier restent à implémenter.
+Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages. Le jeu d’extraction enrichi contient 109 messages : 105 annotations validées après intégration des réponses de `diiblo` (40 pertinentes et 65 exclusions), et quatre propositions en brouillon. Les huit catégories sont représentées parmi les annotations validées. Le jeu de rapprochement conserve trois paires validées et 27 à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. L’application, les 121 tests unitaires et les 6 tests d’intégration s’exécutent dans Docker. Les deux modèles Ollama répondent aux essais synthétiques, avec des embeddings de 2 560 dimensions. Le mécanisme de migrations et les six schémas du socle sont vérifiés. Le [suivi du Gate 2](docs/SUIVI_PROGRESSION.md) distingue les services vérifiés des validations restantes ; les migrations métier restent à implémenter.
 
 Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore` et des contextes de build par `.dockerignore`.

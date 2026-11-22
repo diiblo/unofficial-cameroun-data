@@ -32,13 +32,13 @@ Identifiants relevés après la construction et les tests de cette étape. Ces i
 
 | Image | Identifiant local |
 | --- | --- |
-| `telegram-data-app:gate2` | `sha256:d6e3c7f33f9cc161efe2518b2c56c89e4ffaa590d3be2f5a683e9233970b5688` |
-| `telegram-data-tests:gate2` | `sha256:c45044cdcb18baae8ebc4f72f969235173028fadd12dda6db4f67d15face95aa` |
+| `telegram-data-app:gate2` | `sha256:c3f9e080bc45d0276ab67fa6328ea3ac9e45c279cd3afaa33ff83d13c375bba4` |
+| `telegram-data-tests:gate2` | `sha256:b3e47a18d8c3cbdadfdf6ea919b7ce0c640bc653f5b393e22a115248b04df509` |
 | `telegram-data-db:gate2` | `sha256:809374fff9beb9ae5f8fcc8055b561a5d07f36fd0d26bd2f86630926f3513ca3` |
 
 ## Contrôles et limites
 
-Les 114 tests passent dans le conteneur sans réseau et utilisent le package installé. La construction vérifie également la commande installée `telegram-data --version`, avant toute copie des tests. L’application fonctionne sous UID 1000 ; aucun fichier `.env`, export source, dossier privé ou environnement Python de l’hôte n’est présent dans son répertoire `/app`.
+Les 121 tests unitaires passent dans le conteneur sans réseau et utilisent le package installé ; les 6 tests d’intégration SQL passent dans le service distinct `integration-tests`. Les [migrations](02-Migrations.md) sont embarquées avec le paquet et vérifiées sur des bases temporaires. La construction vérifie également la commande installée `telegram-data --version`, avant toute copie des tests. L’application fonctionne sous UID 1000 ; aucun fichier `.env`, export source, dossier privé ou environnement Python de l’hôte n’est présent dans son répertoire `/app`.
 
 Le volume `telegram-data_postgres_data` est monté sur `/var/lib/postgresql/data`. Une ligne synthétique a été conservée après `docker compose up -d --force-recreate --wait db` ; la table de contrôle a ensuite été supprimée. Le conteneur PostgreSQL reste actif et sain.
 

@@ -42,6 +42,6 @@ Ces contrôles ne mesurent pas le rappel, la qualité des rapprochements, le dé
 
 ## Suite du Gate 2
 
-Les migrations exécutables et les services worker/Jupyter prévus par le [plan global](PLAN_PROGRESSION.md) restent à préparer avant la clôture du socle. Les validations métier et partitions du Gate 1 restent également ouvertes.
+Le [mécanisme de migrations](02-Migrations.md) est désormais disponible. Les services worker/Jupyter prévus par le [plan global](PLAN_PROGRESSION.md) restent à préparer avant la clôture du socle. Les validations métier et partitions du Gate 1 restent également ouvertes.
 
 Références d’API : [génération structurée](https://docs.ollama.com/api/generate), [embeddings](https://docs.ollama.com/api/embed) et [modèle 4b](https://ollama.com/library/qwen3-embedding:4b). Le [guide Docker](02-Docker.md) décrit les services et la configuration.
