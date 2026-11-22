@@ -119,7 +119,7 @@ def decision_map(items: list, expected: set[str], key: str) -> dict:
         identity = item.get(key)
         require(isinstance(identity, str) and identity in expected and identity not in result,
                 "Référence de décision absente, inconnue ou dupliquée")
-        require(item.get("action") in {"CONFIRM", "EXCLUDE", "RELABEL", "PENDING"}, "Action inconnue")
+        require(item.get("action") in {"CONFIRM", "CORRECT", "EXCLUDE", "RELABEL", "PENDING"}, "Action inconnue")
         require(isinstance(item.get("reason"), str) and bool(item["reason"].strip()), "Motif de décision absent")
         result[identity] = item
     require(set(result) == expected, "Couverture des décisions incomplète")
@@ -132,6 +132,8 @@ def apply_review(inputs: dict[str, bytes], plan: dict) -> tuple[dict, dict, dict
     actor = plan.get("reviewer")
     require(isinstance(actor, str) and bool(actor.strip()), "Relecteur humain absent")
     date.fromisoformat(plan["reviewed_on"])
+    version = plan.get("version", "v1")
+    require(isinstance(version, str) and re.fullmatch(r"v[1-9][0-9]*", version), "Version de revue invalide")
     sample = json.loads(inputs["sample"])
     annotations = json.loads(inputs["annotations"])
     matching = json.loads(inputs["matching"])
@@ -150,9 +152,17 @@ def apply_review(inputs: dict[str, bytes], plan: dict) -> tuple[dict, dict, dict
         identity, annotation = record["sample_id"], record["annotation"]
         decision, note = extraction[identity], annotation_notes[identity]
         action = decision["action"]
-        require(action in {"CONFIRM", "EXCLUDE", "PENDING"}, f"{identity}: action d’extraction invalide")
+        require(action in {"CONFIRM", "CORRECT", "EXCLUDE", "PENDING"}, f"{identity}: action d’extraction invalide")
         if action != "PENDING":
-            require(not note["issues"], f"{identity}: commentaire absent ou mal attribué")
+            confirmation = decision.get("conversation_confirmation")
+            require(not note["issues"] or (isinstance(confirmation, str) and bool(confirmation.strip())),
+                    f"{identity}: commentaire absent ou mal attribué")
+            if action == "CORRECT":
+                patch = decision.get("annotation_patch")
+                require(isinstance(patch, dict) and bool(patch) and set(patch) <= {
+                    "is_relevant", "events", "event_group_ids", "review_labels", "notes"},
+                    f"{identity}: correction d’annotation invalide")
+                annotation.update(copy.deepcopy(patch))
             if action == "EXCLUDE":
                 annotation.update(is_relevant=False, events=[], event_group_ids=[])
             require(annotation["is_relevant"] is not None, f"{identity}: annotation encore indéterminée")
@@ -182,10 +192,12 @@ def apply_review(inputs: dict[str, bytes], plan: dict) -> tuple[dict, dict, dict
                 pair["review_flags"] = copy.deepcopy(decision["review_flags"])
             pair["review_flags"] = [flag for flag in pair["review_flags"] if flag != "human_review_required"]
         ledger["matching"].append(dict(decision, **note, applied=action != "PENDING"))
-    annotations.update(dataset_version="gate1-extraction-human-review-v1", status="PARTIALLY_HUMAN_REVIEWED")
-    matching.update(dataset_version="gate1-matching-human-review-v1", status="PARTIALLY_HUMAN_REVIEWED",
+    annotations.update(dataset_version=f"gate1-extraction-human-review-{version}", status="PARTIALLY_HUMAN_REVIEWED")
+    matching.update(dataset_version=f"gate1-matching-human-review-{version}", status="PARTIALLY_HUMAN_REVIEWED",
                     sources_sha256=digest(inputs["sources"]))
     annotation_summary = validate_annotations(annotations, sample, inputs["sample"])
+    if annotation_summary.get("validated", 0) == annotation_summary["records"]:
+        annotations["status"] = "HUMAN_REVIEWED"
     pair_summary = validate_pairs(matching["pairs"], sources["messages"], allow_human=True)
     matching["technical_summary"] = pair_summary
     ledger["summary"] = {"extraction": annotation_summary, "matching": pair_summary,
@@ -231,8 +243,9 @@ def main():
         private = Path(__file__).resolve().parents[1] / "data/private"
         require(output.is_relative_to(private.resolve()), "La sortie doit rester sous data/private")
         annotations, matching, ledger = apply_review(inputs, plan)
-        files = {"extraction_review_v1.json": encoded(annotations), "matching_review_v1.json": encoded(matching),
-                 "review_ledger_v1.json": encoded(ledger),
+        version = plan.get("version", "v1")
+        files = {f"extraction_review_{version}.json": encoded(annotations), f"matching_review_{version}.json": encoded(matching),
+                 f"review_ledger_{version}.json": encoded(ledger),
                  "DECISIONS_A_PRECISER.md": render_pending(ledger),
                  "ANNOTATIONS_REVUES.md": render_annotations(annotations, json.loads(inputs["sample"]), ledger["summary"]["extraction"]),
                  "PAIRES_REVUES.md": render_pairs(matching, json.loads(inputs["sources"]))}

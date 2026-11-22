@@ -24,6 +24,8 @@ Une relance du script n’écrase pas un fichier différent de la nouvelle sorti
 
 L’échantillon initial privilégie la diversité des formats. Après la première annotation, compléter les catégories, lieux, périodes et récits difficiles insuffisamment couverts. Le nombre de 100 messages n’est pas une garantie de couverture ou de qualité.
 
+La [revue du 22 novembre](01-Revue_Humaine.md) ajoute des métadonnées humaines facultatives `annotation.review_labels` : chaque entrée indique `event_index`, `label` et une citation exacte `quote`. Les libellés versionnés distinguent les abus allégués des forces de sécurité, les coupures d’électricité et l’absence durable d’accès. Le type du fait et les champs de l’événement restent ceux du contrat V3/V4.4. Une confirmation explicite dans la conversation peut résoudre un commentaire absent ou mal attribué ; le registre conserve cette confirmation et l’anomalie initiale.
+
 ## Constituer le jeu distinct de rapprochement
 
 Les trente pistes lexicales sont un amorçage, pas un jeu de vérité terrain. Rechercher et ajouter des récits du même fait, des bilans révisés, des faits distincts très proches et des cas aux dates ou lieux incertains.

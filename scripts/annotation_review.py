@@ -17,6 +17,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 TAXONOMY = json.loads((ROOT / "taxonomy/v3.json").read_text(encoding="utf-8"))
+REVIEW_LABELS = json.loads((ROOT / "taxonomy/review_labels_v1.json").read_text(encoding="utf-8"))["labels"]
 IMPACT_FIELDS = {"death_count", "injured_count", "missing_count", "displaced_count",
                  "arrested_count", "kidnapped_count", "rescued_count"}
 LOCATION_FIELDS = {"country_raw", "region_raw", "city_raw", "district_raw",
@@ -128,6 +129,18 @@ def validate_annotations(dataset: dict, sample: list[dict], source_bytes: bytes)
         group_ids = annotation.get("event_group_ids")
         require(isinstance(group_ids, list), f"{sample_id}: groupes non listés")
         split = annotation.get("split")
+        labels = annotation.get("review_labels", [])
+        require(isinstance(labels, list), f"{sample_id}: étiquettes de revue non listées")
+        for label in labels:
+            require(isinstance(label, dict) and set(label) == {"event_index", "label", "quote"},
+                    f"{sample_id}: étiquette de revue invalide")
+            require(type(label["event_index"]) is int and isinstance(events, list)
+                    and 0 <= label["event_index"] < len(events), f"{sample_id}: cible de revue invalide")
+            require(isinstance(label["label"], str) and label["label"] in REVIEW_LABELS,
+                    f"{sample_id}: étiquette de revue inconnue")
+            require(isinstance(label["quote"], str) and bool(label["quote"].strip())
+                    and label["quote"] in (source.get("raw_text") or ""),
+                    f"{sample_id}: citation de revue absente")
         require(split is None or split in ("CALIBRATION", "HOLDOUT"), f"{sample_id}: partition invalide")
         if relevant is None:
             require(status == "DRAFT" and events is None and not group_ids and bool(flags),

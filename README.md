@@ -53,6 +53,6 @@ La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kaf
 
 ## État du projet
 
-Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages ; les jeux exploratoires comprennent 100 messages d’extraction et 30 paires de rapprochement. La revue de `diiblo` a validé 85 annotations et 3 paires ; 15 annotations et 27 paires restent à terminer. Des fixtures de formats réels réécrits et d’édition complètent la suite de 56 tests du Gate 1. Les commandes applicatives `telegram-data`, les migrations, les conteneurs et les modèles restent à implémenter ou à tester ; aucune procédure de démarrage applicative n’est encore validée.
+Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages ; les jeux exploratoires comprennent 100 messages d’extraction et 30 paires de rapprochement. Les 100 annotations d’extraction sont validées après intégration de la revue de `diiblo` : 36 messages pertinents et 64 exclus. Trois paires sont validées et 27 restent à finaliser. La suite comprend 60 tests du Gate 1, avec fixtures de formats réels et d’édition. Les commandes applicatives `telegram-data`, les migrations, les conteneurs et les modèles restent à implémenter ou à tester ; aucune procédure de démarrage applicative n’est encore validée.
 
 Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore`. Les fichiers d’export Telegram sont aussi exclus des futurs contextes de build par `.dockerignore`.

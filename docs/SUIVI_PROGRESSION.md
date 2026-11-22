@@ -5,7 +5,7 @@ Mis à jour le 22 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit 
 | Gate | Statut | Preuves disponibles ou travail restant |
 | --- | --- | --- |
 | 0 — Cadrage | **Validé pour le cadrage documentaire** | [Cadrage et contrôle de sortie](00-Cadrage.md), [ADR 0001](adr/0001-architecture-v1.md), [README](../README.md), plan et suivi. Les écarts documentaires sont consignés. |
-| 1 — Source et jeux annotés | **En cours** | [Profilage](01-Exploration_Source.md), [jeux initiaux](01-Annotations_Initiales.md), [rapprochement](01-Jeu_Rapprochement.md), [revue humaine](01-Revue_Humaine.md), [cibles à confirmer](PROTOCOLE_ANNOTATION.md) et [fixtures](01-Fixtures_Sources.md). 85 annotations et 3 paires validées par `diiblo` ; revue restante, couverture métier, partitions et critères définitifs à finaliser. |
+| 1 — Source et jeux annotés | **En cours** | [Profilage](01-Exploration_Source.md), [jeux initiaux](01-Annotations_Initiales.md), [rapprochement](01-Jeu_Rapprochement.md), [revue humaine](01-Revue_Humaine.md), [cibles à confirmer](PROTOCOLE_ANNOTATION.md) et [fixtures](01-Fixtures_Sources.md). 100 annotations et 3 paires validées après intégration de la revue de `diiblo` ; paires restantes, couverture métier, partitions et critères définitifs à finaliser. |
 | 2 — Socle technique | À faire | Prérequis Git réalisé : dépôt local sur `main` et exclusions vérifiées. Restent le démarrage Compose, l’accès au moteur Docker et à Ollama, les extensions SQL, images et dépendances verrouillées. |
 | 3 — Ingestion RAW | À faire | Import progressif, identité de canal, réimport et éditions. |
 | 4 — Jobs et reprise | À faire | File durable, étapes, leases, idempotence et reprise après panne. |
@@ -61,6 +61,8 @@ Mis à jour le 22 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit 
 - Réparation du contrôle de l’étape précédente : deux citations ajoutées à `match-026` étaient absentes de ses sources, et le bilan technique était périmé. Les preuves exactes et le calcul des statuts sont corrigés ; le préparateur IA reste distinct du contrôle des versions relues.
 - Demandes `UPDATE` des paires `027`, `029` et `030` conservées dans le registre, en attente d’un lien sourcé ou d’une précision du fait ciblé. Les labels inchangés des 24 autres paires ne constituent pas une validation.
 - Contrôles : 56 tests réussis, rapports comparés aux sources et propositions initiales, sorties reproductibles, données privées exclues de Git et liens documentaires vérifiés. La [fiche de revue humaine](01-Revue_Humaine.md) précise les points métier restants.
+
+Complément du 22 novembre : `diiblo` confirme les déductions sur `59` et `27333`. Les indications déjà fournies sont transcrites dans `review/v2/` : 100 annotations validées (36 pertinentes, 64 exclues), 44 mentions d’événements. Les abus allégués des forces de sécurité reçoivent une étiquette de revue sourcée ; les coupures ponctuelles et l’absence chronique d’électricité sont distinguées. Les dates brutes et les hypothèses temporelles restent séparées dans les champs et notes. Le conflit avec Boko Haram conserve un sous-type général lorsque le statut civil est inconnu. Contrôles : 60 tests réussis et relance de la version V2 sans différence. La couverture, les paires et le gel du jeu restent à terminer.
 
 ## Règle de mise à jour
 

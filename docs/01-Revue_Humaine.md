@@ -8,12 +8,12 @@ Les commentaires ajoutés aux deux rapports privés ont été rapprochés des te
 
 | Livrable | Décisions intégrées | En attente |
 | --- | --- | --- |
-| Extraction, 100 messages | 85 annotations validées : 23 pertinentes et 62 exclues | 15 annotations |
+| Extraction, 100 messages | 100 annotations validées : 36 pertinentes et 64 exclues | Aucune sur cet échantillon |
 | Rapprochement, 30 paires | 3 paires validées | 27 paires, dont 3 décisions explicites à étayer et 24 sans validation explicite |
 
-Les six exclusions décidées parmi les neuf cas initialement indéterminés sont intégrées. Les trois signalements d’absence ou de coupure d’électricité sont admis dans le périmètre par le relecteur, mais leurs événements structurés restent à préparer. Les dates relatives et les citations conservent leur formulation source ; l’interprétation humaine des coquilles est enregistrée dans les notes.
+Les six exclusions décidées parmi les neuf cas initialement indéterminés sont intégrées. Les trois signalements d’absence ou de coupure d’électricité admis dans le périmètre par le relecteur sont structurés : un signalement par ville pour Douala et Yaoundé, un état chronique à MAKEBI et une coupure à Makepe missoke. Les dates relatives et les citations conservent leur formulation source ; l’interprétation humaine des coquilles est enregistrée dans les notes.
 
-Les deux titres incomplets ont été rétablis dans le nouveau rapport après vérification de la source, de l’annotation et de l’identifiant du commentaire. La fiche `59` porte un commentaire identifiant un autre message ; la fiche `27333` ne contient pas de commentaire. Elles restent en attente.
+Les deux titres incomplets ont été rétablis dans le nouveau rapport après vérification de la source, de l’annotation et de l’identifiant du commentaire. `diiblo` a ensuite confirmé dans la conversation les exclusions proposées pour `59` (erreur d’identifiant) et `27333` (commentaire absent). Cette confirmation est conservée dans le relevé V2 avec les anomalies initiales.
 
 ## Décisions de rapprochement
 
@@ -25,12 +25,12 @@ Les demandes `UPDATE` pour `match-027`, `match-029` et `match-030` sont enregist
 
 Les labels inchangés de `match-002` à `match-025` restent proposés. Une validation globale explicite ou des décisions individuelles permettra de les enregistrer.
 
-## Points métier à terminer
+## Règles métier intégrées dans la V2
 
-- Représentation des abus allégués des forces de sécurité : neuf fiches signalées par le relecteur. Le choix d’un type, sous-type ou autre attribut reste à arrêter ; la taxonomie V3 n’a pas été étendue.
-- Coupures d’électricité : préparer les événements par lieu sans assimiler un signalement à une mesure de durée réelle. Conserver la distinction entre date de publication, date supposée, date relative et année seule.
-- Conflit avec Boko Haram : le lien au conflit est confirmé, mais le statut civil supposé par le sous-type proposé reste à traiter.
-- Compléter les deux fiches à commentaire absent ou mal attribué et les décisions de paires restantes.
+- Abus allégués des forces de sécurité : neuf fiches conservent la nature des faits, avec une étiquette de revue `ALLEGED_SECURITY_FORCE_ABUSE` rattachée aux événements et à une citation. Cette métadonnée permet leur analyse sans remplacer un enlèvement par une catégorie générique.
+- Électricité : étiquettes `POWER_OUTAGE` pour les coupures et `NO_ELECTRICITY_ACCESS` pour l’absence chronique. Publication, début estimé, durée relative et année seule restent distincts. La date brute de début reste inconnue lorsque le texte ne la donne pas ; l’hypothèse du relecteur est conservée dans les notes. Les seules publications ne mesurent pas le taux réel de coupure d’une ville.
+- Conflit avec Boko Haram : sous-type général `OTHER_CONFLICT` lorsque le texte ne donne pas le statut civil de la victime.
+- Les étiquettes sont définies dans [review_labels_v1.json](../taxonomy/review_labels_v1.json), au niveau de l’annotation humaine. Elles ne changent pas les huit classes ni les champs du contrat d’extraction V3/V4.4.
 
 ## Fichiers locaux et provenance
 
@@ -46,6 +46,8 @@ Les nouvelles sorties sont dans `data/private/gate1/review/v1/` :
 - `DECISIONS_A_PRECISER.md` : liste des seuls points restants.
 
 Ces fichiers sont privés et exclus de Git. Le commit versionne l’outil, ses tests et le suivi documentaire.
+
+La version courante est désormais `data/private/gate1/review/v2/`, produite avec `decisions_v2.json`. Elle contient `extraction_review_v2.json`, `matching_review_v2.json`, `review_ledger_v2.json` et les trois rapports Markdown. La V1 est conservée pour retracer l’intégration en deux étapes. Pour reproduire la V2, la commande ci-dessous utilise `decisions_v2.json` et le répertoire `review/v2/`.
 
 ## Contrôles et commande reproductible
 
@@ -70,4 +72,4 @@ python3 scripts/apply_human_review.py \
 python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
 ```
 
-Résultat : 85 annotations validées, 15 brouillons, 3 paires validées et 27 brouillons. Les 40 propositions d’événements du jeu complet incluent encore des brouillons et des mentions répétées ; elles ne représentent pas un total d’événements canoniques. Les partitions restent non attribuées. La suite comprend 56 tests réussis ; une relance identique conserve les sorties.
+Résultat V1 conservé : 85 annotations validées et 15 brouillons. Résultat V2 : 100 annotations validées, 36 messages pertinents, 64 exclus et 44 mentions d’événements, dont des récits répétés. Ces mentions ne représentent pas un total d’événements canoniques. Le matching conserve 3 paires validées et 27 brouillons ; les partitions restent non attribuées. La suite comprend 60 tests réussis ; une relance identique conserve les sorties.

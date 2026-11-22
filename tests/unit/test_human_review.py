@@ -81,6 +81,41 @@ class HumanReviewTests(unittest.TestCase):
         _, _, ledger = self.apply()
         self.assertTrue(ledger["extraction"][0]["heading_recovered"])
 
+    def test_explicit_conversation_resolves_missing_comment(self):
+        self.inputs["annotation_report"] = self.inputs["annotation_report"].split(b"- **1**")[0]
+        self.refresh_hashes()
+        self.plan["extraction"][0]["conversation_confirmation"] = "L’opérateur confirme l’exclusion."
+        annotations, _, ledger = self.apply()
+        self.assertEqual(annotations["status"], "HUMAN_REVIEWED")
+        self.assertEqual(ledger["extraction"][0]["issues"], ["missing_comment"])
+
+    def test_corrected_events_and_review_labels_still_require_sources(self):
+        event = {"event_type": "OTHER_PUBLIC_SAFETY", "event_subtype": "OTHER", "event_date_raw": None,
+                 "event_time_raw": None, "weapon_raw": None, "context_tags": [], "factual_summary": "Signalement.",
+                 "location": {key: None for key in ("city_raw", "country_raw", "district_raw", "locality_raw", "neighborhood_raw", "region_raw")},
+                 "impact": {key: None for key in ("death_count", "injured_count", "missing_count", "displaced_count", "arrested_count", "kidnapped_count", "rescued_count")},
+                 "evidence": [{"field": field, "quote": "Récit synthétique."} for field in ("event_type", "event_subtype")]}
+        label = {"event_index": 0, "label": "POWER_OUTAGE", "quote": "Récit synthétique."}
+        self.plan["extraction"][0].update(action="CORRECT", annotation_patch={"is_relevant": True, "events": [event],
+            "event_group_ids": ["test-group"], "review_labels": [label]})
+        self.assertEqual(self.apply()[2]["summary"]["extraction"]["events"], 1)
+        for field, value in (("quote", "Citation absente"), ("event_index", True), ("event_index", 1), ("label", "UNKNOWN")):
+            old = label[field]
+            label[field] = value
+            with self.assertRaises(ValueError):
+                self.apply()
+            label[field] = old
+
+    def test_correction_cannot_override_review_attribution(self):
+        self.plan["extraction"][0].update(action="CORRECT", annotation_patch={"annotator_id": "autre"})
+        with self.assertRaisesRegex(ValueError, "correction d’annotation"):
+            self.apply()
+
+    def test_review_version_cannot_escape_output_directory(self):
+        self.plan["version"] = "../outside"
+        with self.assertRaisesRegex(ValueError, "Version de revue"):
+            self.apply()
+
     def test_changed_source_or_embedded_annotation_is_rejected(self):
         original = self.inputs["annotation_report"]
         for old, new, error in (("Récit synthétique.", "Autre récit.", "texte source"),

@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "scope": "Métadonnées de revue humaine, distinctes du contrat IA V4.4 et de la taxonomie V3",
+  "labels": {
+    "ALLEGED_SECURITY_FORCE_ABUSE": "Abus allégué impliquant les forces de sécurité ; conserver la nature du fait et l’attribution à la source.",
+    "POWER_OUTAGE": "Interruption signalée de fourniture électrique ; un signalement ne mesure pas sa fréquence réelle.",
+    "NO_ELECTRICITY_ACCESS": "Absence durable d’accès à l’électricité, distincte d’une panne ponctuelle."
+  }
+}
