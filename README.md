@@ -45,6 +45,7 @@ La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kaf
 - [Annotations initiales et dossier local à revoir](docs/01-Annotations_Initiales.md)
 - [Jeu initial de rapprochement et dossier de paires à revoir](docs/01-Jeu_Rapprochement.md)
 - [Revue humaine intégrée et décisions restantes](docs/01-Revue_Humaine.md)
+- [Couverture du jeu annoté et complément ciblé](docs/01-Couverture_Annotations.md)
 - [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
 - [Fixtures de structures réelles et scénarios d’édition](docs/01-Fixtures_Sources.md)
 - [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
@@ -53,6 +54,6 @@ La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kaf
 
 ## État du projet
 
-Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages ; les jeux exploratoires comprennent 100 messages d’extraction et 30 paires de rapprochement. Les 100 annotations d’extraction sont validées après intégration de la revue de `diiblo` : 36 messages pertinents et 64 exclus. Trois paires sont validées et 27 restent à finaliser. La suite comprend 60 tests du Gate 1, avec fixtures de formats réels et d’édition. Les commandes applicatives `telegram-data`, les migrations, les conteneurs et les modèles restent à implémenter ou à tester ; aucune procédure de démarrage applicative n’est encore validée.
+Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages ; les jeux exploratoires comprennent 100 messages d’extraction et 30 paires de rapprochement. Les 100 annotations d’extraction sont validées après intégration de la revue de `diiblo` : 36 messages pertinents et 64 exclus. Trois paires sont validées et 27 restent à finaliser. L’audit couvre sept catégories sur huit ; neuf publications complémentaires sont sélectionnées et restent à annoter. La suite comprend 66 tests du Gate 1, avec fixtures de formats réels et d’édition. Les commandes applicatives `telegram-data`, les migrations, les conteneurs et les modèles restent à implémenter ou à tester ; aucune procédure de démarrage applicative n’est encore validée.
 
 Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore`. Les fichiers d’export Telegram sont aussi exclus des futurs contextes de build par `.dockerignore`.

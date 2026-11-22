@@ -64,6 +64,8 @@ Mis à jour le 22 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit 
 
 Complément du 22 novembre : `diiblo` confirme les déductions sur `59` et `27333`. Les indications déjà fournies sont transcrites dans `review/v2/` : 100 annotations validées (36 pertinentes, 64 exclues), 44 mentions d’événements. Les abus allégués des forces de sécurité reçoivent une étiquette de revue sourcée ; les coupures ponctuelles et l’absence chronique d’électricité sont distinguées. Les dates brutes et les hypothèses temporelles restent séparées dans les champs et notes. Le conflit avec Boko Haram conserve un sous-type général lorsque le statut civil est inconnu. Contrôles : 60 tests réussis et relance de la version V2 sans différence. La couverture, les paires et le gel du jeu restent à terminer.
 
+Diagnostic du 22 novembre : [audit de couverture](01-Couverture_Annotations.md) reproductible sur les 100 annotations validées. Sept catégories sur huit présentes, 24 sous-types absents, 40 mentions sans région explicite et aucun message pertinent publié en 2023. Neuf publications ciblées après lecture des pistes sont préparées sous `coverage/v2/`, sans annotation ni validation présumée. Les premières pistes lexicales restent sous `coverage/v1/`. Contrôles : 66 tests réussis, citations et provenance vérifiées, relance sans réécriture. La couverture complète reste ouverte.
+
 ## Règle de mise à jour
 
 À chaque étape, mettre à jour le statut, ajouter les liens vers les livrables et les résultats des contrôles, puis préciser la prochaine dépendance. Les objectifs chiffrés non fixés, jeux non annotés et services non testés restent visibles ; ils ne sont pas remplacés par une estimation de réussite.
