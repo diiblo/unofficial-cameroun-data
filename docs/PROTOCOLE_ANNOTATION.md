@@ -26,6 +26,8 @@ L’échantillon initial privilégie la diversité des formats. Après la premi�
 
 La [revue du 22 novembre](01-Revue_Humaine.md) ajoute des métadonnées humaines facultatives `annotation.review_labels` : chaque entrée indique `event_index`, `label` et une citation exacte `quote`. Les libellés versionnés distinguent les abus allégués des forces de sécurité, les coupures d’électricité et l’absence durable d’accès. Le type du fait et les champs de l’événement restent ceux du contrat V3/V4.4. Une confirmation explicite dans la conversation peut résoudre un commentaire absent ou mal attribué ; le registre conserve cette confirmation et l’anomalie initiale.
 
+Le complément de couverture précise la préférence de `diiblo` : une grève seule, sans violence ou autre incident de sécurité rapporté, est exclue du périmètre statistique. La taxonomie conserve `STRIKE` pour d’éventuels faits admissibles dans ce contexte. Une personne disparue ou bloquée n’est pas comptée comme morte sur la seule hypothèse de sa non-réapparition ; cette hypothèse humaine reste distincte du bilan sourcé. Une qualification déléguée à l’IA conserve `DRAFT` jusqu’à revue humaine effective des champs proposés.
+
 ## Constituer le jeu distinct de rapprochement
 
 Les trente pistes lexicales sont un amorçage, pas un jeu de vérité terrain. Rechercher et ajouter des récits du même fait, des bilans révisés, des faits distincts très proches et des cas aux dates ou lieux incertains.

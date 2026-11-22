@@ -2,6 +2,8 @@
 
 Revue du 22 novembre 2026, attribuée à `diiblo`. Le Gate 1 reste en cours.
 
+Cette fiche documente les 100 messages initiaux. Le [complément de couverture intégré](01-Couverture_Annotations.md) porte ensuite la collection à 109 messages, avec 105 annotations validées et quatre propositions en brouillon.
+
 ## Résultats enregistrés
 
 Les commentaires ajoutés aux deux rapports privés ont été rapprochés des textes et des propositions d’origine. Ils restent conservés dans les fichiers relus et dans un registre distinct. Le script ne déduit pas une validation de l’absence de modification d’un label.
