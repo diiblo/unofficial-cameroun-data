@@ -1,11 +1,11 @@
 # Suivi de progression de Telegram Data
 
-Mis à jour le 21 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit les livrables et critères de passage ; la [checklist](CHECKLIST.md) suit les tâches réalisées et restantes. Un statut « validé » s’appuie sur des preuves adaptées au Gate ; un document d’architecture ne constitue pas une preuve de fonctionnement.
+Mis à jour le 22 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit les livrables et critères de passage ; la [checklist](CHECKLIST.md) suit les tâches réalisées et restantes. Un statut « validé » s’appuie sur des preuves adaptées au Gate ; un document d’architecture ne constitue pas une preuve de fonctionnement.
 
 | Gate | Statut | Preuves disponibles ou travail restant |
 | --- | --- | --- |
 | 0 — Cadrage | **Validé pour le cadrage documentaire** | [Cadrage et contrôle de sortie](00-Cadrage.md), [ADR 0001](adr/0001-architecture-v1.md), [README](../README.md), plan et suivi. Les écarts documentaires sont consignés. |
-| 1 — Source et jeux annotés | **En cours** | [Profilage](01-Exploration_Source.md), [100 brouillons d’extraction](01-Annotations_Initiales.md), [30 paires proposées](01-Jeu_Rapprochement.md), [cibles à confirmer](PROTOCOLE_ANNOTATION.md) et [fixtures de sources réécrites et d’édition](01-Fixtures_Sources.md). Revue humaine, couverture métier, enrichissement des paires, partitions et critères définitifs restent à valider. |
+| 1 — Source et jeux annotés | **En cours** | [Profilage](01-Exploration_Source.md), [100 brouillons d’extraction](01-Annotations_Initiales.md), [30 paires proposées](01-Jeu_Rapprochement.md), [cibles à confirmer](PROTOCOLE_ANNOTATION.md) et [fixtures de sources réécrites et d’édition](01-Fixtures_Sources.md). Deux décisions de paires sont validées par `diiblo`; revue humaine complète, couverture métier, partitions et critères définitifs restent à valider. |
 | 2 — Socle technique | À faire | Prérequis Git réalisé : dépôt local sur `main` et exclusions vérifiées. Restent le démarrage Compose, l’accès au moteur Docker et à Ollama, les extensions SQL, images et dépendances verrouillées. |
 | 3 — Ingestion RAW | À faire | Import progressif, identité de canal, réimport et éditions. |
 | 4 — Jobs et reprise | À faire | File durable, étapes, leases, idempotence et reprise après panne. |
@@ -52,6 +52,11 @@ Mis à jour le 21 novembre 2026. Le [plan global](PLAN_PROGRESSION.md) définit 
 - Complément de la revue : 23 structures de messages réels réécrites, 27 motifs référencés dans un manifeste et correspondance d’origine conservée sous `data/private/`. Les clés et types ont été comparés aux sources avant versionnement ; une relance de génération est identique.
 - Ajout de deux exports pour une édition de destination de lien sans changement du texte visible. Les tests des fixtures sont distingués des futurs tests d’ingestion transactionnelle et d’idempotence.
 - Bilan de cette étape : 46 tests réussis. La revue humaine, les partitions et l’adoption des cibles de qualité restent ouvertes. Détails dans la [fiche des fixtures sources](01-Fixtures_Sources.md).
+
+### 22 novembre 2026
+
+- Revue humaine partielle attribuée à `diiblo` : `match-001` est confirmé comme `SAME_EVENT` (suite du même récit) et `match-026` est corrigé en `UPDATE` (arrestation ultérieure du même suspect après l’homicide).
+- Les deux décisions sont enregistrées dans le brouillon privé de rapprochement ; les autres paires et les annotations d’extraction restent en attente de normalisation et de validation.
 
 ## Règle de mise à jour
 

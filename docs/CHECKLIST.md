@@ -1,6 +1,6 @@
 # Checklist de progression de Telegram Data
 
-Mise à jour : 21 novembre 2026. Cette checklist suit les tâches du [plan global](PLAN_PROGRESSION.md). Le [journal de progression](SUIVI_PROGRESSION.md) rassemble les preuves et résultats des contrôles.
+Mise à jour : 22 novembre 2026. Cette checklist suit les tâches du [plan global](PLAN_PROGRESSION.md). Le [journal de progression](SUIVI_PROGRESSION.md) rassemble les preuves et résultats des contrôles.
 
 Une case cochée indique un livrable réalisé et vérifié. Une annotation proposée par une IA ne coche jamais la validation humaine. Un Gate est terminé lorsque tous ses critères de passage sont satisfaits.
 
@@ -51,6 +51,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [ ] Compléter la couverture des catégories, régions, périodes et récits multi-faits.
 - [x] Constituer un premier [jeu distinct de 30 paires](01-Jeu_Rapprochement.md), incluant mêmes faits, actualisations, faits distincts proches et incertitudes, à enrichir après revue.
 - [x] Préparer les labels proposés des paires avec passages cibles, raisons et citations ; 32 tests réussis pour les outils du Gate 1.
+- [x] Enregistrer deux décisions humaines attribuées à `diiblo` (`match-001` et `match-026`) ; la revue des autres paires reste ouverte.
 - [ ] Faire valider les paires par un opérateur identifié, corriger et traiter les désaccords.
 - [ ] Définir les groupes de faits et les partitions calibration/évaluation sans fuite.
 - [x] Préparer des fixtures synthétiques et sept exports de scénarios d’édition sous `tests/fixtures/` ; leur contrôle ne prouve pas l’idempotence du futur import en base.
