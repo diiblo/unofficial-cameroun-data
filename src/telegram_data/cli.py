@@ -37,20 +37,57 @@ def main(argv: list[str] | None = None) -> int:
     migrate.add_argument("action", choices=("status", "apply"))
     migrate.add_argument("--json", action="store_true", help="Afficher l’historique et les migrations en attente en JSON.")
     migrate.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
+    from pathlib import Path
     worker = commands.add_parser("worker-check", help="Vérifier les prérequis du futur worker sans traiter de message.")
     worker.add_argument("--json", action="store_true", help="Afficher les services et l’état des migrations en JSON.")
     worker.add_argument("--timeout", type=float, default=3.0, help="Délai de connexion par contrôle, au plus 30 secondes.")
+    ingest = commands.add_parser("ingest", help="Importer progressivement un export Telegram JSON dans raw.source_messages.")
+    ingest.add_argument("--file", type=Path, required=True, help="Chemin du fichier d’export JSON Telegram.")
+    ingest.add_argument("--source-name", default="telegram_export", help="Identifiant logique de la source (défaut : telegram_export).")
+    ingest.add_argument("--batch-size", type=int, default=None, help="Taille de lot transactionnel (défaut : TELEGRAM_DATA_BATCH_SIZE).")
+    ingest.add_argument("--json", action="store_true", help="Afficher le bilan d’ingestion en JSON.")
+    ingest.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
     args = parser.parse_args(argv)
     max_timeout = 300 if args.command == "models-smoke" else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
         parser.error(f"--timeout doit être supérieur à 0 et inférieur ou égal à {max_timeout}.")
+    if args.command == "ingest":
+        if not args.source_name or not args.source_name.strip():
+            parser.error("--source-name ne peut pas être vide.")
+        if args.batch_size is not None and args.batch_size <= 0:
+            parser.error("--batch-size doit être un entier strictement positif.")
     try:
         settings = Settings.from_env()
-        if args.command == "migrate" and settings.database_url is None:
-            raise ConfigurationError("DATABASE_URL : nécessaire aux migrations.")
+        if args.command in {"migrate", "ingest"} and settings.database_url is None:
+            raise ConfigurationError(f"DATABASE_URL : nécessaire pour {args.command}.")
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "ingest":
+        from telegram_data.ingestion import HistoricalAdapter, IngestionError
+        try:
+            adapter = HistoricalAdapter(
+                settings,
+                source_name=args.source_name,
+                batch_size=args.batch_size,
+                timeout=args.timeout,
+            )
+            report = adapter.ingest_file(args.file)
+        except IngestionError as error:
+            if args.json:
+                print(json.dumps({"status": "FAILED", "error": str(error)}, ensure_ascii=False))
+            else:
+                print(f"Ingestion RAW échouée : {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        else:
+            print(
+                f"Ingestion RAW : {report['status']} ; "
+                f"total={report['total_records']}, nouvelles versions={report['inserted_versions']}, "
+                f"réutilisées={report['reused_versions']}, anomalies={report['anomaly_count']}."
+            )
+        return 0 if report["status"] == "COMPLETED" else 1
     if args.command == "worker-check":
         from telegram_data.worker import worker_check
         report = worker_check(settings, args.timeout)

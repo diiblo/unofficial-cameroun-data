@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Gate 2 — socle technique vérifié. Gate 1 — validations et jeu final toujours ouverts. Prochaine étape technique : Gate 3 — ingestion RAW.**
+**Gate 2 — socle technique vérifié. Gate 3 — ingestion RAW et éditions vérifiées dans Docker. Gate 1 — validations et jeu final toujours ouverts. Prochaine étape technique : Gate 4 — jobs et reprise.**
 
 ## Vue des Gates
 
@@ -15,7 +15,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 | 0 — Cadrage documentaire | Terminé |
 | 1 — Source et jeux annotés | En cours |
 | 2 — Socle technique | Terminé pour le socle |
-| 3 — Ingestion RAW | À faire |
+| 3 — Ingestion RAW | Terminé |
 | 4 — Jobs et reprise | À faire |
 | 5 — Extraction IA | À faire |
 | 6 — Validation et normalisation | À faire |
@@ -91,13 +91,13 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Gate 3 Ingestion RAW
 
-- [ ] Créer les migrations des tables RAW en utilisant l’historique d’application du socle.
-- [ ] Implémenter l’adaptateur Telegram sur les formats constatés.
-- [ ] Conserver le payload original, la provenance et le texte reconstruit.
-- [ ] Définir le hash sémantique et la numérotation transactionnelle des éditions.
-- [ ] Journaliser l’avancement et les formats non reconnus.
-- [ ] Vérifier réimport identique, édition et interruption sans perte silencieuse.
-- [ ] Valider le Gate 3.
+- [x] Créer les migrations des tables RAW en utilisant l’historique d’application du socle (`0002_raw_ingestion.sql` : `raw.ingestion_log`, `raw.ingestion_anomalies`, `raw.source_messages` et déclencheur SQL d’immuabilité).
+- [x] Implémenter l’adaptateur Telegram (`HistoricalAdapter`) et la CLI `telegram-data ingest` sur les formats constatés.
+- [x] Conserver le payload original immuable, le dernier payload observé, la provenance et les textes reconstruit (`raw_text`) et normalisé NFC (`clean_text`).
+- [x] Définir le hash sémantique (`telegram-raw-semantic-v1`, incluant les entités et cibles `href`, excluant `reactions` et métadonnées volatiles) et la numérotation transactionnelle des éditions sous verrou consultatif PostgreSQL.
+- [x] Journaliser l’avancement par lot dans `raw.ingestion_log` et les formats non reconnus dans `raw.ingestion_anomalies`.
+- [x] Vérifier réimport identique, édition de texte, modification de destination de lien, évolution de réactions et interruption/reprise sans perte silencieuse sur bases PostgreSQL jetables.
+- [x] Valider le [Gate 3](03-Ingestion_RAW.md) (134 tests unitaires sans réseau et 9 tests d’intégration PostgreSQL réussis dans Docker).
 
 ## Gate 4 Jobs et reprise
 

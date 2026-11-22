@@ -78,6 +78,7 @@ JupyterLab est accessible sur `http://127.0.0.1:8888` avec le jeton obtenu par `
 - [Modèles Ollama, digests et essais synthétiques](docs/02-Ollama.md)
 - [Migrations PostgreSQL et tests d’intégration](docs/02-Migrations.md)
 - [Services worker et Jupyter, accès et contrôles](docs/02-Services.md)
+- [Ingestion RAW, hash sémantique et versionnement des éditions](docs/03-Ingestion_RAW.md)
 - [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
 - [Fixtures de structures réelles et scénarios d’édition](docs/01-Fixtures_Sources.md)
 - [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
@@ -86,6 +87,6 @@ JupyterLab est accessible sur `http://127.0.0.1:8888` avec le jeton obtenu par `
 
 ## État du projet
 
-Le socle technique du Gate 2 est vérifié dans Docker : base et migrations, deux modèles Ollama, précontrôle worker et Jupyter. Les 127 tests unitaires et les 6 tests d’intégration passent. Le Gate 1 reste ouvert : sur 109 messages d’extraction, 105 annotations sont validées et quatre restent en brouillon ; trois paires sont validées et 27 restent à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. Le [suivi](docs/SUIVI_PROGRESSION.md) distingue ces validations métier du socle technique ; l’ingestion RAW et le traitement durable restent à implémenter.
+Le socle technique du Gate 2 et l’ingestion RAW du Gate 3 sont vérifiés dans Docker : base et migrations (`0001_socle.sql`, `0002_raw_ingestion.sql`), deux modèles Ollama, précontrôle worker, Jupyter et adaptateur historique idempotent avec versionnement des éditions. Les 134 tests unitaires et les 9 tests d’intégration PostgreSQL passent. Le Gate 1 reste ouvert : sur 109 messages d’extraction, 105 annotations sont validées et quatre restent en brouillon ; trois paires sont validées et 27 restent à finaliser. Les groupes de calibration sont préparés et 24 candidats sont réservés pour un test final encore non annoté et non gelé. Le [suivi](docs/SUIVI_PROGRESSION.md) distingue ces validations métier de l’avancement technique ; la file durable des jobs (Gate 4) est la prochaine étape.
 
 Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore` et des contextes de build par `.dockerignore`.
