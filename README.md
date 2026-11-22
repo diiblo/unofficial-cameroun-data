@@ -47,6 +47,7 @@ La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kaf
 - [Revue humaine intégrée et décisions restantes](docs/01-Revue_Humaine.md)
 - [Couverture du jeu annoté et complément ciblé](docs/01-Couverture_Annotations.md)
 - [Groupes de partition et préparation de l’évaluation](docs/01-Groupes_Evaluation.md)
+- [Réserve de candidats au jeu final](docs/01-Reservation_Jeu_Final.md)
 - [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
 - [Fixtures de structures réelles et scénarios d’édition](docs/01-Fixtures_Sources.md)
 - [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
@@ -55,6 +56,6 @@ La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kaf
 
 ## État du projet
 
-Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages. Le jeu d’extraction enrichi contient 109 messages : 105 annotations validées après intégration des réponses de `diiblo` (40 pertinentes et 65 exclusions), et quatre propositions en brouillon. Les huit catégories sont représentées parmi les annotations validées. Le jeu de rapprochement conserve trois paires validées et 27 à finaliser. Les groupes de partition connus sont préparés pour la calibration ; le jeu final indépendant reste à constituer. La suite comprend 79 tests du Gate 1. Les commandes applicatives `telegram-data`, les migrations, les conteneurs et les modèles restent à implémenter ou à tester ; aucune procédure de démarrage applicative n’est encore validée.
+Le cadrage documentaire est établi. Le profilage a recensé 41 804 messages. Le jeu d’extraction enrichi contient 109 messages : 105 annotations validées après intégration des réponses de `diiblo` (40 pertinentes et 65 exclusions), et quatre propositions en brouillon. Les huit catégories sont représentées parmi les annotations validées. Le jeu de rapprochement conserve trois paires validées et 27 à finaliser. Les groupes de partition connus sont préparés pour la calibration ; 24 candidats distincts sont réservés pour préparer un jeu final indépendant, encore non annoté et non gelé. La suite comprend 87 tests du Gate 1. Les commandes applicatives `telegram-data`, les migrations, les conteneurs et les modèles restent à implémenter ou à tester ; aucune procédure de démarrage applicative n’est encore validée.
 
 Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore`. Les fichiers d’export Telegram sont aussi exclus des futurs contextes de build par `.dockerignore`.

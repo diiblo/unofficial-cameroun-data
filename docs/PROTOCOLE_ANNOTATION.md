@@ -57,6 +57,8 @@ Les cas `UNCERTAIN` sont suivis séparément des références tranchées. Docume
 
 Le [manifeste préparatoire des groupes](01-Groupes_Evaluation.md) rassemble les liens connus entre extraction et matching. Les publications explorées sont affectées à `CALIBRATION` dans ce fichier auxiliaire ; les annotations gardent `split=null` jusqu’au gel. Les paires négatives et incertaines imposent aussi des regroupements de partition sans fusionner les événements. Les copies textuelles vides n’établissent aucun lien. Aucun `HOLDOUT` indépendant n’est déclaré sur les publications déjà utilisées pour préciser les règles.
 
+La [réserve préparatoire du jeu final](01-Reservation_Jeu_Final.md) contient 24 publications non annotées, sélectionnées sans afficher leurs textes pendant la préparation. Elle n’est ni indépendante certifiée ni gelée. Ses semaines et empreintes doivent être exclues des futurs compléments de calibration ; une annotation indépendante et la vérification des liens sémantiques restent nécessaires avant attribution finale de `HOLDOUT`.
+
 ## Cibles proposées pour les évaluations finales des Gates 5 7 et 8
 
 Les valeurs ci-dessous ont été proposées dans le commit `74e63e4`. Elles restent des cibles de travail, à confronter au diagnostic de calibration et aux jeux annotés, puis à arrêter avant toute consultation du jeu final. Leur présence ne clôt pas le critère « objectifs fixés » du Gate 1. Les règles de rejet des structures invalides, preuves inventées et vecteurs incompatibles restent obligatoires indépendamment de ces cibles.

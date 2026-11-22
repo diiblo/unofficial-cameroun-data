@@ -70,6 +70,8 @@ Intégration du complément le 22 novembre : les neuf réponses de `diiblo` sont
 
 Préparation des groupes le 22 novembre : manifeste privé reproductible sur 147 publications distinctes (neuf communes à l’extraction et au matching), plus deux publications liées réservées. Les 118 groupes conservateurs sont affectés à la calibration, sans fusion canonique ni gel des annotations. Les liens incluent toutes les paires, y compris négatives et incertaines, les groupes déclarés et les copies textuelles non vides. Aucun jeu final indépendant n’est déclaré à partir de ce corpus déjà exploré. Contrôles : 79 tests réussis, stabilité des groupes, provenance, cohérence des partitions et relance sans réécriture. Détails dans la [fiche des groupes d’évaluation](01-Groupes_Evaluation.md).
 
+Réservation du jeu final le 22 novembre : 24 candidats non annotés, six par année de publication entre 2023 et 2026, sur huit semaines réservées. Les 200 identifiants d’exploration recensés et leurs copies textuelles (216 identifiants protégés), ainsi qu’une marge de sept jours calendaires UTC, sont exclus. Les textes des candidats ne sont pas affichés pendant cette préparation. Le lot reste `RESERVATION_ONLY`, sans référence `HOLDOUT` validée ; les liens sémantiques et les lectures historiques non recensées restent à vérifier. Contrôles : 87 tests réussis et relance sans réécriture. Détails dans la [fiche de réservation](01-Reservation_Jeu_Final.md).
+
 ## Règle de mise à jour
 
 À chaque étape, mettre à jour le statut, ajouter les liens vers les livrables et les résultats des contrôles, puis préciser la prochaine dépendance. Les objectifs chiffrés non fixés, jeux non annotés et services non testés restent visibles ; ils ne sont pas remplacés par une estimation de réussite.

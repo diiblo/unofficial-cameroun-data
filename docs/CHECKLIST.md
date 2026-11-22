@@ -60,6 +60,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [ ] Faire valider les paires par un opérateur identifié, corriger et traiter les désaccords.
 - [ ] Définir les groupes de faits et les partitions calibration/évaluation sans fuite.
 - [x] Préparer le [manifeste des groupes de partition](01-Groupes_Evaluation.md) : 147 sources, deux réservations liées, 118 groupes en calibration et aucun jeu final présumé ; 79 tests réussis.
+- [x] Préparer une [réserve pour le jeu final](01-Reservation_Jeu_Final.md) : 24 candidats non annotés, huit semaines réservées, exclusions de calibration et marges temporelles ; 87 tests réussis.
 - [x] Préparer des fixtures synthétiques et sept exports de scénarios d’édition sous `tests/fixtures/` ; leur contrôle ne prouve pas l’idempotence du futur import en base.
 - [x] Ajouter des [fixtures issues de 23 structures réelles](01-Fixtures_Sources.md), couvrant 27 motifs après réécriture du contenu et des identifiants ; 46 tests réussis.
 - [x] Consigner des cibles chiffrées proposées dans le [protocole d’annotation](PROTOCOLE_ANNOTATION.md).
