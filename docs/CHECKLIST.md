@@ -1,12 +1,12 @@
 # Checklist de progression de Telegram Data
 
-Mise à jour : 22 novembre 2026. Cette checklist suit les tâches du [plan global](PLAN_PROGRESSION.md). Le [journal de progression](SUIVI_PROGRESSION.md) rassemble les preuves et résultats des contrôles.
+Mise à jour : 23 novembre 2026. Cette checklist suit les tâches du [plan global](PLAN_PROGRESSION.md). Le [journal de progression](SUIVI_PROGRESSION.md) rassemble les preuves et résultats des contrôles.
 
 Une case cochée indique un livrable réalisé et vérifié. Une annotation proposée par une IA ne coche jamais la validation humaine. Un Gate est terminé lorsque tous ses critères de passage sont satisfaits.
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Gates 2, 3, 4 et 6 — socle, ingestion RAW, file durable et validation/normalisation vérifiés dans Docker. Gate 5 — moteur d’extraction IA vérifié ; benchmark final lié au gel du Gate 1. Prochaine étape technique : Gate 7 — embeddings et recherche.**
+**Gates 2, 3, 4 et 6 — socle, ingestion RAW, file durable et validation vérifiés dans Docker. Moteurs des Gates 5, 7 et 8 disponibles ; évaluations finales liées au gel du Gate 1. Gate 8 : revue transactionnelle et bilans vérifiés, corrections hors impacts et fusions/séparations à compléter.**
 
 ## Vue des Gates
 
@@ -19,8 +19,8 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 | 4 — Jobs et reprise | Terminé |
 | 5 — Extraction IA | En cours (moteur et contrat vérifiés) |
 | 6 — Validation et normalisation | Terminé |
-| 7 — Embeddings et recherche | À faire |
-| 8 — Matching et revue | À faire |
+| 7 — Embeddings et recherche | En cours (moteur vérifié) |
+| 8 — Matching et revue | En cours (revue transactionnelle vérifiée) |
 | 9 — Analytique et exports | À faire |
 | 10 — Historique complet | À faire |
 | 11 — Fiabilisation | À faire |
@@ -140,13 +140,14 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Gate 8 Matching et revue
 
-- [ ] Implémenter `NEW_EVENT`, `SAME_EVENT`, `UPDATE_PROPOSED` et `REVIEW_REQUIRED`.
-- [ ] Appliquer les blocages métier et conserver voisins, scores et justifications.
-- [ ] Créer mentions, observations, révisions et bilans courants de façon atomique.
-- [ ] Fournir la CLI de revue avec identité d’opérateur et motif obligatoires.
-- [ ] Tester décisions concurrentes, corrections et conservation de l’historique.
+- [x] Implémenter les quatre propositions avec revue humaine obligatoire au pilote ([fiche Gate 8](08-Matching_Revue.md)).
+- [x] Bloquer les rapprochements automatiques incompatibles sur les champs disponibles ; conserver paramètres, voisins, scores et justifications dans `audit.match_decisions` et l’artefact MATCH.
+- [x] Créer mentions, observations, révisions et bilans courants de façon atomique (`0005_matching_review.sql`, `ReviewRepository`).
+- [x] Fournir `review list/show/event/decide` avec identité d’opérateur, motif et versions attendues obligatoires pour décider.
+- [x] Tester les décisions concurrentes, les corrections des compteurs, les conflits de version, l’annulation transactionnelle et l’historique immuable ; 161 tests unitaires et 25 tests SQL dans Docker.
+- [ ] Étendre la correction des champs d’identité et des mentions déjà appliquées.
 - [ ] Documenter les fusions/séparations humaines et la réconciliation des quasi-doublons.
-- [ ] Vérifier le cas « 2 morts puis 3 » sans cumul et les contradictions.
+- [x] Vérifier « 2 morts et 7 blessés » puis « 3 morts » : 3 morts et 7 blessés ; conserver les observations contradictoires sans modification implicite du bilan.
 - [ ] Mesurer les fausses fusions et la charge de revue ; valider le Gate 8.
 
 ## Gate 9 Analytique et exports

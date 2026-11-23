@@ -347,6 +347,7 @@ class JobQueue:
         *,
         worker_id: str,
         stages: tuple[str, ...] = STAGES,
+        processing_run_id: str | None = None,
         lease_seconds: float = 60.0,
         now: datetime | None = None,
     ) -> ClaimedJob | None:
@@ -413,13 +414,14 @@ class JobQueue:
                         "source_message_id, candidate_id, processing_run_id, input_fingerprint, "
                         "attempts, max_attempts "
                         "FROM pipeline.processing_jobs "
-                        "WHERE stage = ANY(%s) AND attempts < max_attempts AND ("
+                        "WHERE stage = ANY(%s) AND (%s::uuid IS NULL OR processing_run_id=%s::uuid) "
+                        "AND attempts < max_attempts AND ("
                         "  (status IN ('PENDING', 'RETRY_WAIT') AND available_at <= %s) "
                         "  OR (status = 'CLAIMED' AND lease_expires_at <= %s)"
                         ") "
                         "ORDER BY job_id ASC "
                         "FOR UPDATE SKIP LOCKED LIMIT 1",
-                        (allowed_stages, current_time, current_time),
+                        (allowed_stages, processing_run_id, processing_run_id, current_time, current_time),
                     ).fetchone()
                     if row is None:
                         return None
@@ -810,6 +812,7 @@ class JobQueue:
         run_spec: ProcessingRunSpec,
         decision: str,
         match_payload: dict,
+        requires_human_review: bool = False,
         review_reason_code: str | None = None,
         review_reason_detail: str | None = None,
         artifact_version: str = "match-artifact-v1",
@@ -834,13 +837,21 @@ class JobQueue:
                         raise JobError(f"complete_match_job appelé sur une étape {stage}.")
 
                     cand_row = connection.execute(
-                        "SELECT quality_status FROM staging.event_candidates WHERE candidate_id = %s FOR UPDATE",
+                        "SELECT quality_status, normalized_json FROM staging.event_candidates WHERE candidate_id = %s FOR UPDATE",
                         (candidate_id,),
                     ).fetchone()
                     current_quality = str(cand_row[0])
+                    if connection.execute("SELECT 1 FROM core.event_mentions WHERE candidate_id=%s", (candidate_id,)).fetchone():
+                        raise JobError("Candidat déjà appliqué ; nouvelle revue de rapprochement refusée.")
+                    if current_quality == "REJECTED" or run_id != str(run_spec.processing_run_id):
+                        raise JobError("Candidat rejeté ou run de rapprochement incompatible.")
+                    if match_payload.get("normalized_sha256") is not None and \
+                            canonical_sha256(cand_row[1]) != match_payload["normalized_sha256"]:
+                        raise JobError("Le candidat a changé pendant le rapprochement.")
 
                     requires_review = (
-                        decision == "REVIEW_REQUIRED"
+                        requires_human_review
+                        or decision in {"REVIEW_REQUIRED", "UPDATE_PROPOSED"}
                         or current_quality == "REVIEW_REQUIRED"
                     )
                     review_status = None
@@ -883,6 +894,13 @@ class JobQueue:
                         "requires_review": requires_review,
                         "review_case_id": review_case_id,
                     }
+                    connection.execute(
+                        "INSERT INTO audit.match_decisions "
+                        "(job_id,candidate_id,processing_run_id,matching_policy_id,decision,proposal_json) "
+                        "VALUES (%s,%s,%s,%s,%s,%s::jsonb)",
+                        (job_id,candidate_id,run_id,run_spec.matching_policy_id,decision,
+                         json.dumps(full_payload, ensure_ascii=False)),
+                    )
                     artifact_sha = canonical_sha256(full_payload)
                     apply_fp = apply_input_fingerprint(artifact_sha, run_spec)
                     apply_key = compute_job_key("APPLY", "EVENT_CANDIDATE", candidate_id, run_id, apply_fp)

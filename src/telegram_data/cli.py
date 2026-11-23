@@ -57,6 +57,23 @@ def main(argv: list[str] | None = None) -> int:
     emb_smoke = commands.add_parser("embed-smoke", help="Tester les signatures versionnées et la discrimination cosinus sur cas synthétiques.")
     emb_smoke.add_argument("--json", action="store_true", help="Afficher le résultat des signatures et embeddings en JSON.")
     emb_smoke.add_argument("--timeout", type=float, default=180.0, help="Délai réseau par appel Ollama, au plus 300 secondes.")
+    matching = commands.add_parser("match", help="Calculer une proposition et ouvrir sa revue humaine.")
+    matching.add_argument("action", choices=("next",))
+    matching.add_argument("--worker-id", default="match-worker-1")
+    matching.add_argument("--json", action="store_true")
+    matching.add_argument("--timeout", type=float, default=5.0)
+    review = commands.add_parser("review", help="Lister, inspecter ou décider un dossier de revue.")
+    review.add_argument("action", choices=("list","show","event","decide"))
+    review.add_argument("id", type=int, nargs="?")
+    review.add_argument("--action", dest="decision", choices=("CREATE_EVENT","LINK_EXISTING","ACCEPT_UPDATE","REJECT_CANDIDATE","DEFER"))
+    review.add_argument("--operator", help="Identité explicite ; sinon TELEGRAM_DATA_OPERATOR_ID.")
+    review.add_argument("--reason")
+    review.add_argument("--expected-version", type=int)
+    review.add_argument("--event-id", type=int)
+    review.add_argument("--expected-event-revision", type=int)
+    review.add_argument("--limit", type=int, default=50)
+    review.add_argument("--json", action="store_true")
+    review.add_argument("--timeout", type=float, default=5.0)
     args = parser.parse_args(argv)
     max_timeout = 300 if args.command in {"models-smoke", "extract-smoke", "embed-smoke"} else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
@@ -68,11 +85,38 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--batch-size doit être un entier strictement positif.")
     try:
         settings = Settings.from_env()
-        if args.command in {"migrate", "ingest", "jobs"} and settings.database_url is None:
+        if args.command in {"migrate", "ingest", "jobs", "match", "review"} and settings.database_url is None:
             raise ConfigurationError(f"DATABASE_URL : nécessaire pour {args.command}.")
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command in {"match","review"}:
+        from telegram_data.jobs import JobError, JobQueue, ProcessingRunSpec
+        from telegram_data.matching import MatchingError, process_next_match_job
+        from telegram_data.review import ReviewConflict, ReviewError, ReviewRepository
+        try:
+            if args.command == "match":
+                report = process_next_match_job(settings,JobQueue(settings,timeout=args.timeout),
+                    ProcessingRunSpec.from_settings(settings),worker_id=args.worker_id) or {"status":"IDLE"}
+            else:
+                repository = ReviewRepository(settings,timeout=args.timeout)
+                if args.action != "list" and (args.id is None or args.id <= 0):
+                    raise ReviewError("Identifiant positif obligatoire.")
+                if args.action == "list":
+                    report = {"cases":repository.list_cases(limit=args.limit)}
+                elif args.action == "show":
+                    report = repository.show_case(args.id)
+                elif args.action == "event":
+                    report = repository.show_event(args.id)
+                else:
+                    report = repository.decide(args.id,action=args.decision,operator_id=args.operator or settings.operator_id,
+                        reason=args.reason,expected_version=args.expected_version,event_id=args.event_id,
+                        expected_event_revision=args.expected_event_revision)
+        except (ReviewError,MatchingError,JobError) as error:
+            print(json.dumps({"status":"CONFLICT" if isinstance(error,ReviewConflict) else "FAILED", "error":str(error)},ensure_ascii=False))
+            return 3 if isinstance(error,ReviewConflict) else 1
+        print(json.dumps(report,ensure_ascii=False,sort_keys=True,default=str,indent=None if args.json else 2))
+        return 0 if report.get("status") != "FAILED" else 1
     if args.command == "embed-smoke":
         from telegram_data.embeddings import EmbeddingError, run_embedding_search_smoke
         try:
