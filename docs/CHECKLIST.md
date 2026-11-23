@@ -152,12 +152,12 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Gate 9 Analytique et exports
 
-- [ ] Définir les vues de référence sur les révisions courantes acceptées.
-- [ ] Produire les exports CSV, XLSX, Parquet et GeoJSON.
-- [ ] Inclure dictionnaire de données, provenance et métadonnées de traitement.
-- [ ] Préparer les notebooks et la connexion Power BI.
-- [ ] Exclure les identités personnelles par défaut des sorties analytiques.
-- [ ] Réconcilier les chiffres SQL, exports et tableaux de bord ; valider le Gate 9.
+- [x] Définir les vues de référence sur les révisions courantes acceptées (`0007_analytics_views.sql` : `analytics.events_flat`, alias `analytics.facts_events`, `analytics.facts_impacts`, `analytics.dim_location`, `analytics.event_mentions_flat`, `analytics.review_overview`, `analytics.run_metadata`, `analytics.volume_reconciliation`).
+- [x] Produire les exports CSV, XLSX, Parquet et GeoJSON (`AnalyticsRepository.export_all`, `telegram-data export all`).
+- [x] Inclure dictionnaire de données (`DATA_DICTIONARY`, 126 champs documentés), provenance et métadonnées de traitement (`Run_Metadata`, `export_manifest.json`).
+- [x] Préparer les notebooks ([00_diagnostic.ipynb](../notebooks/00_diagnostic.ipynb)) et documenter la connexion Power BI / Polars / DuckDB ([fiche Gate 9](09-Analytique_BI.md)).
+- [x] Exclure les identités personnelles (`operator_id`, `annotator_id`) et les textes bruts par défaut des sorties analytiques (`FORBIDDEN_PII_FIELDS`).
+- [x] Réconcilier les chiffres SQL, exports et tableaux de bord (`telegram-data export reconcile`, `reconciliation_delta=0`) ; valider le [Gate 9](09-Analytique_BI.md) (180 tests unitaires et 36 tests SQL réussis dans Docker).
 
 ## Gate 10 Historique complet
 

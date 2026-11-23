@@ -38,7 +38,7 @@ class CorrectionUpgradeTests(ReviewFixture):
             self.review._finish_apply(connection,candidate,"CREATE_EVENT",event_id,action_id)
         actions = self.query("SELECT * FROM audit.review_actions")
         old_revisions = self.query("SELECT revision_id,event_id,revision_no,after_json,action_id FROM core.event_revisions")
-        result = run_migrations(self.settings,apply=True)
+        result = run_migrations(self.settings,apply=True,migrations=tuple(x for x in load_migrations() if x.version <= 6))
         self.assertEqual(result["applied"],["0006_canonical_corrections.sql"])
         self.assertEqual(self.query("SELECT * FROM audit.review_actions"),actions)
         self.assertEqual(self.query("SELECT revision_id,event_id,revision_no,after_json,action_id FROM core.event_revisions"),old_revisions)

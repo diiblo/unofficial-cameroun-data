@@ -78,6 +78,11 @@ def main(argv: list[str] | None = None) -> int:
     review.add_argument("--limit", type=int, default=50)
     review.add_argument("--json", action="store_true")
     review.add_argument("--timeout", type=float, default=5.0)
+    export_cmd = commands.add_parser("export", help="Exporter les vues analytiques (CSV, XLSX, Parquet, GeoJSON) ou vérifier leur réconciliation SQL.")
+    export_cmd.add_argument("action", choices=("all", "reconcile"))
+    export_cmd.add_argument("--output-dir", type=Path, required=True, help="Répertoire de destination des exports analytiques.")
+    export_cmd.add_argument("--json", action="store_true", help="Afficher le manifeste ou le rapport de réconciliation en JSON.")
+    export_cmd.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
     args = parser.parse_args(argv)
     max_timeout = 300 if args.command in {"models-smoke", "extract-smoke", "embed-smoke"} else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
@@ -102,12 +107,36 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--batch-size doit être un entier strictement positif.")
     try:
         settings = Settings.from_env()
-        needs_database = args.command in {"migrate", "ingest", "jobs", "review"} or (args.command == "match" and args.action == "next")
+        needs_database = args.command in {"migrate", "ingest", "jobs", "review", "export"} or (args.command == "match" and args.action == "next")
         if needs_database and settings.database_url is None:
             raise ConfigurationError(f"DATABASE_URL : nécessaire pour {args.command}.")
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "export":
+        from telegram_data.analytics import AnalyticsError, AnalyticsRepository
+        try:
+            repo = AnalyticsRepository(settings, timeout=args.timeout)
+            if args.action == "all":
+                report = repo.export_all(args.output_dir)
+            else:
+                report = repo.reconcile_exports(args.output_dir)
+        except (AnalyticsError, OSError, ValueError) as error:
+            if args.json:
+                print(json.dumps({"status": "FAILED", "error": str(error)}, ensure_ascii=False))
+            else:
+                print(f"Export analytique échoué : {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        else:
+            rec = report.get("reconciliation", report)
+            print(
+                f"Analytique ({args.action}) : {report['status']} ; "
+                f"événements actifs={rec['active_events_count']}, "
+                f"delta={rec['reconciliation_delta']}."
+            )
+        return 0
     if args.command == "match" and args.action == "evaluate":
         from telegram_data.matching_evaluation import MatchingEvaluationError, evaluate_matching_predictions, read_json
         try:
