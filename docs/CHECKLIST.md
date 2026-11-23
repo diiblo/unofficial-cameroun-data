@@ -148,7 +148,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Corriger les champs d’identité depuis une mention validée et réaffecter les mentions déjà appliquées, avec aperçu et plan exhaustif (`review correct`, `0006_canonical_corrections.sql`).
 - [x] Implémenter et [documenter les fusions/séparations humaines](08-Corrections_Canoniques.md), le choix explicite des bilans et la réconciliation des quasi-doublons sans effacer l’historique initial.
 - [x] Vérifier « 2 morts et 7 blessés » puis « 3 morts » : 3 morts et 7 blessés ; conserver les observations contradictoires sans modification implicite du bilan.
-- [ ] Mesurer les fausses fusions et la charge de revue ; valider le Gate 8.
+- [ ] Mesurer les fausses fusions et la charge de revue ([protocole et diagnostic de calibration](08-Evaluation_Matching.md) implémentés : `match evaluate`, 177 tests unitaires et 35 tests SQL ; benchmark complet et validation finale du Gate 8 restent liés à la revue des 27 paires en brouillon et au gel du Gate 1).
 
 ## Gate 9 Analytique et exports
 

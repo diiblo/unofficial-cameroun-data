@@ -58,7 +58,9 @@ def main(argv: list[str] | None = None) -> int:
     emb_smoke.add_argument("--json", action="store_true", help="Afficher le résultat des signatures et embeddings en JSON.")
     emb_smoke.add_argument("--timeout", type=float, default=180.0, help="Délai réseau par appel Ollama, au plus 300 secondes.")
     matching = commands.add_parser("match", help="Calculer une proposition et ouvrir sa revue humaine.")
-    matching.add_argument("action", choices=("next",))
+    matching.add_argument("action", choices=("next","evaluate"))
+    matching.add_argument("--benchmark", type=Path, help="Références privées et groupes d’évaluation.")
+    matching.add_argument("--predictions", type=Path, help="Prédictions indépendantes à mesurer.")
     matching.add_argument("--worker-id", default="match-worker-1")
     matching.add_argument("--json", action="store_true")
     matching.add_argument("--timeout", type=float, default=5.0)
@@ -80,6 +82,11 @@ def main(argv: list[str] | None = None) -> int:
     max_timeout = 300 if args.command in {"models-smoke", "extract-smoke", "embed-smoke"} else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
         parser.error(f"--timeout doit être supérieur à 0 et inférieur ou égal à {max_timeout}.")
+    if args.command == "match":
+        if args.action == "evaluate" and (args.benchmark is None or args.predictions is None):
+            parser.error("match evaluate exige --benchmark et --predictions.")
+        if args.action == "next" and (args.benchmark is not None or args.predictions is not None):
+            parser.error("Les fichiers d’évaluation sont réservés à match evaluate.")
     if args.command == "review":
         if args.action == "correct" and (args.plan is None or args.id is not None):
             parser.error("review correct exige --plan et ne prend pas d’identifiant positionnel.")
@@ -95,11 +102,21 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--batch-size doit être un entier strictement positif.")
     try:
         settings = Settings.from_env()
-        if args.command in {"migrate", "ingest", "jobs", "match", "review"} and settings.database_url is None:
+        needs_database = args.command in {"migrate", "ingest", "jobs", "review"} or (args.command == "match" and args.action == "next")
+        if needs_database and settings.database_url is None:
             raise ConfigurationError(f"DATABASE_URL : nécessaire pour {args.command}.")
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "match" and args.action == "evaluate":
+        from telegram_data.matching_evaluation import MatchingEvaluationError, evaluate_matching_predictions, read_json
+        try:
+            report = evaluate_matching_predictions(read_json(args.benchmark),read_json(args.predictions))
+        except MatchingEvaluationError as error:
+            print(json.dumps({"status":"FAILED","error":str(error)},ensure_ascii=False))
+            return 1
+        print(json.dumps(report,ensure_ascii=False,sort_keys=True,indent=None if args.json else 2))
+        return 0
     if args.command in {"match","review"}:
         from telegram_data.jobs import JobError, JobQueue, ProcessingRunSpec
         from telegram_data.matching import MatchingError, process_next_match_job
