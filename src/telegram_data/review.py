@@ -77,10 +77,29 @@ class ReviewRepository:
                                        "ON r.revision_id=e.current_revision_id WHERE e.event_id=%s", (event_id,)).fetchone()
             if not event:
                 raise ReviewError("Événement introuvable.")
-            event["revisions"] = connection.execute("SELECT r.*,a.operator_id,a.reason FROM core.event_revisions r "
-                "JOIN audit.review_actions a USING(action_id) WHERE r.event_id=%s ORDER BY revision_no", (event_id,)).fetchall()
+            event["revisions"] = connection.execute("SELECT r.*,coalesce(a.operator_id,c.operator_id) AS operator_id, "
+                "coalesce(a.reason,c.reason) AS reason FROM core.event_revisions r "
+                "LEFT JOIN audit.review_actions a USING(action_id) "
+                "LEFT JOIN audit.canonical_corrections c USING(correction_id) WHERE r.event_id=%s ORDER BY revision_no", (event_id,)).fetchall()
             event["observations"] = connection.execute("SELECT o.*,m.candidate_id,m.source_message_id FROM core.event_observations o "
-                "JOIN core.event_mentions m USING(mention_id) WHERE m.event_id=%s ORDER BY observation_id", (event_id,)).fetchall()
+                "JOIN core.event_mentions m USING(mention_id) JOIN core.event_mention_assignments x USING(mention_id) "
+                "WHERE x.event_id=%s ORDER BY observation_id", (event_id,)).fetchall()
+            event["mentions"] = connection.execute("SELECT m.*,x.event_id AS current_event_id,x.correction_id "
+                "FROM core.event_mentions m JOIN core.event_mention_assignments x USING(mention_id) "
+                "WHERE x.event_id=%s OR m.event_id=%s OR EXISTS (SELECT 1 FROM audit.mention_reassignments h "
+                "WHERE h.mention_id=m.mention_id AND (h.from_event_id=%s OR h.to_event_id=%s)) ORDER BY m.mention_id",
+                (event_id,event_id,event_id,event_id)).fetchall()
+            event["historical_observations"] = connection.execute("SELECT o.*,m.candidate_id,m.source_message_id, "
+                "x.event_id AS current_event_id FROM core.event_observations o JOIN core.event_mentions m USING(mention_id) "
+                "JOIN core.event_mention_assignments x USING(mention_id) WHERE x.event_id<>%s AND "
+                "(m.event_id=%s OR EXISTS (SELECT 1 FROM audit.mention_reassignments h WHERE h.mention_id=m.mention_id "
+                "AND (h.from_event_id=%s OR h.to_event_id=%s))) ORDER BY o.observation_id",
+                (event_id,event_id,event_id,event_id)).fetchall()
+            event["corrections"] = connection.execute("SELECT c.* FROM audit.canonical_corrections c "
+                "JOIN audit.correction_events x USING(correction_id) WHERE x.event_id=%s ORDER BY c.created_at,c.correction_id",
+                (event_id,)).fetchall()
+            event["reassignments"] = connection.execute("SELECT * FROM audit.mention_reassignments "
+                "WHERE from_event_id=%s OR to_event_id=%s ORDER BY reassignment_id", (event_id,event_id)).fetchall()
             return event
 
     @staticmethod
@@ -113,10 +132,10 @@ class ReviewRepository:
         return normalized
 
     @staticmethod
-    def _create_event(connection, candidate, payload):
+    def _location_id(connection, payload):
         location = payload.get("location") or {}
         lat, lon = location.get("latitude"), location.get("longitude")
-        loc = connection.execute(
+        return connection.execute(
             "INSERT INTO core.locations (location_key,country,region,department,city,district,neighborhood,locality, "
             "location_precision,geo_ref_version,latitude,longitude,geom) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s, "
             "CASE WHEN %s::double precision IS NULL THEN NULL ELSE ST_SetSRID(ST_MakePoint(%s,%s),4326) END) "
@@ -125,22 +144,27 @@ class ReviewRepository:
               "latitude","location_precision","locality","longitude","neighborhood","region")}),
              location.get("country"),location.get("region"),location.get("department"),
              location.get("city"),location.get("district"),location.get("neighborhood"),location.get("locality"),
-             location.get("location_precision","UNKNOWN"),location.get("geo_ref_version","geo-v1"),lat,lon,lat,lon,lat)).fetchone()
+             location.get("location_precision","UNKNOWN"),location.get("geo_ref_version","geo-v1"),lat,lon,lat,lon,lat)).fetchone()["location_id"]
+
+    @staticmethod
+    def _create_event(connection, candidate, payload):
+        location = payload.get("location") or {}
+        location_id = ReviewRepository._location_id(connection, payload)
         return connection.execute(
             "INSERT INTO core.events (canonical_event_uid,event_type,event_subtype,event_date,event_time,temporal_precision, "
             "location_id,country,region,city,neighborhood,locality,location_precision,factual_summary,context_tags,weapon_raw,created_by_run_id) "
             "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s) RETURNING event_id",
             (str(uuid4()),payload["event_type"],payload.get("event_subtype"),payload.get("event_date"),payload.get("event_time"),
-             payload.get("temporal_precision","UNKNOWN"),loc["location_id"],location.get("country"),location.get("region"),
+             payload.get("temporal_precision","UNKNOWN"),location_id,location.get("country"),location.get("region"),
              location.get("city"),location.get("neighborhood"),location.get("locality"),location.get("location_precision","UNKNOWN"),
              payload["factual_summary"],json.dumps(payload.get("context_tags",[])),payload.get("weapon_raw"),candidate["processing_run_id"])
         ).fetchone()["event_id"]
 
     @staticmethod
-    def _revision(connection, event_id, revision_no, before, after, action_id):
-        row = connection.execute("INSERT INTO core.event_revisions (event_id,revision_no,before_json,after_json,action_id) "
-            "VALUES (%s,%s,%s::jsonb,%s::jsonb,%s) RETURNING revision_id",
-            (event_id,revision_no,json.dumps(before) if before is not None else None,json.dumps(after),action_id)).fetchone()
+    def _revision(connection, event_id, revision_no, before, after, action_id=None, *, correction_id=None):
+        row = connection.execute("INSERT INTO core.event_revisions (event_id,revision_no,before_json,after_json,action_id,correction_id) "
+            "VALUES (%s,%s,%s::jsonb,%s::jsonb,%s,%s) RETURNING revision_id",
+            (event_id,revision_no,json.dumps(before) if before is not None else None,json.dumps(after),action_id,correction_id)).fetchone()
         revision_id = row["revision_id"]
         connection.execute("UPDATE core.events SET current_revision_id=%s,current_revision_no=%s,updated_at=clock_timestamp() "
                            "WHERE event_id=%s", (revision_id,revision_no,event_id))
@@ -162,6 +186,7 @@ class ReviewRepository:
             connection.execute("INSERT INTO core.event_observations (mention_id,field,value_json,evidence) "
                                "VALUES (%s,%s,%s::jsonb,%s::jsonb)",
                                (mention["mention_id"],field,json.dumps(value),json.dumps(payload.get("evidence",[]))))
+        return mention["mention_id"]
 
     @staticmethod
     def _embeddings(connection, event_id, revision_no, *, candidate_embedding_id=None):
@@ -221,6 +246,7 @@ class ReviewRepository:
                     event = connection.execute("SELECT * FROM core.events WHERE event_id=%s FOR UPDATE", (event_id,)).fetchone()
                     if not event or event["status"] != "ACTIVE" or event["current_revision_no"] != expected_event_revision or not event["current_revision_id"]:
                         raise ReviewConflict("Événement modifié, archivé ou sans révision acceptée ; consulter à nouveau.")
+                    mention_id = self._mention(connection,event_id,candidate,payload,action_id)
                     if action == "ACCEPT_UPDATE":
                         before = connection.execute("SELECT after_json FROM core.event_revisions WHERE revision_id=%s",
                                                     (event["current_revision_id"],)).fetchone()["after_json"]
@@ -230,12 +256,14 @@ class ReviewRepository:
                             if value is not None:
                                 after.setdefault("impact",{})[key] = value
                                 after.setdefault("impact_sources",{})[key] = candidate["candidate_id"]
+                                after.setdefault("impact_source_mentions",{})[key] = mention_id
                         if after.get("impact") == before.get("impact"):
                             raise ReviewError("Aucun changement chiffré à accepter ; utiliser LINK_EXISTING.")
                         revision = event["current_revision_no"] + 1
                         self._revision(connection,event_id,revision,before,after,action_id)
                         self._embeddings(connection,event_id,revision)
-                self._mention(connection,event_id,candidate,payload,action_id)
+                if action == "CREATE_EVENT":
+                    self._mention(connection,event_id,candidate,payload,action_id)
             connection.execute("INSERT INTO audit.review_actions "
                 "(action_id,review_case_id,case_version,candidate_id,action,operator_id,reason,event_id,expected_event_revision,processing_run_id) "
                 "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",

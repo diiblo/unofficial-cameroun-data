@@ -55,7 +55,7 @@ docker compose run --rm app review decide "$review_case_id" \
 | `REJECT_CANDIDATE` | Conserve l’action de rejet, classe le candidat `REJECTED` et bloque ses travaux non terminés ; aucun événement créé. |
 | `DEFER` | Conserve l’action et le dossier `OPEN`, en incrémentant sa version ; APPLY reste bloqué. |
 
-`ACCEPT_UPDATE` porte à cette étape sur les impacts humains. Les attributs d’identité et le résumé descriptif initial sont conservés ; les bilans de référence sont les valeurs structurées de la révision courante et de `core.event_impacts`. Une inconnue dans la nouvelle source reste une observation `NULL` et conserve une valeur déjà acceptée ; zéro explicitement sourcé est une valeur modifiable. Les autres corrections de champs restent à implémenter.
+`ACCEPT_UPDATE` porte sur les impacts humains. Les attributs d’identité et le résumé descriptif courant sont conservés ; les bilans de référence sont les valeurs structurées de la révision courante et de `core.event_impacts`. Une inconnue dans la nouvelle source reste une observation `NULL` et conserve une valeur déjà acceptée ; zéro explicitement sourcé est une valeur modifiable. Les corrections d’identité et d’affectations passent par la [procédure de correction canonique](08-Corrections_Canoniques.md).
 
 La décision verrouille le candidat, le dossier et l’événement cible, recontrôle la version et les preuves, puis écrit dans une transaction l’action, la mention, les observations, la révision éventuelle, les impacts courants et la réussite du job APPLY. Aucun appel Ollama n’est effectué sous cette transaction. Une erreur annule l’ensemble. Les mises à jour limitées aux compteurs recopient les vecteurs d’identité en conservant les anciennes représentations par révision.
 
@@ -67,7 +67,7 @@ Codes de sortie : `0` succès ; `1` erreur de traitement ou décision invalide ;
 
 Propositions, actions, mentions, observations et révisions sont protégées contre `UPDATE` et `DELETE` par des triggers. Le registre de revue sert à l’audit local ; il n’implémente pas l’authentification multi-utilisateur ni les habilitations futures.
 
-`MERGE_EVENTS`, `SPLIT_EVENTS` et la réaffectation d’une mention appliquée restent hors des actions disponibles. Ces corrections nécessitent une procédure dédiée : vérifier les deux historiques et leurs sources, arrêter la cible courante avec contrôle de version, ajouter des actions et révisions de correction sans effacer les anciennes décisions, puis réconcilier les bilans et les représentations vectorielles. Cette procédure reste à implémenter et tester ; aucune fusion/séparation manuelle directe en SQL n’est proposée comme contournement.
+La commande dédiée `review correct` fournit les opérations `CORRECT_EVENT`, `MERGE_EVENTS`, `SPLIT_EVENT` et `REASSIGN_MENTIONS`. Elle exige un plan exhaustif des mentions, une identité et un motif lors de l’application et un choix sourcé de chaque bilan. L’aperçu, les contrôles de concurrence et la conservation des historiques sont décrits dans la [procédure de correction canonique](08-Corrections_Canoniques.md). Les actions ordinaires ci-dessus restent celles de la revue d’un candidat non encore appliqué.
 
 ## Preuves disponibles
 
@@ -80,6 +80,6 @@ Sur textes synthétiques et bases temporaires PostgreSQL, les contrôles couvren
 - Deux opérateurs concurrents : une seule application ; événement ou dossier obsolète refusé explicitement.
 - Annulation de toutes les écritures si APPLY échoue, refus d’un worker périmé ou d’une normalisation modifiée et absence de réouverture d’une décision appliquée.
 
-Résultat : **161 tests unitaires** sans réseau et **25 tests d’intégration SQL** dans Docker. Aucun message réel, candidat réservé ou décision métier de l’utilisateur n’est consommé ou validé par ces tests. Les fusions/séparations, les corrections de champs hors impacts et le benchmark de fausses fusions/charge de revue restent ouverts. Les évaluations finales des Gates 5, 7 et 8 restent liées au gel du Gate 1.
+Résultat du premier parcours : **161 tests unitaires** sans réseau et **25 tests d’intégration SQL** dans Docker. Aucun message réel, candidat réservé ou décision métier de l’utilisateur n’est consommé ou validé par ces tests. Les corrections, fusions et séparations sont complétées par la [procédure dédiée](08-Corrections_Canoniques.md) ; le benchmark de fausses fusions/charge de revue reste ouvert. Les évaluations finales des Gates 5, 7 et 8 restent liées au gel du Gate 1.
 
 La migration est appliquée sur la base du projet ; la liste de revue est vide et le précontrôle worker reste `READY`. Jupyter a été aligné sur le nouveau package après vérification de l’absence de noyau actif. Aucun dossier réel n’a été décidé pendant cette étape.

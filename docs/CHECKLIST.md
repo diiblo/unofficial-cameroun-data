@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Gates 2, 3, 4 et 6 — socle, ingestion RAW, file durable et validation vérifiés dans Docker. Moteurs des Gates 5, 7 et 8 disponibles ; évaluations finales liées au gel du Gate 1. Gate 8 : revue transactionnelle et bilans vérifiés, corrections hors impacts et fusions/séparations à compléter.**
+**Gates 2, 3, 4 et 6 — socle, ingestion RAW, file durable et validation vérifiés dans Docker. Moteurs des Gates 5, 7 et 8 disponibles ; évaluations finales liées au gel du Gate 1. Gate 8 : revue, corrections sourcées, fusions/séparations et bilans vérifiés ; benchmark final ouvert.**
 
 ## Vue des Gates
 
@@ -144,9 +144,9 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Bloquer les rapprochements automatiques incompatibles sur les champs disponibles ; conserver paramètres, voisins, scores et justifications dans `audit.match_decisions` et l’artefact MATCH.
 - [x] Créer mentions, observations, révisions et bilans courants de façon atomique (`0005_matching_review.sql`, `ReviewRepository`).
 - [x] Fournir `review list/show/event/decide` avec identité d’opérateur, motif et versions attendues obligatoires pour décider.
-- [x] Tester les décisions concurrentes, les corrections des compteurs, les conflits de version, l’annulation transactionnelle et l’historique immuable ; 161 tests unitaires et 25 tests SQL dans Docker.
-- [ ] Étendre la correction des champs d’identité et des mentions déjà appliquées.
-- [ ] Documenter les fusions/séparations humaines et la réconciliation des quasi-doublons.
+- [x] Tester les décisions concurrentes, les corrections des compteurs, les conflits de version, l’annulation transactionnelle et l’historique immuable ; 166 tests unitaires et 35 tests SQL dans Docker.
+- [x] Corriger les champs d’identité depuis une mention validée et réaffecter les mentions déjà appliquées, avec aperçu et plan exhaustif (`review correct`, `0006_canonical_corrections.sql`).
+- [x] Implémenter et [documenter les fusions/séparations humaines](08-Corrections_Canoniques.md), le choix explicite des bilans et la réconciliation des quasi-doublons sans effacer l’historique initial.
 - [x] Vérifier « 2 morts et 7 blessés » puis « 3 morts » : 3 morts et 7 blessés ; conserver les observations contradictoires sans modification implicite du bilan.
 - [ ] Mesurer les fausses fusions et la charge de revue ; valider le Gate 8.
 

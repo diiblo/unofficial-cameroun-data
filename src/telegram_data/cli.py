@@ -63,7 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     matching.add_argument("--json", action="store_true")
     matching.add_argument("--timeout", type=float, default=5.0)
     review = commands.add_parser("review", help="Lister, inspecter ou décider un dossier de revue.")
-    review.add_argument("action", choices=("list","show","event","decide"))
+    review.add_argument("action", choices=("list","show","event","decide","correct"))
     review.add_argument("id", type=int, nargs="?")
     review.add_argument("--action", dest="decision", choices=("CREATE_EVENT","LINK_EXISTING","ACCEPT_UPDATE","REJECT_CANDIDATE","DEFER"))
     review.add_argument("--operator", help="Identité explicite ; sinon TELEGRAM_DATA_OPERATOR_ID.")
@@ -71,6 +71,8 @@ def main(argv: list[str] | None = None) -> int:
     review.add_argument("--expected-version", type=int)
     review.add_argument("--event-id", type=int)
     review.add_argument("--expected-event-revision", type=int)
+    review.add_argument("--plan", type=Path, help="Plan JSON de correction canonique, aperçu par défaut.")
+    review.add_argument("--apply", action="store_true", help="Appliquer explicitement le plan de correction.")
     review.add_argument("--limit", type=int, default=50)
     review.add_argument("--json", action="store_true")
     review.add_argument("--timeout", type=float, default=5.0)
@@ -78,6 +80,14 @@ def main(argv: list[str] | None = None) -> int:
     max_timeout = 300 if args.command in {"models-smoke", "extract-smoke", "embed-smoke"} else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
         parser.error(f"--timeout doit être supérieur à 0 et inférieur ou égal à {max_timeout}.")
+    if args.command == "review":
+        if args.action == "correct" and (args.plan is None or args.id is not None):
+            parser.error("review correct exige --plan et ne prend pas d’identifiant positionnel.")
+        if args.action == "correct" and any(value is not None for value in (
+                args.decision,args.expected_version,args.event_id,args.expected_event_revision)):
+            parser.error("Les cibles et versions de review correct doivent être dans le plan.")
+        if args.action != "correct" and (args.plan is not None or args.apply):
+            parser.error("--plan et --apply sont réservés à review correct.")
     if args.command == "ingest":
         if not args.source_name or not args.source_name.strip():
             parser.error("--source-name ne peut pas être vide.")
@@ -100,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
                     ProcessingRunSpec.from_settings(settings),worker_id=args.worker_id) or {"status":"IDLE"}
             else:
                 repository = ReviewRepository(settings,timeout=args.timeout)
-                if args.action != "list" and (args.id is None or args.id <= 0):
+                if args.action not in {"list","correct"} and (args.id is None or args.id <= 0):
                     raise ReviewError("Identifiant positif obligatoire.")
                 if args.action == "list":
                     report = {"cases":repository.list_cases(limit=args.limit)}
@@ -108,6 +118,10 @@ def main(argv: list[str] | None = None) -> int:
                     report = repository.show_case(args.id)
                 elif args.action == "event":
                     report = repository.show_event(args.id)
+                elif args.action == "correct":
+                    from telegram_data.corrections import CorrectionRepository, read_correction_plan
+                    report = CorrectionRepository(settings,timeout=args.timeout).correct(read_correction_plan(args.plan),
+                        operator_id=args.operator or settings.operator_id,reason=args.reason,apply=args.apply)
                 else:
                     report = repository.decide(args.id,action=args.decision,operator_id=args.operator or settings.operator_id,
                         reason=args.reason,expected_version=args.expected_version,event_id=args.event_id,

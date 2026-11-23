@@ -29,18 +29,18 @@ Les versions SQL sont lues dans le serveur et `pg_extension`. Les requêtes `ST_
 
 ## Images construites localement
 
-Identifiants actualisés le 23 novembre 2026 après l’ajout du parcours de revue du Gate 8. Ces images ne sont pas publiées dans un registre et leurs tags locaux peuvent changer lors d’une reconstruction.
+Identifiants actualisés le 23 novembre 2026 après l’ajout des corrections canoniques du Gate 8. Ces images ne sont pas publiées dans un registre et leurs tags locaux peuvent changer lors d’une reconstruction.
 
 | Image | Identifiant local |
 | --- | --- |
-| `telegram-data-app:gate2` | `sha256:3f807aef507592ece8ab09f3285eb5d1cf42b62f47512c113d4db64e0dab5dc9` |
-| `telegram-data-tests:gate2` | `sha256:cee8a0dd85e67b2f089b789ddebda8040f780cf5b618463df817e37ec0b15cd8` |
-| `telegram-data-notebook:gate2` | `sha256:2604c67484060bc67d2ba399130f236ccfcf05ad8fed0bf786c4e7536a5b9f61` |
+| `telegram-data-app:gate2` | `sha256:5c642e73bf76984ebe3d2b398a9c045b8a6d2016c4d6d15aa16d79a4b7109e3e` |
+| `telegram-data-tests:gate2` | `sha256:ed81dd0ef4b5e9b9ad7d007f03676fc2522b856d63054fbf0efaefad0b93f26b` |
+| `telegram-data-notebook:gate2` | `sha256:7437f44c5624e8bdda9641cb391e5baa7e7c23acdc733ac62398d6af46c3a983` |
 | `telegram-data-db:gate2` | `sha256:809374fff9beb9ae5f8fcc8055b561a5d07f36fd0d26bd2f86630926f3513ca3` |
 
 ## Contrôles et limites
 
-Les 161 tests unitaires passent dans le conteneur sans réseau et utilisent le package installé ; les 25 tests d’intégration SQL passent dans le service distinct `integration-tests`. Les [migrations](02-Migrations.md) sont embarquées avec le paquet et vérifiées sur des bases temporaires. Le [parcours de revue](08-Matching_Revue.md) est vérifié jusqu’à l’application atomique des bilans, avec concurrence et rollback. La construction vérifie également la commande installée `telegram-data --version`, avant toute copie des tests. L’application fonctionne sous UID 1000 ; aucun fichier `.env`, export source, dossier privé ou environnement Python de l’hôte n’est présent dans son répertoire `/app`.
+Les 166 tests unitaires passent dans le conteneur sans réseau et utilisent le package installé ; les 35 tests d’intégration SQL passent dans le service distinct `integration-tests`. Les [migrations](02-Migrations.md) sont embarquées avec le paquet et vérifiées sur des bases temporaires. Le [parcours de revue](08-Matching_Revue.md) et les [corrections canoniques](08-Corrections_Canoniques.md) sont vérifiés jusqu’à l’application atomique des bilans, affectations et révisions, avec concurrence et rollback. La construction vérifie également la commande installée `telegram-data --version`, avant toute copie des tests. L’application fonctionne sous UID 1000 ; aucun fichier `.env`, export source, dossier privé ou environnement Python de l’hôte n’est présent dans son répertoire `/app`.
 
 Les [services worker/Jupyter](02-Services.md) sont vérifiés : précontrôle worker prêt, serveur notebook authentifié publié sur le seul port local, noyau exécuté et dossier persistant après recréation. L’extra Jupyter est installé uniquement dans son image ; le worker partage l’image applicative.
 

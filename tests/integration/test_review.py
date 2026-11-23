@@ -25,7 +25,9 @@ from telegram_data.review import ReviewRepository, ReviewConflict, ReviewError
 from telegram_data.settings import Settings
 
 
-class ReviewIntegrationTests(unittest.TestCase):
+class ReviewFixture(unittest.TestCase):
+    migration_catalog = None
+
     def setUp(self):
         self.admin = os.environ["DATABASE_URL"]
         self.database = "telegram_data_review_" + uuid4().hex
@@ -33,7 +35,7 @@ class ReviewIntegrationTests(unittest.TestCase):
             connection.execute(sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(sql.Identifier(self.database)))
         self.addCleanup(self.cleanup_database)
         self.settings = replace(Settings.from_env({}),database_url=make_conninfo(self.admin,dbname=self.database))
-        run_migrations(self.settings,apply=True)
+        run_migrations(self.settings,apply=True,migrations=self.migration_catalog)
         self.queue, self.review = JobQueue(self.settings), ReviewRepository(self.settings)
         self.run = ProcessingRunSpec.from_settings(self.settings)
         self.embeddings = EmbeddingRepository(self.settings)
@@ -104,6 +106,8 @@ class ReviewIntegrationTests(unittest.TestCase):
         return self.review.decide(case["review_case_id"],action=action,operator_id="synthetic-reviewer",
             reason="Décision de test synthétique.",expected_version=case["case_version"],**kwargs)
 
+
+class ReviewIntegrationTests(ReviewFixture):
     def test_create_link_and_accept_two_then_three_without_summing(self):
         first = self.candidate(2,injured=7)
         self.assertEqual(first["proposal"]["decision"],"NEW_EVENT")
