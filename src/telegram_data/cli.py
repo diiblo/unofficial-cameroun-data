@@ -83,6 +83,13 @@ def main(argv: list[str] | None = None) -> int:
     export_cmd.add_argument("--output-dir", type=Path, required=True, help="Répertoire de destination des exports analytiques.")
     export_cmd.add_argument("--json", action="store_true", help="Afficher le manifeste ou le rapport de réconciliation en JSON.")
     export_cmd.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
+    backfill_cmd = commands.add_parser("backfill", help="Contrôler les prérequis du traitement complet, détecter les quasi-doublons ou publier le rapport qualité (Gate 10).")
+    backfill_cmd.add_argument("action", choices=("preflight", "report", "near-duplicates"))
+    backfill_cmd.add_argument("--attestation", type=Path, default=None, help="Manifeste JSON optionnel d’attestation de passage des Gates 1, 5, 7 et 8.")
+    backfill_cmd.add_argument("--similarity-threshold", type=float, default=0.88, help="Seuil cosinus de détection des quasi-doublons résiduels (défaut : 0.88).")
+    backfill_cmd.add_argument("--output", type=Path, default=None, help="Chemin optionnel d’enregistrement du rapport JSON.")
+    backfill_cmd.add_argument("--json", action="store_true", help="Afficher le rapport en JSON.")
+    backfill_cmd.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion par service, au plus 30 secondes.")
     args = parser.parse_args(argv)
     max_timeout = 300 if args.command in {"models-smoke", "extract-smoke", "embed-smoke"} else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
@@ -107,12 +114,59 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--batch-size doit être un entier strictement positif.")
     try:
         settings = Settings.from_env()
-        needs_database = args.command in {"migrate", "ingest", "jobs", "review", "export"} or (args.command == "match" and args.action == "next")
+        needs_database = args.command in {"migrate", "ingest", "jobs", "review", "export", "backfill"} or (args.command == "match" and args.action == "next")
         if needs_database and settings.database_url is None:
             raise ConfigurationError(f"DATABASE_URL : nécessaire pour {args.command}.")
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "backfill":
+        from telegram_data.backfill import BackfillAuditRepository, BackfillError, check_backfill_prerequisites
+        try:
+            if args.action == "preflight":
+                report = check_backfill_prerequisites(
+                    settings,
+                    gate_attestation_path=args.attestation,
+                    timeout=args.timeout,
+                )
+                exit_code = 0 if report["full_backfill_authorized"] else 1
+            elif args.action == "near-duplicates":
+                pairs = [
+                    p.to_dict()
+                    for p in BackfillAuditRepository(settings, timeout=args.timeout).detect_residual_near_duplicates(
+                        similarity_threshold=args.similarity_threshold
+                    )
+                ]
+                report = {
+                    "status": "OK",
+                    "similarity_threshold": args.similarity_threshold,
+                    "count": len(pairs),
+                    "pairs": pairs,
+                }
+                exit_code = 0
+            else:
+                report = BackfillAuditRepository(settings, timeout=args.timeout).build_quality_report(
+                    similarity_threshold=args.similarity_threshold,
+                    gate_attestation_path=args.attestation,
+                )
+                exit_code = 0 if report["status"] == "OK" else 1
+            if args.output is not None:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(
+                    json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+                    encoding="utf-8",
+                )
+        except (BackfillError, OSError, ValueError) as error:
+            if args.json:
+                print(json.dumps({"status": "FAILED", "error": str(error)}, ensure_ascii=False))
+            else:
+                print(f"Contrôle Gate 10 échoué : {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        else:
+            print(f"Gate 10 ({args.action}) : {report['status']}.")
+        return exit_code
     if args.command == "export":
         from telegram_data.analytics import AnalyticsError, AnalyticsRepository
         try:

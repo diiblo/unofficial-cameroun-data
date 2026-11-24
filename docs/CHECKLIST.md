@@ -161,12 +161,12 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Gate 10 Historique complet
 
-- [ ] Vérifier les validations requises avant le traitement intégral.
-- [ ] Exécuter le traitement complet avec suivi des erreurs et de la progression.
-- [ ] Réconcilier les volumes sources, candidats, mentions et événements.
-- [ ] Inventorier les cas en revue et les quasi-doublons résiduels.
-- [ ] Publier le rapport qualité et vérifier la reconstruction des bilans.
-- [ ] Valider le Gate 10.
+- [x] Vérifier les validations requises avant le traitement intégral (`check_backfill_prerequisites`, CLI `telegram-data backfill preflight` bloquant l’exécution massive tant que les Gates 1, 5, 7 et 8 ne sont pas attestés).
+- [ ] Exécuter le traitement complet avec suivi des erreurs et de la progression (en attente de la validation des Gates 1, 5, 7 et 8).
+- [x] Réconcilier les volumes sources, candidats, mentions et événements (`BackfillAuditRepository.reconcile_pipeline_volumes`).
+- [x] Inventorier les cas en revue et les quasi-doublons résiduels (`detect_residual_near_duplicates`, `telegram-data backfill near-duplicates`).
+- [x] Publier le rapport qualité et vérifier la reconstruction des bilans (`build_quality_report`, `verify_impact_reconstruction`, `telegram-data backfill report`, [fiche Gate 10](10-Backfill_Complet.md)).
+- [ ] Valider le Gate 10 après exécution sur l’historique complet.
 
 ## Gate 11 Fiabilisation
 
