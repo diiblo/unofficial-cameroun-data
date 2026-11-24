@@ -90,10 +90,19 @@ def main(argv: list[str] | None = None) -> int:
     backfill_cmd.add_argument("--output", type=Path, default=None, help="Chemin optionnel d’enregistrement du rapport JSON.")
     backfill_cmd.add_argument("--json", action="store_true", help="Afficher le rapport en JSON.")
     backfill_cmd.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion par service, au plus 30 secondes.")
+    ops_cmd = commands.add_parser("ops", help="Sauvegarder ou restaurer PostgreSQL et contrôler la sécurité/portabilité du socle (Gate 11).")
+    ops_cmd.add_argument("action", choices=("backup", "restore", "security-check"))
+    ops_cmd.add_argument("--file", type=Path, default=None, help="Fichier JSON de sauvegarde (obligatoire pour backup et restore).")
+    ops_cmd.add_argument("--json", action="store_true", help="Afficher le résultat en JSON.")
+    ops_cmd.add_argument("--timeout", type=float, default=10.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
     args = parser.parse_args(argv)
     max_timeout = 300 if args.command in {"models-smoke", "extract-smoke", "embed-smoke"} else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
         parser.error(f"--timeout doit être supérieur à 0 et inférieur ou égal à {max_timeout}.")
+    if args.command == "ops" and args.action in {"backup", "restore"} and args.file is None:
+        parser.error(f"ops {args.action} exige --file.")
+    if args.command == "ops" and args.action == "security-check" and args.file is not None:
+        parser.error("--file est réservé à ops backup et ops restore.")
     if args.command == "match":
         if args.action == "evaluate" and (args.benchmark is None or args.predictions is None):
             parser.error("match evaluate exige --benchmark et --predictions.")
@@ -114,12 +123,39 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--batch-size doit être un entier strictement positif.")
     try:
         settings = Settings.from_env()
-        needs_database = args.command in {"migrate", "ingest", "jobs", "review", "export", "backfill"} or (args.command == "match" and args.action == "next")
+        needs_database = (
+            args.command in {"migrate", "ingest", "jobs", "review", "export", "backfill"}
+            or (args.command == "match" and args.action == "next")
+            or (args.command == "ops" and args.action in {"backup", "restore"})
+        )
         if needs_database and settings.database_url is None:
             raise ConfigurationError(f"DATABASE_URL : nécessaire pour {args.command}.")
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "ops":
+        from telegram_data.operations import BackupRepository, OperationsError, run_security_and_portability_audit
+        try:
+            if args.action == "security-check":
+                report = run_security_and_portability_audit(settings)
+                exit_code = 0 if report["status"] == "OK" else 1
+            elif args.action == "backup":
+                report = BackupRepository(settings, timeout=args.timeout).create_backup(args.file)
+                exit_code = 0
+            else:
+                report = BackupRepository(settings, timeout=args.timeout).restore_backup(args.file)
+                exit_code = 0
+        except (OperationsError, OSError, ValueError) as error:
+            if args.json:
+                print(json.dumps({"status": "FAILED", "error": str(error)}, ensure_ascii=False))
+            else:
+                print(f"Opération Gate 11 échouée : {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        else:
+            print(f"Gate 11 ({args.action}) : {report['status']}.")
+        return exit_code
     if args.command == "backfill":
         from telegram_data.backfill import BackfillAuditRepository, BackfillError, check_backfill_prerequisites
         try:

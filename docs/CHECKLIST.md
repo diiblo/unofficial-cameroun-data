@@ -170,13 +170,13 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Gate 11 Fiabilisation
 
-- [ ] Tester installation et démarrage sur un environnement propre.
-- [ ] Tester sauvegarde et restauration PostgreSQL.
-- [ ] Vérifier portabilité des images, dépendances et manifeste Ollama.
-- [ ] Contrôler les accès, secrets, journaux et expositions réseau.
-- [ ] Documenter conservation, purge, anonymisation et cadre d’utilisation des sources.
-- [ ] Finaliser les procédures de reprise, exploitation et dépannage.
-- [ ] Valider la livraison de la V1.
+- [x] Tester installation et démarrage sur un environnement propre (`run_migrations`, `worker-check`, bases vierges issues de `template0` dans `integration-tests`).
+- [x] Tester sauvegarde et restauration PostgreSQL (`BackupRepository.create_backup` / `restore_backup`, CLI `telegram-data ops backup` / `ops restore`, vérifiés avec révisions, fusions et recalage des séquences sur base vierge).
+- [x] Vérifier portabilité des images, dépendances et manifeste Ollama (`run_security_and_portability_audit`, [manifeste Docker](docker-lock.md), [manifeste Ollama](02-Ollama.md)).
+- [x] Contrôler les accès, secrets, journaux et expositions réseau (`telegram-data ops security-check`, UID `1000`, `127.0.0.1` uniquement, masquage des secrets dans les erreurs).
+- [x] Documenter conservation, purge, anonymisation et cadre d’utilisation des sources ([fiche Gate 11](11-Fiabilisation_Exploitation.md)).
+- [x] Finaliser les procédures de reprise, exploitation et dépannage ([PB_01_Exploitation_Depannage.md](troubleshooting/PB_01_Exploitation_Depannage.md)).
+- [ ] Valider la livraison finale de la V1 après clôture des Gates métier 1, 5, 7, 8 et 10.
 
 ## Après la V1
 
