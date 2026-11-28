@@ -16,9 +16,11 @@ sys.path.insert(0, str(SRC))
 try:
     from telegram_data.backfill import (
         BACKFILL_REPORT_VERSION,
+        BACKFILL_RUN_VERSION,
         BackfillError,
         REQUIRED_GATES_BEFORE_FULL_BACKFILL,
         check_backfill_prerequisites,
+        run_backfill_pipeline,
     )
     from telegram_data.cli import main
     from telegram_data.settings import Settings
@@ -91,6 +93,121 @@ class BackfillUnitTests(unittest.TestCase):
                 redirect_stdout(stdout):
             self.assertEqual(main(["backfill", "report", "--json"]), 0)
         self.assertEqual(json.loads(stdout.getvalue())["report_version"], BACKFILL_REPORT_VERSION)
+
+    def test_run_backfill_pipeline_blocks_without_prerequisites_and_chains_stages_when_authorized(self):
+        settings = Settings(database_url="postgresql://test@db/app", operator_id="reviewer-1")
+
+        # 1. Bloqué par prérequis : n’appelle jamais JobQueue ni les étapes
+        with patch("telegram_data.backfill.check_backfill_prerequisites", return_value={
+            "status": "BLOCKED_BY_PREREQUISITES",
+            "full_backfill_authorized": False,
+            "blocking_reasons": ["GATE1_NOT_VALIDATED"],
+        }), patch("telegram_data.backfill.JobQueue") as mock_queue_cls:
+            blocked = run_backfill_pipeline(settings)
+            self.assertEqual(blocked["run_version"], BACKFILL_RUN_VERSION)
+            self.assertEqual(blocked["status"], "BLOCKED_BY_PREREQUISITES")
+            self.assertFalse(blocked["full_backfill_authorized"])
+            self.assertEqual(blocked["processed_jobs"], 0)
+            mock_queue_cls.assert_not_called()
+
+        # Validation des arguments de run_backfill_pipeline
+        for kwargs in ({"worker_id": "   "}, {"max_jobs": 0}, {"max_jobs": True}, {"source_name": "  "}):
+            with self.assertRaises(BackfillError):
+                run_backfill_pipeline(settings, **kwargs)
+
+        # 2. Autorisé : enchaîne EXTRACT -> VALIDATE -> EMBED -> MATCH jusqu’à épuisement de la file
+        call_order: list[str] = []
+
+        def fake_extract(*args, **kwargs):
+            if "EXTRACT" not in call_order:
+                call_order.append("EXTRACT")
+                return {"job_id": 1, "status": "SUCCEEDED"}
+            return None
+
+        def fake_validate(*args, **kwargs):
+            if "EXTRACT" in call_order and "VALIDATE" not in call_order:
+                call_order.append("VALIDATE")
+                return {"job_id": 2, "status": "SUCCEEDED"}
+            return None
+
+        def fake_embed(*args, **kwargs):
+            if "VALIDATE" in call_order and "EMBED" not in call_order:
+                call_order.append("EMBED")
+                return {"job_id": 3, "status": "SUCCEEDED"}
+            return None
+
+        def fake_match(*args, **kwargs):
+            if "EMBED" in call_order and "MATCH" not in call_order:
+                call_order.append("MATCH")
+                return {"job_id": 4, "status": "SUCCEEDED"}
+            return None
+
+        with patch("telegram_data.backfill.check_backfill_prerequisites", return_value={
+            "status": "AUTHORIZED",
+            "full_backfill_authorized": True,
+            "blocking_reasons": [],
+        }), patch("telegram_data.backfill.JobQueue") as mock_queue_cls, \
+                patch("telegram_data.backfill.EmbeddingRepository"), \
+                patch("telegram_data.backfill.process_next_extract_job", side_effect=fake_extract), \
+                patch("telegram_data.backfill.process_next_validate_job", side_effect=fake_validate), \
+                patch("telegram_data.backfill.process_next_embed_job", side_effect=fake_embed), \
+                patch("telegram_data.backfill.process_next_match_job", side_effect=fake_match):
+            mock_queue = mock_queue_cls.return_value
+            mock_queue.enqueue_extract_jobs.return_value = {
+                "total_sources": 1,
+                "enqueued_jobs": 1,
+                "existing_jobs": 0,
+            }
+            mock_queue.queue_status.return_value = {"status": "OK", "stale_lease_count": 0}
+
+            completed = run_backfill_pipeline(settings, source_name="telegram_export", worker_id="w-backfill")
+            self.assertEqual(completed["status"], "COMPLETED")
+            self.assertTrue(completed["full_backfill_authorized"])
+            self.assertEqual(completed["processed_jobs"], 4)
+            self.assertEqual(call_order, ["EXTRACT", "VALIDATE", "EMBED", "MATCH"])
+            for stage in ("EXTRACT", "VALIDATE", "EMBED", "MATCH"):
+                self.assertEqual(completed["stage_counts"][stage]["SUCCEEDED"], 1)
+
+        # 3. Bornage par max_jobs -> PARTIAL_MAX_JOBS_REACHED
+        call_order.clear()
+        with patch("telegram_data.backfill.check_backfill_prerequisites", return_value={
+            "status": "AUTHORIZED",
+            "full_backfill_authorized": True,
+            "blocking_reasons": [],
+        }), patch("telegram_data.backfill.JobQueue") as mock_queue_cls, \
+                patch("telegram_data.backfill.EmbeddingRepository"), \
+                patch("telegram_data.backfill.process_next_extract_job", side_effect=fake_extract), \
+                patch("telegram_data.backfill.process_next_validate_job", side_effect=fake_validate), \
+                patch("telegram_data.backfill.process_next_embed_job", side_effect=fake_embed), \
+                patch("telegram_data.backfill.process_next_match_job", side_effect=fake_match):
+            mock_queue = mock_queue_cls.return_value
+            mock_queue.enqueue_extract_jobs.return_value = {"total_sources": 1, "enqueued_jobs": 1, "existing_jobs": 0}
+            mock_queue.queue_status.return_value = {"status": "OK", "stale_lease_count": 0}
+
+            partial = run_backfill_pipeline(settings, max_jobs=2)
+            self.assertEqual(partial["status"], "PARTIAL_MAX_JOBS_REACHED")
+            self.assertEqual(partial["processed_jobs"], 2)
+            self.assertEqual(call_order, ["EXTRACT", "VALIDATE"])
+
+    def test_cli_backfill_run_codes_and_arg_validation(self):
+        stdout = StringIO()
+        with patch.dict("os.environ", {"DATABASE_URL": "postgresql://test@db/app"}, clear=True), \
+                patch("telegram_data.backfill.run_backfill_pipeline", return_value={
+                    "status": "BLOCKED_BY_PREREQUISITES",
+                    "full_backfill_authorized": False,
+                }), redirect_stdout(stdout):
+            self.assertEqual(main(["backfill", "run", "--json"]), 1)
+        self.assertEqual(json.loads(stdout.getvalue())["status"], "BLOCKED_BY_PREREQUISITES")
+
+        stdout = StringIO()
+        with patch.dict("os.environ", {"DATABASE_URL": "postgresql://test@db/app"}, clear=True), \
+                patch("telegram_data.backfill.run_backfill_pipeline", return_value={
+                    "status": "COMPLETED",
+                    "full_backfill_authorized": True,
+                    "processed_jobs": 4,
+                }), redirect_stdout(stdout):
+            self.assertEqual(main(["backfill", "run", "--max-jobs", "10", "--json"]), 0)
+        self.assertEqual(json.loads(stdout.getvalue())["status"], "COMPLETED")
 
 
 if __name__ == "__main__":

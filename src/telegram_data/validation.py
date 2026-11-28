@@ -656,6 +656,7 @@ def process_next_validate_job(
     claimed = queue.claim_next_job(
         worker_id=worker_id,
         stages=("VALIDATE",),
+        processing_run_id=str(run_spec.processing_run_id),
         lease_seconds=lease_seconds,
         now=now,
     )

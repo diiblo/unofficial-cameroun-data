@@ -6,7 +6,7 @@ Une case cochée indique un livrable réalisé et vérifié. Une annotation prop
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Gates 2, 3, 4, 6 et 9 validés techniquement dans l’ancien environnement Docker. L’outillage des Gates 5, 7, 8, 10 et 11 est disponible ; les évaluations finales restent liées à la revue humaine et au gel du jeu d’évaluation. Le Gate 10 requiert aussi un point d’entrée de traitement et l’exécution de l’historique complet.**
+**Gates 2, 3, 4, 6 et 9 validés techniquement dans Docker (vérifiés sur Fedora/Kiri). L’outillage complet des Gates 5, 7, 8, 10 (dont `backfill run`) et 11 est disponible et vérifié ; les évaluations finales et l’exécution massive de l’historique restent liées à la revue humaine et au gel du jeu d’évaluation.**
 
 ## Vue des Gates
 
@@ -162,8 +162,8 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 ## Gate 10 Historique complet
 
 - [x] Vérifier les validations requises avant le traitement intégral (`check_backfill_prerequisites`, CLI `telegram-data backfill preflight` bloquant l’exécution massive tant que les Gates 1, 5, 7 et 8 ne sont pas attestés).
-- [ ] Fournir un point d’entrée de traitement qui enchaîne les étapes existantes `EXTRACT`, `VALIDATE`, `EMBED` et `MATCH` après précontrôle, avec reprise des jobs ; le service Compose `worker` ne lance actuellement que `worker-check`.
-- [ ] Exécuter le traitement complet avec suivi des erreurs et de la progression (en attente de la validation des Gates 1, 5, 7 et 8).
+- [x] Fournir un point d’entrée de traitement qui enchaîne les étapes existantes `EXTRACT`, `VALIDATE`, `EMBED` et `MATCH` après précontrôle, avec reprise des jobs (`run_backfill_pipeline`, CLI `telegram-data backfill run`, filtrage par `processing_run_id`, option `--max-jobs` ; 186 tests unitaires et 39 tests SQL réussis dans Docker sur Fedora/Kiri).
+- [ ] Exécuter le traitement complet avec suivi des erreurs et de la progression (en attente de la validation des Gates 1, 5, 7 et 8 et de l’accessibilité réseau d’Ollama depuis le conteneur sur Fedora).
 - [x] Réconcilier les volumes sources, candidats, mentions et événements (`BackfillAuditRepository.reconcile_pipeline_volumes`).
 - [x] Inventorier les cas en revue et les quasi-doublons résiduels (`detect_residual_near_duplicates`, `telegram-data backfill near-duplicates`).
 - [x] Publier le rapport qualité et vérifier la reconstruction des bilans (`build_quality_report`, `verify_impact_reconstruction`, `telegram-data backfill report`, [fiche Gate 10](10-Backfill_Complet.md)).

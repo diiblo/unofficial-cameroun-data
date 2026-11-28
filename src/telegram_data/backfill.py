@@ -12,14 +12,19 @@ import re
 
 from telegram_data import __version__
 from telegram_data.analytics import AnalyticsRepository
-from telegram_data.extraction import IMPACT_FIELDS
+from telegram_data.embeddings import EmbeddingRepository, OllamaEmbeddingProvider, process_next_embed_job
+from telegram_data.extraction import IMPACT_FIELDS, OllamaExtractionProvider, process_next_extract_job
 from telegram_data.jobs import JobQueue, ProcessingRunSpec, canonical_sha256
+from telegram_data.matching import process_next_match_job
 from telegram_data.settings import Settings
+from telegram_data.validation import process_next_validate_job
 from telegram_data.worker import worker_check
 
 
 BACKFILL_REPORT_VERSION = "backfill-quality-report-v1"
+BACKFILL_RUN_VERSION = "backfill-run-v1"
 REQUIRED_GATES_BEFORE_FULL_BACKFILL = ("gate1", "gate5", "gate7", "gate8")
+BACKFILL_EXECUTION_STAGES = ("EXTRACT", "VALIDATE", "EMBED", "MATCH")
 
 
 class BackfillError(ValueError):
@@ -384,3 +389,122 @@ class BackfillAuditRepository:
         }
         report["report_sha256"] = canonical_sha256(report)
         return report
+
+
+def run_backfill_pipeline(
+    settings: Settings,
+    *,
+    gate_attestation_path: Path | None = None,
+    source_name: str | None = None,
+    max_jobs: int | None = None,
+    worker_id: str = "backfill-worker-1",
+    timeout: float = 5.0,
+    llm_timeout: float = 180.0,
+    now: datetime | None = None,
+) -> dict[str, object]:
+    """Enchaîne EXTRACT → VALIDATE → EMBED → MATCH après validation des prérequis du Gate 10."""
+    cleaned_worker = worker_id.strip() if isinstance(worker_id, str) else ""
+    if not cleaned_worker:
+        raise BackfillError("worker_id ne peut pas être vide.")
+    if max_jobs is not None and (type(max_jobs) is not int or max_jobs <= 0):
+        raise BackfillError("max_jobs doit être un entier strictement positif.")
+    if source_name is not None and (not isinstance(source_name, str) or not source_name.strip()):
+        raise BackfillError("source_name ne peut pas être vide.")
+
+    prereqs = check_backfill_prerequisites(
+        settings,
+        gate_attestation_path=gate_attestation_path,
+        timeout=timeout,
+    )
+    if not prereqs["full_backfill_authorized"]:
+        return {
+            "run_version": BACKFILL_RUN_VERSION,
+            "status": "BLOCKED_BY_PREREQUISITES",
+            "full_backfill_authorized": False,
+            "worker_id": cleaned_worker,
+            "processed_jobs": 0,
+            "backfill_prerequisites": prereqs,
+        }
+
+    queue = JobQueue(settings, timeout=timeout)
+    run_spec = ProcessingRunSpec.from_settings(settings)
+    enqueue_summary = queue.enqueue_extract_jobs(
+        run_spec,
+        source_name=source_name.strip() if source_name else None,
+        now=now,
+    )
+
+    extraction_provider = OllamaExtractionProvider(settings, timeout=llm_timeout)
+    embedding_provider = OllamaEmbeddingProvider(settings, timeout=llm_timeout)
+    embedding_repo = EmbeddingRepository(settings, timeout=timeout)
+
+    stage_counts: dict[str, dict[str, int]] = {
+        stage: {"SUCCEEDED": 0, "RETRY_WAIT": 0, "FAILED": 0, "BLOCKED": 0}
+        for stage in BACKFILL_EXECUTION_STAGES
+    }
+    processed_jobs = 0
+
+    def _step(stage: str) -> dict | None:
+        if stage == "EXTRACT":
+            return process_next_extract_job(
+                settings, queue, run_spec, extraction_provider,
+                worker_id=cleaned_worker, now=now,
+            )
+        if stage == "VALIDATE":
+            return process_next_validate_job(
+                settings, queue, run_spec,
+                worker_id=cleaned_worker, now=now,
+            )
+        if stage == "EMBED":
+            return process_next_embed_job(
+                settings, queue, embedding_provider, embedding_repo, run_spec,
+                worker_id=cleaned_worker, now=now,
+            )
+        return process_next_match_job(
+            settings, queue, run_spec,
+            worker_id=cleaned_worker, now=now,
+        )
+
+    limit_reached = False
+    while True:
+        if max_jobs is not None and processed_jobs >= max_jobs:
+            limit_reached = True
+            break
+        progressed = False
+        for stage in BACKFILL_EXECUTION_STAGES:
+            result = _step(stage)
+            if result is not None:
+                progressed = True
+                processed_jobs += 1
+                st = str(result.get("status", "SUCCEEDED"))
+                stage_counts[stage][st] = stage_counts[stage].get(st, 0) + 1
+                break
+        if not progressed:
+            break
+
+    queue_after = queue.queue_status(now=now)
+    failed_count = sum(stage_counts[s].get("FAILED", 0) for s in BACKFILL_EXECUTION_STAGES)
+    retry_wait_count = sum(stage_counts[s].get("RETRY_WAIT", 0) for s in BACKFILL_EXECUTION_STAGES)
+
+    if failed_count > 0 or retry_wait_count > 0:
+        status = "COMPLETED_WITH_ERRORS"
+    elif limit_reached:
+        status = "PARTIAL_MAX_JOBS_REACHED"
+    else:
+        status = "COMPLETED"
+
+    return {
+        "run_version": BACKFILL_RUN_VERSION,
+        "status": status,
+        "full_backfill_authorized": True,
+        "worker_id": cleaned_worker,
+        "processing_run_id": str(run_spec.processing_run_id),
+        "run_fingerprint": run_spec.run_fingerprint,
+        "source_name": source_name.strip() if source_name else None,
+        "max_jobs": max_jobs,
+        "processed_jobs": processed_jobs,
+        "enqueue_summary": enqueue_summary,
+        "stage_counts": stage_counts,
+        "backfill_prerequisites": prereqs,
+        "queue_status": queue_after,
+    }

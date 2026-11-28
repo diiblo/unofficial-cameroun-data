@@ -83,9 +83,13 @@ def main(argv: list[str] | None = None) -> int:
     export_cmd.add_argument("--output-dir", type=Path, required=True, help="Répertoire de destination des exports analytiques.")
     export_cmd.add_argument("--json", action="store_true", help="Afficher le manifeste ou le rapport de réconciliation en JSON.")
     export_cmd.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
-    backfill_cmd = commands.add_parser("backfill", help="Contrôler les prérequis du traitement complet, détecter les quasi-doublons ou publier le rapport qualité (Gate 10).")
-    backfill_cmd.add_argument("action", choices=("preflight", "report", "near-duplicates"))
+    backfill_cmd = commands.add_parser("backfill", help="Contrôler les prérequis, exécuter le pipeline de backfill, détecter les quasi-doublons ou publier le rapport qualité (Gate 10).")
+    backfill_cmd.add_argument("action", choices=("preflight", "run", "report", "near-duplicates"))
     backfill_cmd.add_argument("--attestation", type=Path, default=None, help="Manifeste JSON optionnel d’attestation de passage des Gates 1, 5, 7 et 8.")
+    backfill_cmd.add_argument("--source-name", default=None, help="Filtrer l’enregistrement EXTRACT par source_name lors de backfill run.")
+    backfill_cmd.add_argument("--max-jobs", type=int, default=None, help="Nombre maximal de jobs à traiter lors de backfill run.")
+    backfill_cmd.add_argument("--worker-id", default="backfill-worker-1", help="Identifiant du worker pour backfill run.")
+    backfill_cmd.add_argument("--llm-timeout", type=float, default=180.0, help="Délai réseau par appel Ollama lors de backfill run (au plus 300 secondes).")
     backfill_cmd.add_argument("--similarity-threshold", type=float, default=0.88, help="Seuil cosinus de détection des quasi-doublons résiduels (défaut : 0.88).")
     backfill_cmd.add_argument("--output", type=Path, default=None, help="Chemin optionnel d’enregistrement du rapport JSON.")
     backfill_cmd.add_argument("--json", action="store_true", help="Afficher le rapport en JSON.")
@@ -121,6 +125,13 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--source-name ne peut pas être vide.")
         if args.batch_size is not None and args.batch_size <= 0:
             parser.error("--batch-size doit être un entier strictement positif.")
+    if args.command == "backfill":
+        if args.action != "run" and (args.source_name is not None or args.max_jobs is not None):
+            parser.error("--source-name et --max-jobs sont réservés à backfill run.")
+        if args.max_jobs is not None and args.max_jobs <= 0:
+            parser.error("--max-jobs doit être un entier strictement positif.")
+        if not math.isfinite(args.llm_timeout) or not 0 < args.llm_timeout <= 300:
+            parser.error("--llm-timeout doit être supérieur à 0 et inférieur ou égal à 300.")
     try:
         settings = Settings.from_env()
         needs_database = (
@@ -157,7 +168,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Gate 11 ({args.action}) : {report['status']}.")
         return exit_code
     if args.command == "backfill":
-        from telegram_data.backfill import BackfillAuditRepository, BackfillError, check_backfill_prerequisites
+        from telegram_data.backfill import (
+            BackfillAuditRepository,
+            BackfillError,
+            check_backfill_prerequisites,
+            run_backfill_pipeline,
+        )
+        from telegram_data.jobs import JobError
         try:
             if args.action == "preflight":
                 report = check_backfill_prerequisites(
@@ -166,6 +183,17 @@ def main(argv: list[str] | None = None) -> int:
                     timeout=args.timeout,
                 )
                 exit_code = 0 if report["full_backfill_authorized"] else 1
+            elif args.action == "run":
+                report = run_backfill_pipeline(
+                    settings,
+                    gate_attestation_path=args.attestation,
+                    source_name=args.source_name,
+                    max_jobs=args.max_jobs,
+                    worker_id=args.worker_id,
+                    timeout=args.timeout,
+                    llm_timeout=args.llm_timeout,
+                )
+                exit_code = 0 if report["status"] in {"COMPLETED", "PARTIAL_MAX_JOBS_REACHED"} else 1
             elif args.action == "near-duplicates":
                 pairs = [
                     p.to_dict()
@@ -192,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
                     json.dumps(report, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
                     encoding="utf-8",
                 )
-        except (BackfillError, OSError, ValueError) as error:
+        except (BackfillError, JobError, OSError, ValueError) as error:
             if args.json:
                 print(json.dumps({"status": "FAILED", "error": str(error)}, ensure_ascii=False))
             else:
