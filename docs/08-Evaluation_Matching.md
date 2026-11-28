@@ -7,11 +7,7 @@
 Le benchmark courant de calibration est `data/private/gate8/calibration/v2/benchmark.json` (30 paires revues). Sur Fedora/Kiri, le conteneur de diagnostic peut utiliser le réseau hôte pour joindre Ollama sur sa boucle locale, sans modifier son écoute. Il ne se connecte pas à PostgreSQL et ne publie aucun port. Choisir un nouveau répertoire privé pour chaque exécution :
 
 ```bash
-docker run --rm --network host --read-only --tmpfs /tmp \
-  --mount "type=bind,source=$PWD/data/private,target=/app/data/private" \
-  --env OLLAMA_BASE_URL=http://127.0.0.1:11434 \
-  --entrypoint python telegram-data-tests:gate2 \
-  /app/scripts/run_matching_calibration.py \
+docker compose run --rm --no-deps calibration \
   --benchmark /app/data/private/gate8/calibration/v2/benchmark.json \
   --matching /app/data/private/gate1/review/v3/matching_review_v3.json \
   --sources /app/data/private/gate1/matching/v1/matching_messages.json \
@@ -24,7 +20,7 @@ docker compose run --rm --no-deps \
   app match evaluate --benchmark /reference/benchmark.json --predictions /predictions/predictions.json --json
 ```
 
-La première commande charge les modèles et lance des inférences ; elle n’a pas été exécutée dans cette reprise. L’image `telegram-data-tests:gate2` doit être reconstruite après toute modification du code. `match evaluate` fonctionne hors ligne, sans connexion PostgreSQL ni appel Ollama, et refuse de recopier un contenu JSON invalide dans sa sortie. Le backfill applicatif reste sur le réseau Compose et ne bénéficie pas de ce chemin de calibration.
+Le service `calibration` du [Compose](../compose.yaml) utilise l’image de tests et ne démarre que sur demande. La première commande charge les modèles et lance des inférences ; elle n’a pas été exécutée dans cette reprise. L’image `telegram-data-tests:gate2` doit être reconstruite après toute modification du code. `match evaluate` fonctionne hors ligne, sans connexion PostgreSQL ni appel Ollama, et refuse de recopier un contenu JSON invalide dans sa sortie. Le backfill applicatif reste sur le réseau Compose et ne bénéficie pas de ce chemin de calibration.
 
 ## Règles de mesure (`matching-metrics-v1`)
 

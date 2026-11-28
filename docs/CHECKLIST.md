@@ -149,7 +149,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Implémenter et [documenter les fusions/séparations humaines](08-Corrections_Canoniques.md), le choix explicite des bilans et la réconciliation des quasi-doublons sans effacer l’historique initial.
 - [x] Vérifier « 2 morts et 7 blessés » puis « 3 morts » : 3 morts et 7 blessés ; conserver les observations contradictoires sans modification implicite du bilan.
 - [ ] Mesurer les fausses fusions et la charge de revue ([protocole et diagnostic de calibration](08-Evaluation_Matching.md) implémentés : `match evaluate` ; les 30 paires de calibration sont revues, mais le nouveau diagnostic et le jeu final `HOLDOUT` restent à exécuter et geler).
-- [x] Vérifier sous Fedora/Kiri un conteneur de calibration en réseau hôte : accès local à Ollama et démarrage du script, sans modifier le service hôte ni lancer l’inférence complète.
+- [x] Fournir et vérifier le service Compose `calibration` en réseau hôte : accès local à Ollama et démarrage du script, sans modifier le service hôte ni lancer l’inférence complète.
 
 ## Gate 9 Analytique et exports
 

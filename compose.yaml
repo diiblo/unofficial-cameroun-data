@@ -90,6 +90,24 @@ services:
       target: tests
     network_mode: none
 
+  calibration:
+    image: telegram-data-tests:gate2
+    profiles: ["calibration"]
+    network_mode: host
+    read_only: true
+    tmpfs: /tmp
+    environment:
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      TELEGRAM_DATA_EXTRACTION_MODEL: ${TELEGRAM_DATA_EXTRACTION_MODEL:-qwen2.5:7b}
+      TELEGRAM_DATA_EMBEDDING_MODEL: ${TELEGRAM_DATA_EMBEDDING_MODEL:-qwen3-embedding:4b}
+    volumes:
+      - type: bind
+        source: ./data/private
+        target: /app/data/private
+        bind:
+          create_host_path: false
+    entrypoint: ["python", "/app/scripts/run_matching_calibration.py"]
+
   integration-tests:
     image: telegram-data-tests:gate2
     profiles: ["test"]
