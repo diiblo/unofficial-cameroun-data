@@ -4,31 +4,27 @@
 
 ## Commandes
 
-```bash
-PYTHONPATH=src:scripts python3 scripts/prepare_matching_evaluation.py \
-  --matching data/private/gate1/review/v2/matching_review_v2.json \
-  --sources data/private/gate1/matching/v1/matching_messages.json \
-  --groups data/private/gate1/evaluation_groups/v2/groups_manifest.json \
-  --output-dir data/private/gate8/calibration/v1
+Le benchmark courant de calibration est `data/private/gate8/calibration/v2/benchmark.json` (30 paires revues). Sur Fedora/Kiri, le conteneur de diagnostic peut utiliser le réseau hôte pour joindre Ollama sur sa boucle locale, sans modifier son écoute. Il ne se connecte pas à PostgreSQL et ne publie aucun port. Choisir un nouveau répertoire privé pour chaque exécution :
 
-docker compose run --rm \
-  --volume "$PWD/scripts:/workspace/scripts:ro" \
-  --volume "$PWD/taxonomy:/workspace/taxonomy:ro" \
-  --volume "$PWD/data/private:/workspace/data/private" \
-  --entrypoint python3 \
-  app /workspace/scripts/run_matching_calibration.py \
-  --benchmark /workspace/data/private/gate8/calibration/v1/benchmark.json \
-  --matching /workspace/data/private/gate1/review/v2/matching_review_v2.json \
-  --sources /workspace/data/private/gate1/matching/v1/matching_messages.json \
-  --output-dir /workspace/data/private/gate8/calibration/v1 \
+```bash
+docker run --rm --network host --read-only --tmpfs /tmp \
+  --mount "type=bind,source=$PWD/data/private,target=/app/data/private" \
+  --env OLLAMA_BASE_URL=http://127.0.0.1:11434 \
+  --entrypoint python telegram-data-tests:gate2 \
+  /app/scripts/run_matching_calibration.py \
+  --benchmark /app/data/private/gate8/calibration/v2/benchmark.json \
+  --matching /app/data/private/gate1/review/v3/matching_review_v3.json \
+  --sources /app/data/private/gate1/matching/v1/matching_messages.json \
+  --output-dir /app/data/private/gate8/calibration/run_v3 \
   --timeout 180
 
-docker compose run --rm \
-  --volume "$PWD/data/private/gate8/calibration/v1:/eval:ro" \
-  app match evaluate --benchmark /eval/benchmark.json --predictions /eval/predictions.json --json
+docker compose run --rm --no-deps \
+  --volume "$PWD/data/private/gate8/calibration/v2:/reference:ro" \
+  --volume "$PWD/data/private/gate8/calibration/run_v3:/predictions:ro" \
+  app match evaluate --benchmark /reference/benchmark.json --predictions /predictions/predictions.json --json
 ```
 
-`match evaluate` fonctionne hors ligne, sans connexion PostgreSQL ni appel Ollama, et refuse de recopier un contenu JSON invalide dans sa sortie.
+La première commande charge les modèles et lance des inférences ; elle n’a pas été exécutée dans cette reprise. L’image `telegram-data-tests:gate2` doit être reconstruite après toute modification du code. `match evaluate` fonctionne hors ligne, sans connexion PostgreSQL ni appel Ollama, et refuse de recopier un contenu JSON invalide dans sa sortie. Le backfill applicatif reste sur le réseau Compose et ne bénéficie pas de ce chemin de calibration.
 
 ## Règles de mesure (`matching-metrics-v1`)
 

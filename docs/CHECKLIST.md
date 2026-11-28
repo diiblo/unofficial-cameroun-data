@@ -1,6 +1,6 @@
 # Checklist de progression de Telegram Data
 
-Mise à jour : 28 novembre 2026. Cette checklist suit les tâches du [plan global](PLAN_PROGRESSION.md). Le [journal de progression](SUIVI_PROGRESSION.md) rassemble les preuves et résultats des contrôles.
+Mise à jour : 29 novembre 2026. Cette checklist suit les tâches du [plan global](PLAN_PROGRESSION.md). Le [journal de progression](SUIVI_PROGRESSION.md) rassemble les preuves et résultats des contrôles.
 
 Une case cochée indique un livrable réalisé et vérifié. Une annotation proposée par une IA ne coche jamais la validation humaine. Un Gate est terminé lorsque tous ses critères de passage sont satisfaits.
 
@@ -148,7 +148,8 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Corriger les champs d’identité depuis une mention validée et réaffecter les mentions déjà appliquées, avec aperçu et plan exhaustif (`review correct`, `0006_canonical_corrections.sql`).
 - [x] Implémenter et [documenter les fusions/séparations humaines](08-Corrections_Canoniques.md), le choix explicite des bilans et la réconciliation des quasi-doublons sans effacer l’historique initial.
 - [x] Vérifier « 2 morts et 7 blessés » puis « 3 morts » : 3 morts et 7 blessés ; conserver les observations contradictoires sans modification implicite du bilan.
-- [ ] Mesurer les fausses fusions et la charge de revue ([protocole et diagnostic de calibration](08-Evaluation_Matching.md) implémentés : `match evaluate`, 177 tests unitaires et 35 tests SQL ; benchmark complet et validation finale du Gate 8 restent liés à la revue des 27 paires en brouillon et au gel du Gate 1).
+- [ ] Mesurer les fausses fusions et la charge de revue ([protocole et diagnostic de calibration](08-Evaluation_Matching.md) implémentés : `match evaluate` ; les 30 paires de calibration sont revues, mais le nouveau diagnostic et le jeu final `HOLDOUT` restent à exécuter et geler).
+- [x] Vérifier sous Fedora/Kiri un conteneur de calibration en réseau hôte : accès local à Ollama et démarrage du script, sans modifier le service hôte ni lancer l’inférence complète.
 
 ## Gate 9 Analytique et exports
 
