@@ -1,21 +1,21 @@
 # Groupes de partition et préparation de l’évaluation
 
-Préparation du 22 novembre 2026. Les jeux explorés sont affectés à la calibration dans un manifeste distinct ; les annotations et labels d’origine sont conservés. Le manifeste reste `NOT_FROZEN` et le Gate 1 reste ouvert.
+Préparation du 22 novembre 2026, mise à jour le 28 novembre 2026 (`evaluation_groups/v3/`). Les jeux explorés sont affectés à la calibration dans un manifeste distinct ; les annotations et labels d’origine sont conservés. Le manifeste reste `NOT_FROZEN` dans l’attente de l’annotation du lot réservé `HOLDOUT`, et le Gate 1 reste ouvert.
 
 ## Résultat
 
-| Mesure | Effectif |
+| Mesure | Effectif (`evaluation_groups/v3/`) |
 | --- | ---: |
 | Publications sources distinctes, extraction et matching réunis | 147 |
 | Publications communes aux deux tâches | 9 |
 | Publications liées réservées, sans source ajoutée ni annotation | 2 |
 | Groupes de partition conservateurs | 118 |
 | Groupes comprenant plusieurs publications | 20 |
-| Annotations d’extraction utilisables comme références | 105 |
-| Paires validées avec label tranché | 3 |
+| Annotations d’extraction utilisables comme références (`VALIDATED`) | 109 |
+| Paires validées avec label tranché (`VALIDATED`) | 30 |
 | Publications affectées au jeu final `HOLDOUT` | 0 |
 
-Les 109 messages d’extraction et les 47 sources de matching se recoupent sur neuf publications. Le graphe contient 149 identifiants en comptant les deux réservations externes. Les quatre brouillons d’extraction et les 27 paires non validées participent aux contraintes de regroupement mais ne deviennent pas des références validées.
+Les 109 messages d’extraction et les 47 sources de matching se recoupent sur neuf publications. Le graphe contient 149 identifiants en comptant les deux réservations externes. Suite à la validation complète du 28 novembre 2026 (`review/coverage_v2/` et `review/v3/`), les **109 annotations d’extraction** et les **30 paires de rapprochement** sont toutes validées humainement et éligibles comme références de calibration (`0` brouillon restant).
 
 ## Règles de regroupement
 
@@ -42,7 +42,7 @@ Le contrôle des affectations exige que chaque identifiant apparaisse exactement
 
 ## Livrables privés et reproduction
 
-`data/private/gate1/evaluation_related_links_v1.json` conserve deux liens proposés, avec motifs et empreinte d’export. Ces liens ne sont pas des validations métier. La sortie actuelle est `data/private/gate1/evaluation_groups/v2/groups_manifest.json`. La première version sans ces réservations reste sous `evaluation_groups/v1/`.
+`data/private/gate1/evaluation_related_links_v1.json` conserve deux liens proposés, avec motifs et empreinte d’export. Ces liens ne sont pas des validations métier. La sortie actuelle est `data/private/gate1/evaluation_groups/v3/groups_manifest.json` (et le benchmark de matching associé est `data/private/gate8/calibration/v2/benchmark.json`, `benchmark_sha256 = 778aed11f499eb271ad97a7bae2e589c971664f9a7cb51eb4e077c42271cd492`). Les versions antérieures restent sous `evaluation_groups/v1/` et `v2/`.
 
 Le manifeste contient les empreintes des entrées, les identifiants stables de groupes, leurs membres, les motifs de chaque lien et l’éligibilité des références par tâche. Le script refuse d’écraser une sortie différente ou d’écrire hors du répertoire privé.
 

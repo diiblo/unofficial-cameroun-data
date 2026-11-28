@@ -51,16 +51,16 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Faire revoir les 100 annotations par `diiblo` et conserver les corrections dans une version privée distincte (`review/v2/`).
 - [x] Intégrer les confirmations des fiches `59` et `27333`, le classement des abus allégués et les signalements d’électricité ; 60 tests réussis.
 - [x] Auditer la [couverture des annotations](01-Couverture_Annotations.md) et préparer neuf sources complémentaires ciblées, encore non annotées ; 66 tests réussis.
-- [x] Intégrer les neuf réponses au complément : 105 annotations validées sur 109, quatre brouillons conservés et huit catégories représentées ; 71 tests réussis.
-- [ ] Compléter la couverture des catégories, régions, périodes et récits multi-faits.
+- [x] Intégrer les neuf réponses au complément : 109 annotations validées sur 109 (44 pertinentes, 65 exclusions, 53 mentions validées, 0 brouillon) et huit catégories représentées (`review/coverage_v2/`).
+- [ ] Compléter la couverture des catégories, régions, périodes et récits multi-faits (et annoter le lot réservé `HOLDOUT`).
 - [x] Constituer un premier [jeu distinct de 30 paires](01-Jeu_Rapprochement.md), incluant mêmes faits, actualisations, faits distincts proches et incertitudes, à enrichir après revue.
 - [x] Préparer les labels proposés des paires avec passages cibles, raisons et citations ; 32 tests réussis pour les outils du Gate 1.
 - [x] Enregistrer deux décisions humaines attribuées à `diiblo` (`match-001` et `match-026`) ; la revue des autres paires reste ouverte.
 - [x] Contrôler les validations humaines, corriger les preuves de `match-026` et intégrer `match-028` ; 3 paires validées, 27 restantes et 56 tests réussis.
-- [ ] Faire valider les paires par un opérateur identifié, corriger et traiter les désaccords.
-- [ ] Définir les groupes de faits et les partitions calibration/évaluation sans fuite.
-- [x] Préparer le [manifeste des groupes de partition](01-Groupes_Evaluation.md) : 147 sources, deux réservations liées, 118 groupes en calibration et aucun jeu final présumé ; 79 tests réussis.
-- [x] Préparer une [réserve pour le jeu final](01-Reservation_Jeu_Final.md) : 24 candidats non annotés, huit semaines réservées, exclusions de calibration et marges temporelles ; 87 tests réussis.
+- [x] Faire valider les paires par un opérateur identifié, corriger et traiter les désaccords (`review/v3/` : 30 paires validées sur 30 par `diiblo` — `8 SAME_EVENT`, `14 UPDATE`, `8 DISTINCT_EVENT` — avec citations exactes vérifiées pour `match-027`, `match-029` et `match-030`).
+- [ ] Définir les groupes de faits et les partitions calibration/évaluation sans fuite (lot `CALIBRATION` complet dans `evaluation_groups/v3/` avec 109 annotations et 30 paires validées ; lot `HOLDOUT` réservé dans `holdout_reservation/v2/` à annoter et geler).
+- [x] Préparer le [manifeste des groupes de partition](01-Groupes_Evaluation.md) : 147 sources, deux réservations liées, 118 groupes en calibration (109 références d’extraction et 30 paires de matching validées dans `evaluation_groups/v3/`) et aucun jeu final présumé ; 79 tests réussis.
+- [x] Préparer une [réserve pour le jeu final](01-Reservation_Jeu_Final.md) : 24 candidats non annotés, huit semaines réservées, exclusions de calibration et marges temporelles (`holdout_reservation/v2/`) ; 87 tests réussis.
 - [x] Préparer des fixtures synthétiques et sept exports de scénarios d’édition sous `tests/fixtures/` ; leur contrôle ne prouve pas l’idempotence du futur import en base.
 - [x] Ajouter des [fixtures issues de 23 structures réelles](01-Fixtures_Sources.md), couvrant 27 motifs après réécriture du contenu et des identifiants ; 46 tests réussis.
 - [x] Consigner des cibles chiffrées proposées dans le [protocole d’annotation](PROTOCOLE_ANNOTATION.md).

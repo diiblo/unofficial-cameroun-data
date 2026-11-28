@@ -199,6 +199,8 @@ def apply_review(inputs: dict[str, bytes], plan: dict) -> tuple[dict, dict, dict
     if annotation_summary.get("validated", 0) == annotation_summary["records"]:
         annotations["status"] = "HUMAN_REVIEWED"
     pair_summary = validate_pairs(matching["pairs"], sources["messages"], allow_human=True)
+    if pair_summary.get("human_validations", 0) == pair_summary["pairs"]:
+        matching["status"] = "HUMAN_REVIEWED"
     matching["technical_summary"] = pair_summary
     ledger["summary"] = {"extraction": annotation_summary, "matching": pair_summary,
                          "pending_extraction": sum(not item["applied"] for item in ledger["extraction"]),

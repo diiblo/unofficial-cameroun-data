@@ -47,6 +47,7 @@ class CoverageReviewTests(unittest.TestCase):
         sample, merged, summary, audit = MODULE.integrate(self.inputs, self.plan)
         self.assertEqual(len(sample), 2)
         self.assertEqual(summary["validated"], 2)
+        self.assertEqual(merged["status"], "HUMAN_REVIEWED")
         self.assertEqual(audit["validated_messages"], 2)
         self.assertEqual(merged["records"][1]["human_review"]["comment"], "Il est peut-être mort.")
         self.assertEqual(self.inputs, original)

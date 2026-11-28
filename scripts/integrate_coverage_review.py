@@ -80,6 +80,8 @@ def integrate(inputs, plan):
                   coverage_review_provenance={"input_sha256": plan["input_sha256"],
                     "plan_sha256": hashlib.sha256(encoded(plan).encode()).hexdigest(), "reviewer": actor})
     summary = validate_annotations(merged, sample, sample_bytes)
+    if summary.get("validated", 0) == summary["records"]:
+        merged["status"] = "HUMAN_REVIEWED"
     audit = coverage(sample_bytes, merged)
     return sample, merged, summary, audit
 

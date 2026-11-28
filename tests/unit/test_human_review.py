@@ -63,8 +63,11 @@ class HumanReviewTests(unittest.TestCase):
         original = copy.deepcopy(self.inputs)
         annotations, matching, ledger = self.apply()
         self.assertEqual(annotations["records"][0]["annotation"]["annotator_id"], "operator-test")
+        self.assertEqual(annotations["status"], "HUMAN_REVIEWED")
         self.assertEqual(matching["technical_summary"]["human_validations"], 1)
+        self.assertEqual(matching["status"], "HUMAN_REVIEWED")
         self.assertEqual(ledger["summary"]["pending_extraction"], 0)
+        self.assertEqual(ledger["summary"]["pending_matching"], 0)
         self.assertEqual(self.inputs, original)
         self.assertEqual(ledger["plan_sha256"], MODULE.digest(MODULE.encoded(self.plan).encode()))
 
