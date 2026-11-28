@@ -62,6 +62,22 @@ Le délai de connexion est configurable par `--timeout` (3 secondes par défaut,
 
 L’adresse par défaut est `http://host.docker.internal:11434`. L’accès depuis le conteneur doit être vérifié même si Ollama répond sur l’hôte ; la configuration d’écoute et le pare-feu de l’hôte peuvent intervenir. Les résultats mesurés figurent dans le [manifeste](docker-lock.md) et le [suivi](SUIVI_PROGRESSION.md).
 
+## Portabilité Fedora et Kiri
+
+Sur Fedora, le contexte Docker `kiri` répond aux commandes Compose. Le 28 novembre 2026, les modèles Ollama configurés sont présents sur l’hôte, mais Ollama écoute uniquement sur `127.0.0.1:11434`. Dans Compose, `host.docker.internal` désigne la passerelle de l’hôte (`host-gateway`) : une écoute limitée à la boucle locale ne prouve donc pas que le conteneur peut joindre Ollama. Le diagnostic `doctor --check-services` depuis `app` doit confirmer cette liaison avant toute inférence. Aucune image Telegram Data n’est encore construite dans Kiri ; ce contrôle conteneurisé reste à faire.
+
+Les contrôles préalables ci-dessous sont en lecture seule et ne modifient ni le moteur Docker ni Ollama :
+
+```bash
+docker context show
+docker compose config --quiet
+docker compose ps --all
+ollama list
+ss -ltn '( sport = :11434 )'
+```
+
+Après construction des images du projet, `docker compose run --rm app doctor --check-services --json` distinguera une base indisponible, un modèle absent et une liaison Ollama inaccessible. Garder les changements de configuration nécessaires dans ce projet et vérifier leur portée avant de lancer les services.
+
 Les modèles pilotes actuels sont `qwen2.5:7b` et `qwen3-embedding:4b`. La commande distincte `models-smoke` lance des inférences synthétiques et un contrôle pgvector ; ses résultats, limites et digests sont décrits dans la [fiche Ollama](02-Ollama.md).
 
 ## Dépendances

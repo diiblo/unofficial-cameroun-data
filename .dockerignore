@@ -1,5 +1,6 @@
 .git
 .umem
+.codegraph
 .vscode
 .venv
 **/__pycache__

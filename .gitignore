@@ -33,6 +33,7 @@ dist/
 
 # Mémoire opérationnelle et éditeur local
 .umem/
+.codegraph/
 .vscode/
 
 # Journaux locaux
