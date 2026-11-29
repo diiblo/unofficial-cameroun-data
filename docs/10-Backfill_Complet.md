@@ -28,6 +28,8 @@ Tant qu’un manifeste `gate-attestation-v1` validé pour ces quatre Gates n’e
 
 `run_backfill_pipeline` (`telegram-data backfill run [--attestation PATH] [--source-name NAME] [--max-jobs N] [--worker-id ID] [--llm-timeout SEC] [--output PATH] [--json]`) orchestre le traitement du corpus de manière contrôlée :
 
+Sur Fedora, le [lanceur local](../scripts/run_app_local.py) fournit à `app` un accès vérifié à Ollama et à PostgreSQL sans modifier les services hôtes : `DOCKER_HOST=unix:///run/kiri/docker.sock python scripts/run_app_local.py backfill preflight --json`. Le précontrôle reste bloquant tant que l’identité d’opérateur et les attestations des Gates 1, 5, 7 et 8 manquent. Ce chemin n’autorise pas à lui seul le traitement intégral.
+
 1. **Vérification préalable bloquante** : appelle `check_backfill_prerequisites`. Si un seul prérequis technique ou métier manque, aucun job n’est enfilé ni réservé (`processed_jobs = 0`, code de sortie `1`).
 2. **Planification idempotente (`enqueue_extract_jobs`)** : lorsque les prérequis sont validés, enregistre le `ProcessingRunSpec` courant et crée les jobs `EXTRACT` manquants pour les versions sources de `raw.source_messages` (filtrables par `--source-name`), sans dupliquer les jobs existants (`ON CONFLICT (job_key) DO NOTHING`).
 3. **Drainage séquentiel par priorité d’étape (`EXTRACT → VALIDATE → EMBED → MATCH`)** : réserve les jobs du `processing_run_id` courant et enchaîne `process_next_extract_job`, `process_next_validate_job`, `process_next_embed_job` et `process_next_match_job`. Chaque candidat valide progresse jusqu’à l’ouverture de son dossier de revue (`staging.review_cases` à `OPEN` et job `APPLY` à `BLOCKED`, conformément à la politique `v1-review-first-001`).

@@ -165,7 +165,8 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 - [x] Vérifier les validations requises avant le traitement intégral (`check_backfill_prerequisites`, CLI `telegram-data backfill preflight` bloquant l’exécution massive tant que les Gates 1, 5, 7 et 8 ne sont pas attestés).
 - [x] Fournir un point d’entrée de traitement qui enchaîne les étapes existantes `EXTRACT`, `VALIDATE`, `EMBED` et `MATCH` après précontrôle, avec reprise des jobs (`run_backfill_pipeline`, CLI `telegram-data backfill run`, filtrage par `processing_run_id`, option `--max-jobs` ; 186 tests unitaires et 39 tests SQL réussis dans Docker sur Fedora/Kiri).
-- [ ] Exécuter le traitement complet avec suivi des erreurs et de la progression (en attente de la validation des Gates 1, 5, 7 et 8 et de l’accessibilité réseau d’Ollama depuis le conteneur sur Fedora).
+- [x] Vérifier un chemin applicatif ponctuel sous Fedora/Kiri vers PostgreSQL et Ollama local (`compose.ollama-local.yaml`, `run_app_local.py`) : `doctor --check-services` confirme les deux services et les modèles, sans port publié ni changement de configuration hôte.
+- [ ] Exécuter le traitement complet avec suivi des erreurs et de la progression (liaison ponctuelle à Ollama vérifiée sous Fedora ; validation des Gates 1, 5, 7 et 8 et identité d’opérateur encore requises).
 - [x] Réconcilier les volumes sources, candidats, mentions et événements (`BackfillAuditRepository.reconcile_pipeline_volumes`).
 - [x] Inventorier les cas en revue et les quasi-doublons résiduels (`detect_residual_near_duplicates`, `telegram-data backfill near-duplicates`).
 - [x] Publier le rapport qualité et vérifier la reconstruction des bilans (`build_quality_report`, `verify_impact_reconstruction`, `telegram-data backfill report`, [fiche Gate 10](10-Backfill_Complet.md)).

@@ -64,9 +64,17 @@ L’adresse par défaut est `http://host.docker.internal:11434`. L’accès depu
 
 ## Portabilité Fedora et Kiri
 
-Le service facultatif `calibration` utilise l’image de tests, le réseau hôte et un montage limité à `data/private/` pour joindre Ollama sur `127.0.0.1:11434` pendant les évaluations hors base. Il ne publie aucun port et ne démarre qu’avec `docker compose run --rm calibration`. Voir la [procédure du Gate 8](08-Evaluation_Matching.md). Le service `app` et le backfill restent sur le réseau Compose ; leur liaison à Ollama doit être validée séparément.
+Le service facultatif `calibration` utilise l’image de tests, le réseau hôte et un montage limité à `data/private/` pour joindre Ollama sur `127.0.0.1:11434` pendant les évaluations hors base. Il ne publie aucun port et ne démarre qu’avec `docker compose run --rm calibration`. Voir la [procédure du Gate 8](08-Evaluation_Matching.md).
 
-Sur Fedora, le contexte Docker `kiri` répond aux commandes Compose. Le 28 novembre 2026, les modèles Ollama configurés sont présents sur l’hôte, mais Ollama écoute uniquement sur `127.0.0.1:11434`. Dans Compose, `host.docker.internal` désigne la passerelle de l’hôte (`host-gateway`) : une écoute limitée à la boucle locale ne prouve donc pas que le conteneur peut joindre Ollama. Le diagnostic `doctor --check-services` depuis `app` doit confirmer cette liaison avant toute inférence. Les images ont ensuite été construites et les diagnostics conteneurisés sont consignés dans le [suivi](SUIVI_PROGRESSION.md).
+Pour une commande applicative ponctuelle sur Fedora, [compose.ollama-local.yaml](../compose.ollama-local.yaml) place seulement `app` sur le réseau hôte. [run_app_local.py](../scripts/run_app_local.py) vérifie la base saine du projet, résout son adresse sur le réseau Docker à chaque lancement et remplace l’hôte `db` dans `DATABASE_URL` sans afficher les identifiants. Le service Ollama reste joignable sur sa boucle locale, la base reste sans port publié et le conteneur temporaire est supprimé à la fin. Le montage en écriture se limite à `data/private/`. Lancer depuis le dépôt après avoir démarré `db` :
+
+```bash
+DOCKER_HOST=unix:///run/kiri/docker.sock python scripts/run_app_local.py doctor --check-services --json
+```
+
+Ce chemin est facultatif : le service `app` ordinaire et le worker restent sur le réseau Compose. Le diagnostic local du 29 novembre vérifie PostgreSQL, PostGIS, pgvector, Ollama et les deux modèles (`OK`) ; l’identité d’opérateur n’est pas encore configurée. Aucun paramètre réseau de Fedora ou d’Ollama n’est modifié.
+
+Sur Fedora, le contexte Docker `kiri` répond aux commandes Compose. Le 28 novembre 2026, les modèles Ollama configurés sont présents sur l’hôte, mais Ollama écoute uniquement sur `127.0.0.1:11434`. Dans Compose, `host.docker.internal` désigne la passerelle de l’hôte (`host-gateway`) : une écoute limitée à la boucle locale ne prouve donc pas que le conteneur ordinaire peut joindre Ollama. Les images ont ensuite été construites et les diagnostics conteneurisés sont consignés dans le [suivi](SUIVI_PROGRESSION.md).
 
 Les contrôles préalables ci-dessous sont en lecture seule et ne modifient ni le moteur Docker ni Ollama :
 

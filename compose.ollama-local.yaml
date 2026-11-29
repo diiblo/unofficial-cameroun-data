@@ -1,0 +1,11 @@
+services:
+  app:
+    network_mode: host
+    environment:
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+    volumes:
+      - type: bind
+        source: ./data/private
+        target: /app/data/private
+        bind:
+          create_host_path: false
