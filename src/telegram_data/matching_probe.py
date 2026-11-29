@@ -1,7 +1,7 @@
 """Diagnostic de calibration sur paires : aucune écriture canonique, aucun label fourni aux modèles."""
 
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from hashlib import sha256
 import json
 import math
@@ -10,7 +10,16 @@ from pathlib import Path
 import re
 import tempfile
 
-from telegram_data.embeddings import EmbeddingError, OllamaEmbeddingProvider, SIGNATURE_VERSION, build_candidate_signature
+from telegram_data.embeddings import (
+    EmbeddingError,
+    OllamaEmbeddingProvider,
+    SIGNATURE_VERSION,
+    SIGNATURE_VERSION_V2_NO_ANCHORS,
+    SUPPORTED_SIGNATURE_VERSIONS,
+    build_candidate_signature,
+    compute_embedding_spec_hash,
+    evaluate_neighbor_recall,
+)
 from telegram_data.extraction import ExtractionError, OllamaExtractionProvider, PROMPT_VERSION, SCHEMA_VERSION
 from telegram_data.ingestion import normalize_text
 from telegram_data.jobs import canonical_sha256
@@ -193,3 +202,322 @@ def run_pairwise_calibration(benchmark, matching, sources, settings, *, extracti
                           "dimensions":len(next(iter(vectors.values()))) if vectors else None},
             "timing":{"extraction_messages":len(cache),"successful_extraction_ms":sum(extraction_times.values()),"embedding_batch_ms":embedding_ms},
             "limitations":["PAIRWISE_BASELINE_IS_SIMULATED","NO_PGVECTOR_RECALL_MEASURE","NO_CANONICAL_WRITE","NO_ACCEPTED_IMPACT_MEASURE"]}
+
+
+def rank_canonical_neighbors_in_space(
+    query_normalized: dict,
+    query_vector: list[float],
+    *,
+    query_spec_hash: str,
+    index_entries: list[dict],
+    top_k: int = 10,
+    temporal_window_days: int = 7,
+) -> tuple[str, list[dict]]:
+    """Applique en mémoire les règles exactes de search_canonical_neighbors avec isolation stricte par spec_hash."""
+    q_temp_prec = str(query_normalized.get("temporal_precision") or "UNKNOWN")
+    q_date_raw = query_normalized.get("event_date")
+    q_date = (
+        date.fromisoformat(q_date_raw)
+        if isinstance(q_date_raw, str) and q_date_raw and q_temp_prec in {"EXACT", "DAY"}
+        else None
+    )
+    q_loc = query_normalized.get("location") if isinstance(query_normalized.get("location"), dict) else {}
+    q_loc_prec = str(q_loc.get("location_precision") or "UNKNOWN")
+    q_region = q_loc.get("region") if q_loc_prec in {"NEIGHBORHOOD", "CITY", "REGION"} else None
+
+    recall_mode = "STANDARD" if (q_date is not None and bool(q_region)) else "EXPANDED_UNKNOWN_DATE_OR_LOCATION"
+    effective_limit = top_k if recall_mode == "STANDARD" else max(top_k, 10)
+
+    scored: list[tuple[float, str, dict]] = []
+    for item in index_entries:
+        if item.get("spec_hash") != query_spec_hash:
+            continue
+        cand = item["normalized"]
+        c_temp_prec = str(cand.get("temporal_precision") or "UNKNOWN")
+        c_date_raw = cand.get("event_date")
+        c_date = (
+            date.fromisoformat(c_date_raw)
+            if isinstance(c_date_raw, str) and c_date_raw and c_temp_prec in {"EXACT", "DAY"}
+            else None
+        )
+        if q_date is not None and c_date is not None and abs((c_date - q_date).days) > temporal_window_days:
+            continue
+
+        c_loc = cand.get("location") if isinstance(cand.get("location"), dict) else {}
+        c_loc_prec = str(c_loc.get("location_precision") or "UNKNOWN")
+        c_region = c_loc.get("region") if c_loc_prec in {"NEIGHBORHOOD", "CITY", "REGION"} else None
+        if q_region and c_region and q_region != c_region:
+            continue
+
+        sim = max(-1.0, min(1.0, sum(a * b for a, b in zip(query_vector, item["vector"]))))
+        dist = round(1.0 - sim, 6)
+        scored.append((dist, str(item["event_id"]), {
+            "event_id": item["event_id"],
+            "cosine_distance": dist,
+            "cosine_similarity": round(sim, 6),
+            "recall_mode": recall_mode,
+        }))
+
+    scored.sort(key=lambda entry: (entry[0], entry[1]))
+    return recall_mode, [entry[2] for entry in scored[:effective_limit]]
+
+
+def run_neighbor_recall_calibration(
+    benchmark: dict,
+    matching: dict,
+    sources: dict,
+    coverage_review: dict,
+    coverage_sample: list[dict],
+    settings,
+    *,
+    cache_path: Path,
+    embedding_provider=None,
+    recipe_versions: tuple[str, ...] = (SIGNATURE_VERSION, SIGNATURE_VERSION_V2_NO_ANCHORS),
+    timeout: float = 180.0,
+) -> dict:
+    """Mesure le rappel multi-voisins (Gate 7) et l’isolation de changement de recette sur le benchmark validé."""
+    pairs = validate_benchmark(benchmark)
+    require(benchmark["scope"] == "CALIBRATION", "Ce diagnostic ne consomme aucun jeu final.")
+    require(bool(recipe_versions) and all(v in SUPPORTED_SIGNATURE_VERSIONS for v in recipe_versions),
+            "Recette de signature invalide.")
+    references = {pair["pair_id"]: pair for pair in pairs if pair["status"] == "VALIDATED"}
+    require(bool(references), "Aucune paire validée pour le diagnostic.")
+    lookup = {source["message_id"]: source for source in sources["messages"]}
+    selected_pairs = [pair for pair in matching["pairs"] if pair["pair_id"] in references]
+    require(len(selected_pairs) == len(references), "Couverture des paires différente.")
+    required_ids = {pair[side]["message_id"] for pair in selected_pairs for side in ("left", "right")}
+
+    require(Path(cache_path).exists(), "EXTRACTION_CACHE_MISSING")
+    try:
+        saved = json.loads(Path(cache_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        raise MatchingEvaluationError("EXTRACTION_CACHE_INVALID") from None
+    require(isinstance(saved, dict) and saved.get("prompt_version") == PROMPT_VERSION
+            and saved.get("benchmark_sha256") == canonical_sha256(benchmark)
+            and isinstance(saved.get("entries"), dict), "EXTRACTION_CACHE_INCOMPATIBLE")
+
+    cache = {int(k): v["candidates"] for k, v in saved["entries"].items()
+             if isinstance(v, dict) and isinstance(v.get("candidates"), list)}
+
+    selected_sides: dict[tuple[str, str], dict] = {}
+    pair_errors: dict[str, str] = {}
+    for pair in selected_pairs:
+        for side in ("left", "right"):
+            target = pair[side]
+            mid = target["message_id"]
+            source = lookup[mid]
+            text = normalize_text(source["raw_text"])
+            published = datetime.fromtimestamp(source["published_unixtime"], timezone.utc)
+            try:
+                require(mid in cache, "EXTRACTION_FAILED")
+                selected_sides[(pair["pair_id"], side)] = select_focus_candidate(
+                    cache[mid], clean_text=text, focus=target["event_focus"], published_at=published
+                )
+            except MatchingEvaluationError as error:
+                pair_errors.setdefault(pair["pair_id"], str(error))
+
+    sample_by_id = {item["sample_id"]: item for item in coverage_sample if isinstance(item, dict) and "sample_id" in item}
+    distractors: list[tuple[str, int, dict]] = []
+    for record in coverage_review.get("records") or []:
+        annotation = record.get("annotation") or {}
+        require(annotation.get("status") == "VALIDATED" and annotation.get("annotation_method") == "HUMAN_REVIEWED",
+                "Annotation de couverture non validée.")
+        if not annotation.get("is_relevant"):
+            continue
+        sample_item = sample_by_id.get(record.get("sample_id"))
+        require(sample_item is not None, "Source de couverture absente.")
+        mid = int(sample_item["message_id"])
+        if mid in required_ids:
+            continue
+        text = normalize_text(sample_item.get("raw_text") or "")
+        published = datetime.fromtimestamp(int(sample_item["date_unixtime"]), timezone.utc)
+        for idx, ev in enumerate(annotation.get("events") or []):
+            validated = validate_and_normalize_candidate(ev, clean_text=text, published_at=published)
+            if validated.quality_status != "REJECTED":
+                distractors.append((f"distractor:{record['sample_id']}:{idx}", mid, validated.normalized_json))
+
+    embedder = embedding_provider or OllamaEmbeddingProvider(settings, timeout=timeout)
+    positive_pairs = [p for p in selected_pairs if references[p["pair_id"]]["label"] in {"SAME_EVENT", "UPDATE"}]
+    distinct_pairs = [p for p in selected_pairs if references[p["pair_id"]]["label"] == "DISTINCT_EVENT"]
+
+    recipes_report: dict[str, dict] = {}
+    spec_hashes: dict[str, str] = {}
+    all_index_entries: list[dict] = []
+
+    items_to_embed: list[tuple[str, dict]] = []
+    for (pid, side), norm_payload in sorted(selected_sides.items()):
+        items_to_embed.append((f"pair:{pid}:{side}", norm_payload))
+    for dist_id, _, norm_payload in distractors:
+        items_to_embed.append((dist_id, norm_payload))
+    ordered_keys = [key for key, _ in items_to_embed]
+
+    signatures_by_recipe: dict[str, dict[str, object]] = {}
+    unique_texts: list[str] = []
+    seen_texts: set[str] = set()
+    for recipe in recipe_versions:
+        sigs = {key: build_candidate_signature(payload, signature_version=recipe) for key, payload in items_to_embed}
+        signatures_by_recipe[recipe] = sigs
+        for key in ordered_keys:
+            st = sigs[key].signature_text
+            if st not in seen_texts:
+                seen_texts.add(st)
+                unique_texts.append(st)
+
+    unique_vectors, embedding_digest, total_batch_latency_ms = embedder.embed_texts(unique_texts)
+    require(len(unique_vectors) == len(unique_texts) and bool(unique_vectors), "EMBEDDING_COUNT_MISMATCH")
+    dimensions = len(unique_vectors[0])
+    vector_by_text = dict(zip(unique_texts, unique_vectors))
+    per_item_latency = max(1, round(total_batch_latency_ms / max(1, len(unique_texts))))
+
+    for recipe in recipe_versions:
+        signatures = signatures_by_recipe[recipe]
+        batch_latency_ms = round(total_batch_latency_ms / len(recipe_versions))
+        spec_hash = compute_embedding_spec_hash(
+            model_id=settings.embedding_model,
+            model_digest=embedding_digest,
+            dimensions=dimensions,
+            signature_version=recipe,
+        )
+        spec_hashes[recipe] = spec_hash
+        vectors_by_key = {k: vector_by_text[signatures[k].signature_text] for k in ordered_keys}
+
+        recipe_index: list[dict] = []
+        for pair in selected_pairs:
+            pid = pair["pair_id"]
+            if (pid, "left") in selected_sides:
+                entry = {
+                    "event_id": f"target:{pid}",
+                    "pair_id": pid,
+                    "message_id": pair["left"]["message_id"],
+                    "normalized": selected_sides[(pid, "left")],
+                    "vector": vectors_by_key[f"pair:{pid}:left"],
+                    "spec_hash": spec_hash,
+                    "signature_version": recipe,
+                    "signature_hash": signatures[f"pair:{pid}:left"].signature_hash,
+                }
+                recipe_index.append(entry)
+                all_index_entries.append(entry)
+        for dist_id, mid, norm_payload in distractors:
+            entry = {
+                "event_id": dist_id,
+                "pair_id": None,
+                "message_id": mid,
+                "normalized": norm_payload,
+                "vector": vectors_by_key[dist_id],
+                "spec_hash": spec_hash,
+                "signature_version": recipe,
+                "signature_hash": signatures[dist_id].signature_hash,
+            }
+            recipe_index.append(entry)
+            all_index_entries.append(entry)
+
+        end_to_end_queries: list[dict] = []
+        resolved_queries: list[dict] = []
+        positive_cosines: list[float] = []
+        mode_counts = {"STANDARD": 0, "EXPANDED_UNKNOWN_DATE_OR_LOCATION": 0}
+
+        for pair in positive_pairs:
+            pid = pair["pair_id"]
+            if pid in pair_errors or (pid, "left") not in selected_sides or (pid, "right") not in selected_sides:
+                end_to_end_queries.append({
+                    "query_id": pid,
+                    "expected_event_id": f"target:{pid}",
+                    "retrieved_event_ids": [],
+                    "failed": True,
+                })
+                continue
+
+            left_mid = pair["left"]["message_id"]
+            right_mid = pair["right"]["message_id"]
+            pool = [
+                item for item in recipe_index
+                if item["event_id"] == f"target:{pid}"
+                or (item["message_id"] not in {left_mid, right_mid})
+            ]
+            q_vec = vectors_by_key[f"pair:{pid}:right"]
+            mode, neighbors = rank_canonical_neighbors_in_space(
+                selected_sides[(pid, "right")],
+                q_vec,
+                query_spec_hash=spec_hash,
+                index_entries=pool,
+                top_k=10,
+            )
+            mode_counts[mode] += 1
+            retrieved_ids = [n["event_id"] for n in neighbors]
+            target_vec = vectors_by_key[f"pair:{pid}:left"]
+            positive_cosines.append(max(-1.0, min(1.0, sum(a * b for a, b in zip(q_vec, target_vec)))))
+
+            q_record = {
+                "query_id": pid,
+                "expected_event_id": f"target:{pid}",
+                "retrieved_event_ids": retrieved_ids,
+                "latency_ms": per_item_latency,
+                "failed": False,
+            }
+            end_to_end_queries.append(q_record)
+            resolved_queries.append(q_record)
+
+        distinct_cosines: list[float] = []
+        for pair in distinct_pairs:
+            pid = pair["pair_id"]
+            if pid not in pair_errors and (pid, "left") in selected_sides and (pid, "right") in selected_sides:
+                l_vec = vectors_by_key[f"pair:{pid}:left"]
+                r_vec = vectors_by_key[f"pair:{pid}:right"]
+                distinct_cosines.append(max(-1.0, min(1.0, sum(a * b for a, b in zip(l_vec, r_vec)))))
+
+        recipes_report[recipe] = {
+            "signature_version": recipe,
+            "spec_hash": spec_hash,
+            "embedding_model": settings.embedding_model,
+            "embedding_digest": embedding_digest,
+            "dimensions": dimensions,
+            "canonical_index_size": len(recipe_index),
+            "distractor_events": len(distractors),
+            "embedded_items_count": len(ordered_keys),
+            "batch_latency_ms": batch_latency_ms,
+            "recall_modes": mode_counts,
+            "end_to_end_positive_pairs": evaluate_neighbor_recall(end_to_end_queries),
+            "resolved_positive_pairs": evaluate_neighbor_recall(resolved_queries) if resolved_queries else None,
+            "cosine_separation": {
+                "positive_pairs_count": len(positive_cosines),
+                "positive_min": round(min(positive_cosines), 4) if positive_cosines else None,
+                "positive_mean": round(sum(positive_cosines) / len(positive_cosines), 4) if positive_cosines else None,
+                "positive_max": round(max(positive_cosines), 4) if positive_cosines else None,
+                "distinct_pairs_count": len(distinct_cosines),
+                "distinct_min": round(min(distinct_cosines), 4) if distinct_cosines else None,
+                "distinct_mean": round(sum(distinct_cosines) / len(distinct_cosines), 4) if distinct_cosines else None,
+                "distinct_max": round(max(distinct_cosines), 4) if distinct_cosines else None,
+            },
+        }
+
+    # Vérifier l’isolation stricte entre espaces vectoriels lors d’un changement de recette
+    cross_space_hits = 0
+    if len(recipe_versions) >= 2:
+        first_recipe, second_recipe = recipe_versions[0], recipe_versions[1]
+        first_only_pool = [e for e in all_index_entries if e["spec_hash"] == spec_hashes[first_recipe]]
+        sample_entry = first_only_pool[0]
+        _, leaked = rank_canonical_neighbors_in_space(
+            sample_entry["normalized"],
+            sample_entry["vector"],
+            query_spec_hash=spec_hashes[second_recipe],
+            index_entries=first_only_pool,
+            top_k=10,
+        )
+        cross_space_hits = len(leaked)
+
+    return {
+        "schema_version": "embedding-recall-calibration-v1",
+        "status": "CALIBRATION_DIAGNOSTIC",
+        "scope": "CALIBRATION",
+        "gate_passed": None,
+        "benchmark_sha256": canonical_sha256(benchmark),
+        "positive_pairs_total": len(positive_pairs),
+        "distinct_pairs_total": len(distinct_pairs),
+        "recipe_isolation": {
+            "compared_recipes": list(recipe_versions),
+            "distinct_spec_hashes": len(set(spec_hashes.values())) == len(recipe_versions),
+            "spec_hashes": spec_hashes,
+            "cross_space_returned_neighbors": cross_space_hits,
+        },
+        "recipes": recipes_report,
+    }

@@ -21,6 +21,8 @@ from telegram_data.settings import Settings
 
 
 SIGNATURE_VERSION = "sig-v1"
+SIGNATURE_VERSION_V2_NO_ANCHORS = "sig-v2-no-anchors"
+SUPPORTED_SIGNATURE_VERSIONS = (SIGNATURE_VERSION, SIGNATURE_VERSION_V2_NO_ANCHORS)
 PROVIDER_VERSION = "ollama-embed-v1"
 DEFAULT_METRIC = "cosine"
 DEFAULT_NORMALIZATION = "l2_unit"
@@ -107,7 +109,7 @@ def build_candidate_signature(
     - Les bilans chiffrés (death_count, injured_count, etc.) ne sont PAS injectés comme compteurs dans la signature
       afin qu’une évolution de bilan ("2 morts" -> "3 morts") ne masque pas l’identité du fait.
     """
-    if signature_version != SIGNATURE_VERSION:
+    if signature_version not in SUPPORTED_SIGNATURE_VERSIONS:
         raise EmbeddingError(
             f"Version de recette de signature non prise en charge : {signature_version}",
             error_code="UNSUPPORTED_SIGNATURE_VERSION",
@@ -162,7 +164,11 @@ def build_candidate_signature(
             q = normalize_text(str(item.get("quote") or "")).strip()
             if q and q not in distinctive_quotes:
                 distinctive_quotes.append(q)
-    anchors_str = " ; ".join(distinctive_quotes[:8]) if distinctive_quotes else "NONE"
+    anchors_str = (
+        "NONE"
+        if signature_version == SIGNATURE_VERSION_V2_NO_ANCHORS
+        else (" ; ".join(distinctive_quotes[:8]) if distinctive_quotes else "NONE")
+    )
 
     summary_raw = normalize_text(str(normalized_json.get("factual_summary") or "")).strip()
     if not summary_raw:
@@ -341,43 +347,48 @@ class OllamaEmbeddingProvider:
                 retryable=False,
             )
         digest = self.fetch_model_digest()
-        start = perf_counter()
-        response = self._request_json(
-            DEFAULT_API_ENDPOINT,
-            {
-                "model": self.settings.embedding_model,
-                "input": list(texts),
-                "truncate": False,
-                "keep_alive": 0,
-            },
-        )
-        elapsed_ms = max(1, int(round((perf_counter() - start) * 1000)))
-        if response.get("model") != self.settings.embedding_model:
-            raise EmbeddingError(
-                "Modèle d’embeddings retourné par Ollama différent du modèle demandé.",
-                error_code="OLLAMA_MODEL_MISMATCH",
-                retryable=False,
-            )
-        raw_vectors = response.get("embeddings")
-        if not isinstance(raw_vectors, list) or len(raw_vectors) != len(texts):
-            raise EmbeddingError(
-                "Nombre de vecteurs retournés par Ollama incohérent.",
-                error_code="OLLAMA_VECTOR_COUNT_MISMATCH",
-                retryable=True,
-            )
+        items = list(texts)
+        chunk_size = max(1, int(getattr(self.settings, "batch_size", 20) or 20))
         normalized_vectors: list[list[float]] = []
         expected_dim: int | None = None
-        for vec in raw_vectors:
-            unit_vec = normalize_l2_vector(vec)
-            if expected_dim is None:
-                expected_dim = len(unit_vec)
-            elif len(unit_vec) != expected_dim:
+        start = perf_counter()
+        for offset in range(0, len(items), chunk_size):
+            batch = items[offset : offset + chunk_size]
+            is_last = (offset + chunk_size) >= len(items)
+            response = self._request_json(
+                DEFAULT_API_ENDPOINT,
+                {
+                    "model": self.settings.embedding_model,
+                    "input": batch,
+                    "truncate": False,
+                    "keep_alive": 0 if is_last else "2m",
+                },
+            )
+            if response.get("model") != self.settings.embedding_model:
                 raise EmbeddingError(
-                    "Dimensions incohérentes au sein du même lot d’embeddings.",
-                    error_code="INCONSISTENT_BATCH_DIMENSIONS",
+                    "Modèle d’embeddings retourné par Ollama différent du modèle demandé.",
+                    error_code="OLLAMA_MODEL_MISMATCH",
                     retryable=False,
                 )
-            normalized_vectors.append(unit_vec)
+            raw_vectors = response.get("embeddings")
+            if not isinstance(raw_vectors, list) or len(raw_vectors) != len(batch):
+                raise EmbeddingError(
+                    "Nombre de vecteurs retournés par Ollama incohérent.",
+                    error_code="OLLAMA_VECTOR_COUNT_MISMATCH",
+                    retryable=True,
+                )
+            for vec in raw_vectors:
+                unit_vec = normalize_l2_vector(vec)
+                if expected_dim is None:
+                    expected_dim = len(unit_vec)
+                elif len(unit_vec) != expected_dim:
+                    raise EmbeddingError(
+                        "Dimensions incohérentes au sein du même lot d’embeddings.",
+                        error_code="INCONSISTENT_BATCH_DIMENSIONS",
+                        retryable=False,
+                    )
+                normalized_vectors.append(unit_vec)
+        elapsed_ms = max(1, int(round((perf_counter() - start) * 1000)))
         return normalized_vectors, digest, elapsed_ms
 
     def embed_signature(self, signature: CandidateSignature) -> EmbeddingGenerationResult:

@@ -135,8 +135,8 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Enregistrer spécifications (`staging.embedding_specs`), signatures et vecteurs (`staging.event_candidate_embeddings`, `core.event_embeddings`) sans écraser les versions (`0004_embeddings_search.sql`).
 - [x] Comparer uniquement des vecteurs du même espace (`WHERE ee.embedding_spec_id = %s` et contrôle de dimension).
 - [x] Implémenter la recherche exacte (`search_canonical_neighbors`) et le rappel élargi (`EXPANDED_UNKNOWN_DATE_OR_LOCATION`) en cas de date/lieu inconnu (`process_next_embed_job`, [fiche Gate 7](07-Embeddings_Pgvector.md)).
-- [ ] Mesurer rappel des voisins, échecs et latence sur le jeu final réservé (`evaluate_neighbor_recall`).
-- [ ] Vérifier le changement de modèle/recette sur le benchmark complet et valider le Gate 7.
+- [ ] Mesurer rappel des voisins, échecs et latence sur le jeu final réservé (`evaluate_neighbor_recall`, `run_neighbor_recall_calibration` et [run_embedding_calibration.py](../scripts/run_embedding_calibration.py) exécutés sur le benchmark de calibration `data/private/gate7/calibration/v1/recall_metrics.json` avec pool de 58 événements : **`recall@1 = 0.90`**, **`recall@3 = 1.00`**, **`recall@5 = 1.00`**, **`recall@10 = 1.00`** sur les 10 paires positives résolues, `p50 = 2 640 ms` ; l’évaluation unique sur le jeu final `HOLDOUT` reste liée au Gate 1).
+- [ ] Vérifier le changement de modèle/recette sur le benchmark complet et valider le Gate 7 ([comparaison de recettes exécutée](07-Embeddings_Pgvector.md) sur `calibration/v1/` entre `sig-v1` et `sig-v2-no-anchors` : `spec_hash` distincts, `cross_space_returned_neighbors = 0`, gain de `+10 pt` sur `recall@1` avec les ancres lexicales ; validation finale du Gate 7 liée au jeu `HOLDOUT`).
 
 ## Gate 8 Matching et revue
 

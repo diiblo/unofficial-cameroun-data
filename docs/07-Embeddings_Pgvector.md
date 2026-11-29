@@ -10,6 +10,18 @@ docker compose run --rm tests
 docker compose run --rm integration-tests
 docker compose run --rm app migrate apply --json
 docker compose run --rm app embed-smoke --json --timeout 180
+
+# Diagnostic de rappel multi-voisins et comparaison de recettes (Gate 7) :
+docker compose run --rm --no-deps -e TELEGRAM_DATA_BATCH_SIZE=15 --entrypoint python \
+  calibration /app/scripts/run_embedding_calibration.py \
+  --benchmark /app/data/private/gate8/calibration/v2/benchmark.json \
+  --matching /app/data/private/gate1/review/v3/matching_review_v3.json \
+  --sources /app/data/private/gate1/matching/v1/matching_messages.json \
+  --coverage-review /app/data/private/gate1/review/coverage_v2/extraction_review.json \
+  --coverage-sample /app/data/private/gate1/review/coverage_v2/extraction_sample.json \
+  --extraction-cache /app/data/private/gate8/calibration/v2/extraction_cache.json \
+  --output-dir /app/data/private/gate7/calibration/v1 \
+  --timeout 180
 ```
 
 ## Signature déterministe et versionnée (`sig-v1`)
@@ -42,10 +54,19 @@ La migration `0004_embeddings_search.sql` crée :
 - **Mode `STANDARD`** (date résolue à `EXACT`/`DAY` et région connue à `NEIGHBORHOOD`/`CITY`/`REGION`) : filtre les événements actifs situés dans la fenêtre temporelle compatible ($\pm 7$ jours par défaut ou événements sans date précise) et la région compatible (même région ou région inconnue), puis classe par distance cosinus croissante sur `top_k`.
 - **Voie de rappel élargie (`EXPANDED_UNKNOWN_DATE_OR_LOCATION`)** : lorsque la date ou la région du candidat est inconnue, aucun voisin n’est écarté par le critère manquant et la limite `top_k` est automatiquement portée à `max(top_k, 10)`.
 
-## Évaluation et état du Gate 7
+## Évaluation, comparaison de recettes et état du Gate 7
 
-- **155 tests unitaires** réussis sans réseau dans le conteneur `tests` (dont [test_embeddings.py](../tests/unit/test_embeddings.py)).
-- **16 tests d’intégration PostgreSQL** réussis sur bases temporaires dans `integration-tests` (dont [test_embeddings.py](../tests/integration/test_embeddings.py)).
+- **196 tests unitaires** réussis sans réseau dans le conteneur `tests` (dont [test_embeddings.py](../tests/unit/test_embeddings.py)).
+- **39 tests d’intégration PostgreSQL** réussis sur bases temporaires dans `integration-tests` (dont [test_embeddings.py](../tests/integration/test_embeddings.py)).
 - **Contrôle réel `embed-smoke` avec `qwen3-embedding:4b` depuis Docker** : `status=OK`, 2 560 dimensions, digest `df5bd2e3c74cd8d069d21dc038f1b359fcdc9458fce1c99bd43c9eb1518ff907`, `spec_hash=adc555183b05486a5acdca382bff45cd6682afb6b794aa9a80e9ff35a5a6c590`, similarité cosinus entre le récit initial et son actualisation de bilan (`2 morts` → `3 morts`) de **0,996386** contre **0,704590** pour un fait distinct (latence du lot : 10 699 ms).
-- `evaluate_neighbor_recall` calcule `recall@1`, `recall@3`, `recall@5`, `recall@10`, le taux d’échec technique (`failure_rate`) et les percentiles de latence (`p50`, `p95`, `max`).
-- Le moteur de signatures, le versionnement des espaces vectoriels, la recherche exacte `pgvector` et l’intégration à `JobQueue` (`process_next_embed_job`) sont opérationnels. La mesure finale du rappel des voisins sur le jeu de paires réservé et la validation finale du Gate 7 restent liées à la finalisation et au gel des jeux du Gate 1.
+- **Diagnostic réel de rappel multi-voisins et changement de recette (`data/private/gate7/calibration/v1/recall_metrics.json`)** via `run_neighbor_recall_calibration` ([matching_probe.py](../src/telegram_data/matching_probe.py)) et [run_embedding_calibration.py](../scripts/run_embedding_calibration.py) :
+  - Pool multi-événements canonique de **58 événements** (`15` événements `left` extraits des paires validées + `43` événements distracteurs validés humainement dans `coverage_v2/extraction_review.json` hors publications des paires).
+  - Les appels `/api/embed` d’`OllamaEmbeddingProvider.embed_texts` sont segmentés par sous-lots (`batch_size`) avec `keep_alive="2m"` entre sous-lots et déduplication des textes de signature.
+  - Comparaison de la recette de référence **`sig-v1`** (`spec_hash = adc555183b05486a5acdca382bff45cd6682afb6b794aa9a80e9ff35a5a6c590`, avec citations d’ancrage) et de la variante **`sig-v2-no-anchors`** (`spec_hash = 5f19e5121996c8fd91ff1bfe25b6ec4d5b80cd9c89e9645019a60d0f24e92941`, `anchors: NONE`) avec vérification d’isolation stricte (`cross_space_returned_neighbors = 0`) :
+
+| Recette (`qwen3-embedding:4b`, 2 560 dim.) | `recall@1` (10 paires positives résolues / 58 événements) | `recall@3` | `recall@5` | `recall@10` | `failure_rate` bout en bout (22 paires positives) | Cosinus moyen paires positives / distinctes | Latence `p50` par signature |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **`sig-v1` (retenue)** | **`0.90` (`9/10`)** | **`1.00` (`10/10`)** | **`1.00`** | **`1.00`** | `0.5455` (`12/22` échecs amont d’extraction/focus) | `0.8915` (`0.8389`–`0.9505`) / `0.6876` (`0.6023`–`0.7729`) | `2 640 ms` |
+| `sig-v2-no-anchors` | `0.80` (`8/10`) | `1.00` (`10/10`) | `1.00` | `1.00` | `0.5455` (`12/22` échecs amont d’extraction/focus) | `0.8905` (`0.8276`–`0.9613`) / `0.6789` (`0.5740`–`0.7837`) | `2 640 ms` |
+
+- L’inclusion des citations d’ancrage dans `sig-v1` fait progresser `recall@1` de **`0.80` à `0.90`** sur le pool de 58 événements tout en atteignant **`100 %` dès `recall@3`**. L’évaluation finale sur le jeu `HOLDOUT` réservé reste subordonnée à son annotation humaine et à son gel au Gate 1.

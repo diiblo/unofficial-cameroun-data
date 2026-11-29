@@ -19,12 +19,14 @@ try:
         EmbeddingError,
         OllamaEmbeddingProvider,
         SIGNATURE_VERSION,
+        SIGNATURE_VERSION_V2_NO_ANCHORS,
         build_candidate_signature,
         compute_embedding_spec_hash,
         evaluate_neighbor_recall,
         normalize_l2_vector,
         run_embedding_search_smoke,
     )
+    from telegram_data.matching_probe import rank_canonical_neighbors_in_space
     from telegram_data.migrations import load_migrations
     from telegram_data.settings import Settings
 finally:
@@ -180,6 +182,55 @@ class EmbeddingUnitTests(unittest.TestCase):
                 redirect_stdout(stdout):
             self.assertEqual(main(["embed-smoke", "--json"]), 0)
         self.assertEqual(json.loads(stdout.getvalue())["status"], "OK")
+
+    def test_recipe_change_produces_distinct_spec_hash_and_isolates_neighbor_ranking(self):
+        candidate = {
+            "event_type": "ACCIDENT",
+            "event_subtype": "ROAD",
+            "event_date": "2026-03-10",
+            "event_time": None,
+            "temporal_precision": "DAY",
+            "location": {
+                "country": "Cameroun",
+                "region": "Littoral",
+                "department": "Wouri",
+                "city": "Douala",
+                "neighborhood": "Bonabéri",
+                "locality": None,
+                "location_precision": "NEIGHBORHOOD",
+                "geo_ref_version": "geo-v1",
+            },
+            "context_tags": [],
+            "weapon_raw": None,
+            "evidence": [{"field": "event_type", "quote": "collision"}],
+            "factual_summary": "Collision routière à Bonabéri.",
+        }
+        sig_v1 = build_candidate_signature(candidate, signature_version=SIGNATURE_VERSION)
+        sig_v2 = build_candidate_signature(candidate, signature_version=SIGNATURE_VERSION_V2_NO_ANCHORS)
+        self.assertIn("anchors: collision", sig_v1.signature_text)
+        self.assertIn("anchors: NONE", sig_v2.signature_text)
+        self.assertNotEqual(sig_v1.signature_hash, sig_v2.signature_hash)
+
+        spec_v1 = compute_embedding_spec_hash(
+            model_id="qwen3-embedding:4b", model_digest="sha256:aaa", dimensions=2, signature_version=SIGNATURE_VERSION
+        )
+        spec_v2 = compute_embedding_spec_hash(
+            model_id="qwen3-embedding:4b",
+            model_digest="sha256:aaa",
+            dimensions=2,
+            signature_version=SIGNATURE_VERSION_V2_NO_ANCHORS,
+        )
+        self.assertNotEqual(spec_v1, spec_v2)
+
+        index_entries = [
+            {"event_id": "target:1", "normalized": candidate, "vector": [1.0, 0.0], "spec_hash": spec_v1},
+            {"event_id": "other-space:1", "normalized": candidate, "vector": [1.0, 0.0], "spec_hash": spec_v2},
+        ]
+        mode, hits_v1 = rank_canonical_neighbors_in_space(
+            candidate, [1.0, 0.0], query_spec_hash=spec_v1, index_entries=index_entries, top_k=5
+        )
+        self.assertEqual(mode, "STANDARD")
+        self.assertEqual([h["event_id"] for h in hits_v1], ["target:1"])
 
 
 if __name__ == "__main__":
