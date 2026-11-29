@@ -776,7 +776,7 @@ def run_extraction_calibration(
                 "entries": {str(m): {"candidates": c, "latency_ms": extraction_times.get(m, 0)} for m, c in cache.items() if c is not None},
                 "failures": {str(m): code for m, code in extraction_failures.items()},
             })
-        if progress and not is_instant:
+        if progress:
             progress(len(cache))
 
     predictions_map = _build_extraction_predictions_map(validated_records, cache, extraction_times, extraction_failures)

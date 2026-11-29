@@ -435,6 +435,7 @@ class ExtractionUnitTests(unittest.TestCase):
             self.assertEqual(calls, [10])
             self.assertEqual(partial["evaluated_subset_metrics"]["evaluated_messages"], 2)
 
+            progressed: list[int] = []
             completed = run_extraction_calibration(
                 sample,
                 dataset,
@@ -444,8 +445,10 @@ class ExtractionUnitTests(unittest.TestCase):
                 extraction_digest="digest-1",
                 cache_path=cache_path,
                 max_new_extractions=1,
+                progress=progressed.append,
             )
             self.assertEqual(completed["status"], "COMPLETED")
+            self.assertEqual(progressed, [3])
             self.assertEqual(calls, [10, 30])
             self.assertEqual(completed["metrics"]["evaluated_messages"], 3)
             self.assertEqual(completed["metrics"]["relevance"]["f1"], 1.0)

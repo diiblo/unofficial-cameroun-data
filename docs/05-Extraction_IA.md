@@ -57,10 +57,10 @@ Après décodage JSON, `validate_extraction_payload` applique les contrôles dé
 - **Contrôle réel `extract-smoke` avec `qwen2.5:7b` depuis Docker** : `status=OK` sur les trois cas synthétiques du contrat complet `event-candidate-v1` (`zero_event` : 0 candidat, 6 074 ms ; `single_event` : 1 candidat `ACCIDENT`, 69 302 ms ; `two_events` : 2 candidats `ACCIDENT` et `SECURITY_OPERATION`, 117 760 ms), avec citations et offsets Unicode vérifiés sur `clean_text`.
 - **Sonde de calibration par tranche (`run_extraction_calibration` dans [matching_probe.py](../src/telegram_data/matching_probe.py) et [run_extraction_calibration.py](../scripts/run_extraction_calibration.py))** sur les 109 annotations validées de `data/private/gate1/review/coverage_v2/` (`data/private/gate5/calibration/v1/extraction_cache.json`) :
   - Vérifie l’intégrité SHA-256 de `extraction_sample.json` par rapport à `extraction_review.json`, court-circuite en 0 ms les **33 messages vides/service** sans consommer le quota `--max-new-extractions`, réutilise sans ré-inférence les **9 publications communes** déjà extraites au Gate 8 avec le même `extraction_digest` et `extract-v2`, et persiste un cache atomique refusant toute incompatibilité sans écrasement.
-  - Sur la première tranche évaluée de **44 / 109 publications** (`41` extractions réussies dont `33` messages vides en 0 ms et `8` messages textuels validés, `3` échecs `UNSUPPORTED_CRITICAL_FIELDS`, `65` publications textuelles restantes à extraire par tranches) :
+  - Sur la tranche évaluée de **50 / 109 publications** (`44` extractions réussies dont `33` messages vides en 0 ms et `11` messages textuels validés, `6` échecs `UNSUPPORTED_CRITICAL_FIELDS`, `59` publications textuelles restantes à extraire par tranches) :
     - `evidence_exact_quote_rate` : **`1.0` (`100 %`)**
-    - `schema_compliance_rate` : **`0.9318` (`41 / 44`)**
-    - `relevance` : `tp = 6`, `fp = 0`, `tn = 34`, `fn = 4`, **`precision = 1.0` (`100 %`)**, `recall = 0.60`, `f1 = 0.75`
+    - `schema_compliance_rate` : **`0.88` (`44 / 50`)**
+    - `relevance` : `tp = 6`, `fp = 0`, `tn = 35`, `fn = 9`, **`precision = 1.0` (`100 %`)**, `recall = 0.40`, `f1 = 0.5714`
     - `event_type.accuracy` : **`1.0` (`100 %` sur les 6 événements appariés)**, `event_subtype.accuracy` : **`0.8333` (`83,33 %`)**
     - `impact_exact_match_rate` : **`0.9048` (`90,48 %`)**, `null_impact_preservation_rate` : **`0.8974` (`89,74 %`)**
-- La complétion des 65 publications textuelles restantes de `coverage_v2` par tranches (`--max-new-extractions`) et l’évaluation finale sur le lot `HOLDOUT` restent ouvertes avant la clôture du Gate 5.
+- La complétion des 59 publications textuelles restantes de `coverage_v2` par tranches (`--max-new-extractions`) et l’évaluation finale sur le lot `HOLDOUT` restent ouvertes avant la clôture du Gate 5.
