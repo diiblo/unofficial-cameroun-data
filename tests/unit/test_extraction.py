@@ -328,6 +328,143 @@ class ExtractionUnitTests(unittest.TestCase):
             self.assertEqual(main(["extract-smoke", "--json"]), 1)
         self.assertEqual(json.loads(stdout.getvalue())["error_code"], "SMOKE_COUNT_MISMATCH")
 
+    def test_run_extraction_calibration_seeds_short_circuits_empty_and_resumes_by_slice(self):
+        from hashlib import sha256
+        import json
+        import tempfile
+        from types import SimpleNamespace
+        from telegram_data.matching_evaluation import MatchingEvaluationError
+        from telegram_data.matching_probe import run_extraction_calibration
+
+        text1 = "Un accident de la circulation à Yaoundé a fait 2 morts."
+        text2 = "Bonjour à tous."
+        ev1 = extraction.validate_and_enrich_event_candidate(
+            make_valid_event(), text1, extraction.load_taxonomy()
+        )
+        sample = [
+            {
+                "sample_id": "message-10",
+                "message_id": 10,
+                "source_type": "message",
+                "date_unixtime": "1710000000",
+                "raw_text": "",
+                "text_sha256": None,
+            },
+            {
+                "sample_id": "message-20",
+                "message_id": 20,
+                "source_type": "message",
+                "date_unixtime": "1710000100",
+                "raw_text": text1,
+                "text_sha256": sha256(text1.encode("utf-8")).hexdigest(),
+            },
+            {
+                "sample_id": "message-30",
+                "message_id": 30,
+                "source_type": "message",
+                "date_unixtime": "1710000200",
+                "raw_text": text2,
+                "text_sha256": sha256(text2.encode("utf-8")).hexdigest(),
+            },
+        ]
+        dataset = {
+            "source_sample_sha256": "sample-hash-1",
+            "records": [
+                {
+                    "sample_id": "message-10",
+                    "annotation": {
+                        "status": "VALIDATED",
+                        "annotation_method": "HUMAN_REVIEWED",
+                        "is_relevant": False,
+                        "events": [],
+                    },
+                },
+                {
+                    "sample_id": "message-20",
+                    "annotation": {
+                        "status": "VALIDATED",
+                        "annotation_method": "HUMAN_REVIEWED",
+                        "is_relevant": True,
+                        "events": [ev1],
+                    },
+                },
+                {
+                    "sample_id": "message-30",
+                    "annotation": {
+                        "status": "VALIDATED",
+                        "annotation_method": "HUMAN_REVIEWED",
+                        "is_relevant": False,
+                        "events": [],
+                    },
+                },
+            ],
+        }
+        calls: list[int] = []
+
+        def fake_extract(*, source_message_id, message_id, clean_text, message_type="message", **kwargs):
+            calls.append(int(message_id))
+            return SimpleNamespace(candidates=[], latency_ms=15)
+
+        extractor = SimpleNamespace(prompt_version="extract-v2", extract_message=fake_extract)
+        with tempfile.TemporaryDirectory() as folder:
+            seed_path = Path(folder) / "seed.json"
+            cache_path = Path(folder) / "cache.json"
+            seed_path.write_text(
+                json.dumps({
+                    "extraction_digest": "digest-1",
+                    "prompt_version": "extract-v2",
+                    "entries": {"20": {"candidates": [ev1], "latency_ms": 50}},
+                    "failures": {},
+                }),
+                encoding="utf-8",
+            )
+            partial = run_extraction_calibration(
+                sample,
+                dataset,
+                Settings.from_env({}),
+                sample_sha256="sample-hash-1",
+                extraction_provider=extractor,
+                extraction_digest="digest-1",
+                cache_path=cache_path,
+                seed_cache_path=seed_path,
+                max_new_extractions=0,
+            )
+            self.assertEqual(partial["status"], "PARTIAL_EXTRACTIONS")
+            self.assertEqual(partial["successful_extractions"], 2)  # message-20 (seed) + message-10 (0ms vide)
+            self.assertEqual(partial["remaining_unattempted"], 1)  # message-30 restant
+            self.assertEqual(calls, [10])
+            self.assertEqual(partial["evaluated_subset_metrics"]["evaluated_messages"], 2)
+
+            completed = run_extraction_calibration(
+                sample,
+                dataset,
+                Settings.from_env({}),
+                sample_sha256="sample-hash-1",
+                extraction_provider=extractor,
+                extraction_digest="digest-1",
+                cache_path=cache_path,
+                max_new_extractions=1,
+            )
+            self.assertEqual(completed["status"], "COMPLETED")
+            self.assertEqual(calls, [10, 30])
+            self.assertEqual(completed["metrics"]["evaluated_messages"], 3)
+            self.assertEqual(completed["metrics"]["relevance"]["f1"], 1.0)
+
+            saved = json.loads(cache_path.read_text(encoding="utf-8"))
+            saved["prompt_version"] = "extract-v1"
+            cache_path.write_text(json.dumps(saved), encoding="utf-8")
+            with self.assertRaisesRegex(MatchingEvaluationError, "EXTRACTION_CACHE_INCOMPATIBLE"):
+                run_extraction_calibration(
+                    sample,
+                    dataset,
+                    Settings.from_env({}),
+                    sample_sha256="sample-hash-1",
+                    extraction_provider=extractor,
+                    extraction_digest="digest-1",
+                    cache_path=cache_path,
+                    max_new_extractions=1,
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

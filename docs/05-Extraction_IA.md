@@ -9,6 +9,15 @@ docker compose build app tests
 docker compose run --rm tests
 docker compose run --rm integration-tests
 docker compose run --rm app extract-smoke --json --timeout 180
+
+# Diagnostic d’extraction de calibration par tranche (Gate 5) :
+docker compose run --rm --no-deps --entrypoint python \
+  calibration /app/scripts/run_extraction_calibration.py \
+  --sample /app/data/private/gate1/review/coverage_v2/extraction_sample.json \
+  --review /app/data/private/gate1/review/coverage_v2/extraction_review.json \
+  --seed-cache /app/data/private/gate8/calibration/v2/extraction_cache.json \
+  --output-dir /app/data/private/gate5/calibration/v1 \
+  --timeout 180 --max-new-extractions 2
 ```
 
 La commande `telegram-data extract-smoke` soumet trois cas synthétiques (0, 1 et 2 événements distincts) à `qwen2.5:7b` avec le schéma complet `event-candidate-v1` et valide toutes les preuves et positions sur le texte nettoyé.
@@ -41,9 +50,17 @@ Après décodage JSON, `validate_extraction_payload` applique les contrôles dé
 - `process_next_extract_job` réserve un job `EXTRACT` via `JobQueue.claim_next_job`, charge `raw.source_messages` en dehors de toute transaction ouverte, exécute `OllamaExtractionProvider.extract_message`, puis appelle `complete_extract_job` (qui crée `staging.extraction_runs`, les candidats `staging.event_candidates` et leurs jobs `VALIDATE`) ou `fail_job` (`RETRY_WAIT` / `FAILED` avec enregistrement dans `audit.pipeline_errors`).
 - `evaluate_extraction_predictions` compare un lot de prédictions aux seules annotations `VALIDATED` (`HUMAN_REVIEWED`), ignore explicitement les brouillons (`DRAFT`) et calcule la conformité au schéma, l’exactitude des citations, la préservation des impacts `NULL`, les scores de pertinence (précision, rappel, F1), l’exactitude et le F1 macro sur `event_type` et `event_subtype`, l’exactitude des 7 compteurs d’impact et les percentiles de latence (`p50`, `p95`, `max`).
 
-## Vérifications et état du Gate 5
+## Vérifications, sonde de calibration par tranche et état du Gate 5
 
-- **147 tests unitaires** réussis sans réseau dans le conteneur `tests` (dont 8 suites dans [test_extraction.py](../tests/unit/test_extraction.py)).
-- **14 tests d’intégration PostgreSQL** réussis sur bases temporaires dans `integration-tests` (dont [test_extraction.py](../tests/integration/test_extraction.py)).
+- **197 tests unitaires** réussis sans réseau dans le conteneur `tests` (dont 9 suites dans [test_extraction.py](../tests/unit/test_extraction.py)).
+- **39 tests d’intégration PostgreSQL** réussis sur bases temporaires dans `integration-tests` (dont [test_extraction.py](../tests/integration/test_extraction.py)).
 - **Contrôle réel `extract-smoke` avec `qwen2.5:7b` depuis Docker** : `status=OK` sur les trois cas synthétiques du contrat complet `event-candidate-v1` (`zero_event` : 0 candidat, 6 074 ms ; `single_event` : 1 candidat `ACCIDENT`, 69 302 ms ; `two_events` : 2 candidats `ACCIDENT` et `SECURITY_OPERATION`, 117 760 ms), avec citations et offsets Unicode vérifiés sur `clean_text`.
-- Le moteur d’extraction, le contrat JSON Schema, le chunking avec offsets et l’intégration à la file durable sont opérationnels. Le benchmark complet sur le corpus annoté et la validation finale du Gate 5 restent ouverts dans l’attente de la finalisation et du gel du jeu d’évaluation du Gate 1.
+- **Sonde de calibration par tranche (`run_extraction_calibration` dans [matching_probe.py](../src/telegram_data/matching_probe.py) et [run_extraction_calibration.py](../scripts/run_extraction_calibration.py))** sur les 109 annotations validées de `data/private/gate1/review/coverage_v2/` (`data/private/gate5/calibration/v1/extraction_cache.json`) :
+  - Vérifie l’intégrité SHA-256 de `extraction_sample.json` par rapport à `extraction_review.json`, court-circuite en 0 ms les **33 messages vides/service** sans consommer le quota `--max-new-extractions`, réutilise sans ré-inférence les **9 publications communes** déjà extraites au Gate 8 avec le même `extraction_digest` et `extract-v2`, et persiste un cache atomique refusant toute incompatibilité sans écrasement.
+  - Sur la première tranche évaluée de **44 / 109 publications** (`41` extractions réussies dont `33` messages vides en 0 ms et `8` messages textuels validés, `3` échecs `UNSUPPORTED_CRITICAL_FIELDS`, `65` publications textuelles restantes à extraire par tranches) :
+    - `evidence_exact_quote_rate` : **`1.0` (`100 %`)**
+    - `schema_compliance_rate` : **`0.9318` (`41 / 44`)**
+    - `relevance` : `tp = 6`, `fp = 0`, `tn = 34`, `fn = 4`, **`precision = 1.0` (`100 %`)**, `recall = 0.60`, `f1 = 0.75`
+    - `event_type.accuracy` : **`1.0` (`100 %` sur les 6 événements appariés)**, `event_subtype.accuracy` : **`0.8333` (`83,33 %`)**
+    - `impact_exact_match_rate` : **`0.9048` (`90,48 %`)**, `null_impact_preservation_rate` : **`0.8974` (`89,74 %`)**
+- La complétion des 65 publications textuelles restantes de `coverage_v2` par tranches (`--max-new-extractions`) et l’évaluation finale sur le lot `HOLDOUT` restent ouvertes avant la clôture du Gate 5.

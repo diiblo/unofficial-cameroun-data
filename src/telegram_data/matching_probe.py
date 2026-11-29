@@ -20,7 +20,13 @@ from telegram_data.embeddings import (
     compute_embedding_spec_hash,
     evaluate_neighbor_recall,
 )
-from telegram_data.extraction import ExtractionError, OllamaExtractionProvider, PROMPT_VERSION, SCHEMA_VERSION
+from telegram_data.extraction import (
+    ExtractionError,
+    OllamaExtractionProvider,
+    PROMPT_VERSION,
+    SCHEMA_VERSION,
+    evaluate_extraction_predictions,
+)
 from telegram_data.ingestion import normalize_text
 from telegram_data.jobs import canonical_sha256
 from telegram_data.matching import POLICY_ID, propose_match
@@ -520,4 +526,277 @@ def run_neighbor_recall_calibration(
             "cross_space_returned_neighbors": cross_space_hits,
         },
         "recipes": recipes_report,
+    }
+
+
+def _build_extraction_predictions_map(
+    validated_records: list[tuple[str, int]],
+    cache: dict[int, list[dict] | None],
+    extraction_times: dict[int, int],
+    extraction_failures: dict[int, str],
+) -> dict[str, dict]:
+    predictions: dict[str, dict] = {}
+    for sample_id, mid in validated_records:
+        if mid not in cache:
+            continue
+        candidates = cache[mid]
+        if candidates is not None:
+            predictions[sample_id] = {
+                "status": "SUCCEEDED",
+                "latency_ms": extraction_times.get(mid, 0),
+                "payload": {
+                    "message_id": str(mid),
+                    "is_relevant": bool(candidates),
+                    "events": candidates,
+                },
+            }
+        else:
+            predictions[sample_id] = {
+                "status": "FAILED",
+                "error_code": extraction_failures.get(mid, "EXTRACTION_FAILED"),
+                "payload": None,
+            }
+    return predictions
+
+
+def run_extraction_calibration(
+    sample_records: list[dict],
+    annotation_dataset: dict,
+    settings,
+    *,
+    sample_sha256: str | None = None,
+    extraction_provider=None,
+    extraction_digest: str | None = None,
+    timeout: float = 180.0,
+    cache_path: Path | None = None,
+    seed_cache_path: Path | None = None,
+    max_new_extractions: int | None = None,
+    progress=None,
+) -> dict:
+    """Exécute et évalue l’extraction IA (Gate 5) par tranche avec cache atomique et réutilisation sans fuite."""
+    require(
+        max_new_extractions is None or (type(max_new_extractions) is int and max_new_extractions >= 0),
+        "Limite de nouvelles extractions invalide.",
+    )
+    require(isinstance(sample_records, list) and bool(sample_records), "Échantillon d’extraction vide ou invalide.")
+    require(isinstance(annotation_dataset, dict) and isinstance(annotation_dataset.get("records"), list),
+            "Jeu d’annotations d’extraction invalide.")
+    if sample_sha256 is not None:
+        require(annotation_dataset.get("source_sample_sha256") == sample_sha256, "Échantillon différent des annotations.")
+
+    sources_by_sample_id: dict[str, dict] = {}
+    for item in sample_records:
+        require(isinstance(item, dict) and isinstance(item.get("sample_id"), str) and type(item.get("message_id")) is int,
+                "Entrée d’échantillon invalide.")
+        sid = item["sample_id"]
+        require(sid not in sources_by_sample_id, "Identifiant sample_id dupliqué.")
+        raw_text = item.get("raw_text") or ""
+        if raw_text:
+            require(sha256(raw_text.encode("utf-8")).hexdigest() == item.get("text_sha256"), "Source altérée.")
+        sources_by_sample_id[sid] = item
+
+    validated_records: list[tuple[str, int]] = []
+    for rec in annotation_dataset["records"]:
+        require(isinstance(rec, dict) and rec.get("sample_id") in sources_by_sample_id, "Référence d’échantillon inconnue.")
+        ann = rec.get("annotation") or {}
+        if ann.get("status") == "VALIDATED" and ann.get("annotation_method") == "HUMAN_REVIEWED":
+            sid = rec["sample_id"]
+            validated_records.append((sid, int(sources_by_sample_id[sid]["message_id"])))
+    require(bool(validated_records), "Aucune annotation validée pour le diagnostic d’extraction.")
+
+    extractor = extraction_provider or OllamaExtractionProvider(settings, timeout=timeout)
+    if extraction_digest is None:
+        extraction_digest = OllamaEmbeddingProvider(
+            replace(settings, embedding_model=settings.extraction_model), timeout=timeout
+        ).fetch_model_digest()
+
+    dataset_sha256 = sample_sha256 or canonical_sha256(sample_records)
+    required_ids = {mid for _, mid in validated_records}
+    cache: dict[int, list[dict] | None] = {}
+    extraction_times: dict[int, int] = {}
+    extraction_failures: dict[int, str] = {}
+
+    if cache_path is not None and Path(cache_path).exists():
+        try:
+            saved = json.loads(Path(cache_path).read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            raise MatchingEvaluationError("EXTRACTION_CACHE_INVALID") from None
+        require(
+            isinstance(saved, dict)
+            and saved.get("extraction_digest") == extraction_digest
+            and saved.get("prompt_version") == extractor.prompt_version
+            and saved.get("sample_sha256") == dataset_sha256,
+            "EXTRACTION_CACHE_INCOMPATIBLE",
+        )
+        entries = saved.get("entries")
+        require(isinstance(entries, dict), "EXTRACTION_CACHE_INVALID")
+        for key, entry in entries.items():
+            try:
+                mid = int(key)
+            except (ValueError, TypeError):
+                raise MatchingEvaluationError("EXTRACTION_CACHE_INVALID") from None
+            require(
+                str(mid) == key and mid in required_ids and isinstance(entry, dict) and isinstance(entry.get("candidates"), list),
+                "EXTRACTION_CACHE_INVALID",
+            )
+            cache[mid] = entry["candidates"]
+            if isinstance(entry.get("latency_ms"), int):
+                extraction_times[mid] = entry["latency_ms"]
+        failures = saved.get("failures", {})
+        require(isinstance(failures, dict), "EXTRACTION_CACHE_INVALID")
+        for key, code in failures.items():
+            try:
+                mid = int(key)
+            except (ValueError, TypeError):
+                raise MatchingEvaluationError("EXTRACTION_CACHE_INVALID") from None
+            require(
+                str(mid) == key and mid in required_ids and mid not in cache and isinstance(code, str)
+                and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code),
+                "EXTRACTION_CACHE_INVALID",
+            )
+            cache[mid] = None
+            extraction_failures[mid] = code
+
+    if seed_cache_path is not None and Path(seed_cache_path).exists():
+        try:
+            seed = json.loads(Path(seed_cache_path).read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            raise MatchingEvaluationError("EXTRACTION_CACHE_INVALID") from None
+        require(
+            isinstance(seed, dict)
+            and seed.get("extraction_digest") == extraction_digest
+            and seed.get("prompt_version") == extractor.prompt_version
+            and isinstance(seed.get("entries"), dict),
+            "EXTRACTION_CACHE_INCOMPATIBLE",
+        )
+        seeded_any = False
+        for key, entry in seed["entries"].items():
+            try:
+                mid = int(key)
+            except (ValueError, TypeError):
+                continue
+            if mid in required_ids and mid not in cache and isinstance(entry, dict) and isinstance(entry.get("candidates"), list):
+                cache[mid] = entry["candidates"]
+                if isinstance(entry.get("latency_ms"), int):
+                    extraction_times[mid] = entry["latency_ms"]
+                seeded_any = True
+        for key, code in (seed.get("failures") or {}).items():
+            try:
+                mid = int(key)
+            except (ValueError, TypeError):
+                continue
+            if mid in required_ids and mid not in cache and isinstance(code, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code):
+                cache[mid] = None
+                extraction_failures[mid] = code
+                seeded_any = True
+        if seeded_any and cache_path is not None:
+            write_extraction_cache(Path(cache_path), {
+                "extraction_digest": extraction_digest,
+                "prompt_version": extractor.prompt_version,
+                "sample_sha256": dataset_sha256,
+                "entries": {str(m): {"candidates": c, "latency_ms": extraction_times.get(m, 0)} for m, c in cache.items() if c is not None},
+                "failures": {str(m): code for m, code in extraction_failures.items()},
+            })
+
+    instant_added = False
+    for sample_id, mid in validated_records:
+        if mid in cache:
+            continue
+        source = sources_by_sample_id[sample_id]
+        text = normalize_text(source.get("raw_text") or "")
+        msg_type = "service" if source.get("source_type") == "service" else "message"
+        if msg_type == "service" or not text.strip():
+            published = datetime.fromtimestamp(int(source["date_unixtime"]), timezone.utc)
+            result = extractor.extract_message(
+                source_message_id=mid,
+                message_id=mid,
+                clean_text=text,
+                message_type=msg_type,
+                published_at=published,
+                model_digest=extraction_digest,
+            )
+            cache[mid] = result.candidates
+            extraction_times[mid] = result.latency_ms
+            instant_added = True
+
+    if instant_added and cache_path is not None:
+        write_extraction_cache(Path(cache_path), {
+            "extraction_digest": extraction_digest,
+            "prompt_version": extractor.prompt_version,
+            "sample_sha256": dataset_sha256,
+            "entries": {str(m): {"candidates": c, "latency_ms": extraction_times.get(m, 0)} for m, c in cache.items() if c is not None},
+            "failures": {str(m): code for m, code in extraction_failures.items()},
+        })
+
+    new_extractions = 0
+    for sample_id, mid in validated_records:
+        if mid in cache:
+            continue
+        source = sources_by_sample_id[sample_id]
+        text = normalize_text(source.get("raw_text") or "")
+        msg_type = "service" if source.get("source_type") == "service" else "message"
+        published = datetime.fromtimestamp(int(source["date_unixtime"]), timezone.utc)
+
+        if max_new_extractions is not None and new_extractions >= max_new_extractions:
+            partial_preds = _build_extraction_predictions_map(validated_records, cache, extraction_times, extraction_failures)
+            return {
+                "status": "PARTIAL_EXTRACTIONS",
+                "new_extractions": new_extractions,
+                "successful_extractions": sum(v is not None for v in cache.values()),
+                "failed_extractions": len(extraction_failures),
+                "remaining_unattempted": len(required_ids - cache.keys()),
+                "evaluated_subset_metrics": evaluate_extraction_predictions(
+                    sample_records=sample_records,
+                    annotation_dataset=annotation_dataset,
+                    predictions_by_sample_id=partial_preds,
+                ),
+            }
+        new_extractions += 1
+
+        try:
+            result = extractor.extract_message(
+                source_message_id=mid,
+                message_id=mid,
+                clean_text=text,
+                message_type=msg_type,
+                published_at=published,
+                model_digest=extraction_digest,
+            )
+            cache[mid] = result.candidates
+            extraction_times[mid] = result.latency_ms
+        except ExtractionError as error:
+            cache[mid] = None
+            extraction_failures[mid] = error.error_code
+
+        if cache_path is not None:
+            write_extraction_cache(Path(cache_path), {
+                "extraction_digest": extraction_digest,
+                "prompt_version": extractor.prompt_version,
+                "sample_sha256": dataset_sha256,
+                "entries": {str(m): {"candidates": c, "latency_ms": extraction_times.get(m, 0)} for m, c in cache.items() if c is not None},
+                "failures": {str(m): code for m, code in extraction_failures.items()},
+            })
+        if progress and not is_instant:
+            progress(len(cache))
+
+    predictions_map = _build_extraction_predictions_map(validated_records, cache, extraction_times, extraction_failures)
+    metrics = evaluate_extraction_predictions(
+        sample_records=sample_records,
+        annotation_dataset=annotation_dataset,
+        predictions_by_sample_id=predictions_map,
+    )
+    return {
+        "schema_version": "extraction-calibration-v1",
+        "status": "COMPLETED",
+        "scope": "CALIBRATION",
+        "gate_passed": None,
+        "sample_sha256": dataset_sha256,
+        "model_info": {
+            "extraction_model": settings.extraction_model,
+            "extraction_digest": extraction_digest,
+            "prompt_version": extractor.prompt_version,
+            "schema_version": SCHEMA_VERSION,
+        },
+        "predictions": predictions_map,
+        "metrics": metrics,
     }
