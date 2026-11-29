@@ -148,9 +148,10 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Corriger les champs d’identité depuis une mention validée et réaffecter les mentions déjà appliquées, avec aperçu et plan exhaustif (`review correct`, `0006_canonical_corrections.sql`).
 - [x] Implémenter et [documenter les fusions/séparations humaines](08-Corrections_Canoniques.md), le choix explicite des bilans et la réconciliation des quasi-doublons sans effacer l’historique initial.
 - [x] Vérifier « 2 morts et 7 blessés » puis « 3 morts » : 3 morts et 7 blessés ; conserver les observations contradictoires sans modification implicite du bilan.
-- [ ] Mesurer les fausses fusions et la charge de revue ([protocole et diagnostic de calibration](08-Evaluation_Matching.md) implémentés : `match evaluate` ; les 30 paires de calibration sont revues, mais le nouveau diagnostic et le jeu final `HOLDOUT` restent à exécuter et geler).
+- [ ] Mesurer les fausses fusions et la charge de revue ([protocole et diagnostic de calibration](08-Evaluation_Matching.md) exécutés sur les 30 paires validées de calibration `calibration/v2/` : **0 fausse fusion automatique**, 12/30 paires résolues de bout en bout sous preuve de focus stricte toutes orientées en revue humaine, cosinus `0.8389`–`0.9505` sur `SAME_EVENT`/`UPDATE` contre `0.6023`–`0.7729` sur `DISTINCT_EVENT`, 18 échecs techniques amont au dénominateur ; le gel des seuils et le jeu final `HOLDOUT` restent ouverts).
 - [x] Fournir et vérifier le service Compose `calibration` en réseau hôte : accès local à Ollama et démarrage du script, sans modifier le service hôte ni lancer l’inférence complète.
 - [x] Sécuriser la reprise du diagnostic : cache privé lié au benchmark, au digest du modèle et à la version du prompt ; seuls les succès sont réutilisés, les erreurs sont conservées sous forme de codes et retentables ; preuve de focus toujours obligatoire.
+- [x] Borner par défaut la calibration à une nouvelle publication par lancement (`--max-new-extractions`), garder les métriques finales absentes pendant les tranches partielles (`PARTIAL_EXTRACTIONS`), refuser un cache incompatible sans l’écraser et exécuter le diagnostic complet `calibration/v2/` (195 tests unitaires et 39 tests SQL réussis dans Docker).
 
 ## Gate 9 Analytique et exports
 

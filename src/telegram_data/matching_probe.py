@@ -5,7 +5,10 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import json
 import math
+import os
 from pathlib import Path
+import re
+import tempfile
 
 from telegram_data.embeddings import EmbeddingError, OllamaEmbeddingProvider, SIGNATURE_VERSION, build_candidate_signature
 from telegram_data.extraction import ExtractionError, OllamaExtractionProvider, PROMPT_VERSION, SCHEMA_VERSION
@@ -33,9 +36,26 @@ def select_focus_candidate(candidates, *, clean_text, focus, published_at):
     return selected[0]
 
 
+def write_extraction_cache(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=".extraction-cache-", delete=False) as file:
+            temporary = Path(file.name)
+            json.dump(payload, file, ensure_ascii=False, indent=2)
+            file.write("\n")
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def run_pairwise_calibration(benchmark, matching, sources, settings, *, extraction_provider=None,
                              embedding_provider=None, extraction_digest=None, timeout=180, progress=None,
-                             cache_path: Path | None = None):
+                             cache_path: Path | None = None, max_new_extractions: int | None = None):
+    require(max_new_extractions is None or (type(max_new_extractions) is int and max_new_extractions > 0),
+            "Limite de nouvelles extractions invalide.")
     pairs = validate_benchmark(benchmark)
     require(benchmark["scope"] == "CALIBRATION", "Ce diagnostic ne consomme aucun jeu final.")
     references = {pair["pair_id"]:pair for pair in pairs if pair["status"] == "VALIDATED"}
@@ -55,21 +75,41 @@ def run_pairwise_calibration(benchmark, matching, sources, settings, *, extracti
         extraction_digest = OllamaEmbeddingProvider(replace(settings,embedding_model=settings.extraction_model),timeout=timeout).fetch_model_digest()
     benchmark_sha256 = canonical_sha256(benchmark)
     cache, selected, errors, extraction_times, extraction_failures = {}, {}, {}, {}, {}
+    required_ids = {pair[side]["message_id"] for pair in selected_pairs for side in ("left", "right")}
+    new_extractions = 0
     if cache_path is not None and Path(cache_path).exists():
         try:
             saved = json.loads(Path(cache_path).read_text(encoding="utf-8"))
-            if (isinstance(saved, dict) and saved.get("extraction_digest") == extraction_digest
-                    and saved.get("prompt_version") == extractor.prompt_version
-                    and saved.get("benchmark_sha256") == benchmark_sha256):
-                for k, entry in (saved.get("entries") or {}).items():
-                    mid = int(k)
-                    if not isinstance(entry, dict) or not isinstance(entry.get("candidates"), list):
-                        continue
-                    cache[mid] = entry["candidates"]
-                    if isinstance(entry.get("latency_ms"), int):
-                        extraction_times[mid] = entry["latency_ms"]
         except (OSError, ValueError, TypeError):
-            cache, extraction_times = {}, {}
+            raise MatchingEvaluationError("EXTRACTION_CACHE_INVALID") from None
+        require(isinstance(saved, dict) and saved.get("extraction_digest") == extraction_digest
+                and saved.get("prompt_version") == extractor.prompt_version
+                and saved.get("benchmark_sha256") == benchmark_sha256,
+                "EXTRACTION_CACHE_INCOMPATIBLE")
+        entries = saved.get("entries")
+        require(isinstance(entries, dict), "EXTRACTION_CACHE_INVALID")
+        for key, entry in entries.items():
+            try:
+                mid = int(key)
+            except (ValueError, TypeError):
+                raise MatchingEvaluationError("EXTRACTION_CACHE_INVALID") from None
+            require(str(mid) == key and mid in required_ids and isinstance(entry, dict)
+                    and isinstance(entry.get("candidates"), list), "EXTRACTION_CACHE_INVALID")
+            cache[mid] = entry["candidates"]
+            if isinstance(entry.get("latency_ms"), int):
+                extraction_times[mid] = entry["latency_ms"]
+        failures = saved.get("failures", {})
+        require(isinstance(failures, dict), "EXTRACTION_CACHE_INVALID")
+        for key, code in failures.items():
+            try:
+                mid = int(key)
+            except (ValueError, TypeError):
+                raise MatchingEvaluationError("EXTRACTION_CACHE_INVALID") from None
+            require(str(mid) == key and mid in required_ids and mid not in cache
+                    and isinstance(code, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{0,63}", code),
+                    "EXTRACTION_CACHE_INVALID")
+            cache[mid] = None
+            extraction_failures[mid] = code
     for pair in selected_pairs:
         for side in ("left","right"):
             target = pair[side]
@@ -78,6 +118,12 @@ def run_pairwise_calibration(benchmark, matching, sources, settings, *, extracti
             text = normalize_text(source["raw_text"])
             published = datetime.fromtimestamp(source["published_unixtime"],timezone.utc)
             if identity not in cache:
+                if max_new_extractions is not None and new_extractions >= max_new_extractions:
+                    return {"status": "PARTIAL_EXTRACTIONS", "new_extractions": new_extractions,
+                            "successful_extractions": sum(value is not None for value in cache.values()),
+                            "failed_extractions": len(extraction_failures),
+                            "remaining_unattempted": len(required_ids - cache.keys())}
+                new_extractions += 1
                 try:
                     result = extractor.extract_message(source_message_id=identity,message_id=identity,clean_text=text,
                                                        published_at=published,model_digest=extraction_digest)
@@ -87,9 +133,7 @@ def run_pairwise_calibration(benchmark, matching, sources, settings, *, extracti
                     cache[identity] = None
                     extraction_failures[identity] = error.error_code
                 if cache_path is not None:
-                    Path(cache_path).parent.mkdir(parents=True, exist_ok=True)
-                    Path(cache_path).write_text(
-                        json.dumps({
+                    write_extraction_cache(Path(cache_path), {
                             "extraction_digest": extraction_digest,
                             "prompt_version": extractor.prompt_version,
                             "benchmark_sha256": benchmark_sha256,
@@ -98,9 +142,7 @@ def run_pairwise_calibration(benchmark, matching, sources, settings, *, extracti
                                 for m, c in cache.items() if c is not None
                             },
                             "failures": {str(m): code for m, code in extraction_failures.items()},
-                        }, ensure_ascii=False, indent=2) + "\n",
-                        encoding="utf-8",
-                    )
+                        })
                 if progress:
                     progress(len(cache))
             try:
@@ -108,7 +150,7 @@ def run_pairwise_calibration(benchmark, matching, sources, settings, *, extracti
                 selected[(pair["pair_id"],side)] = select_focus_candidate(cache[identity],clean_text=text,
                                                            focus=target["event_focus"],published_at=published)
             except MatchingEvaluationError as error:
-                errors[pair["pair_id"]] = str(error)
+                errors.setdefault(pair["pair_id"], str(error))
     keys = [key for key in selected if key[0] not in errors]
     signatures, vectors, embedding_digest, embedding_ms = {}, {}, None, 0
     if keys:

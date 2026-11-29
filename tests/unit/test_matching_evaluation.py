@@ -210,7 +210,7 @@ class MatchingPreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "FOCUS_CANDIDATE_UNRESOLVED"):
                 select_focus_candidate([{}], clean_text="cible. autre fait", focus="cible", published_at=None)
 
-    def test_calibration_cache_requires_same_benchmark_and_retries_failed_extractions(self):
+    def test_calibration_cache_reuses_successes_and_refuses_incompatible_content(self):
         benchmark = PREP.prepare(self.inputs())
         extractor = SimpleNamespace(prompt_version="extract-v2", extract_message=lambda **kwargs: SimpleNamespace(candidates=[{}], latency_ms=1))
         embedder = SimpleNamespace(embed_texts=lambda texts: ([[1, 0] for _ in texts], "synthetic-digest", 2))
@@ -233,20 +233,26 @@ class MatchingPreparationTests(unittest.TestCase):
             saved = json.loads(cache.read_text())
             saved["entries"]["1"]["candidates"] = None
             cache.write_text(json.dumps(saved))
-            run()
-            self.assertEqual(extract.call_count, 3)
-            saved = json.loads(cache.read_text())
+            with self.assertRaisesRegex(MatchingEvaluationError, "EXTRACTION_CACHE_INVALID"):
+                run()
+            self.assertEqual(extract.call_count, 2)
+            self.assertEqual(json.loads(cache.read_text()), saved)
+            saved["entries"]["1"]["candidates"] = [{}]
             saved["prompt_version"] = "extract-v1"
             cache.write_text(json.dumps(saved))
-            run()
-            self.assertEqual(extract.call_count, 5)
-            saved = json.loads(cache.read_text())
+            with self.assertRaisesRegex(MatchingEvaluationError, "EXTRACTION_CACHE_INCOMPATIBLE"):
+                run()
+            self.assertEqual(extract.call_count, 2)
+            self.assertEqual(json.loads(cache.read_text()), saved)
+            saved["prompt_version"] = "extract-v2"
             saved["benchmark_sha256"] = "f" * 64
             cache.write_text(json.dumps(saved))
-            run()
-            self.assertEqual(extract.call_count, 7)
+            with self.assertRaisesRegex(MatchingEvaluationError, "EXTRACTION_CACHE_INCOMPATIBLE"):
+                run()
+            self.assertEqual(extract.call_count, 2)
+            self.assertEqual(json.loads(cache.read_text()), saved)
 
-    def test_calibration_cache_records_only_failure_codes_and_retries_them(self):
+    def test_calibration_cache_records_failure_codes_and_skips_them_on_resume(self):
         benchmark = PREP.prepare(self.inputs())
         extractor = SimpleNamespace(prompt_version="extract-v2", extract_message=lambda **kwargs: self.fail("Remplacé par le mock."))
         embedder = SimpleNamespace(embed_texts=lambda texts: self.fail("Aucun embedding attendu."))
@@ -265,4 +271,51 @@ class MatchingPreparationTests(unittest.TestCase):
             run_pairwise_calibration(benchmark, self.matching, self.sources, Settings(),
                 extraction_provider=extractor, embedding_provider=embedder,
                 extraction_digest="synthetic-digest", cache_path=cache)
+            self.assertEqual(extract.call_count, 0)
+            self.assertEqual(json.loads(cache.read_text())["failures"], saved["failures"])
+
+    def test_limited_calibration_resumes_without_publishing_partial_metrics(self):
+        benchmark = PREP.prepare(self.inputs())
+        extractor = SimpleNamespace(prompt_version="extract-v2", extract_message=lambda **kwargs: SimpleNamespace(
+            candidates=[{}], latency_ms=1))
+        embedder = SimpleNamespace(embed_texts=lambda texts: ([[1, 0] for _ in texts], "synthetic-digest", 2))
+        payload = {"event_type": "ACCIDENT", "event_subtype": "ROAD", "event_date": "2026-03-10",
+                   "temporal_precision": "DAY", "location": {"city": "Douala", "region": "Littoral",
+                   "location_precision": "CITY"}, "impact": {}, "factual_summary": "Accident synthétique.",
+                   "evidence": []}
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(extractor, "extract_message", wraps=extractor.extract_message) as extract, \
+                patch.object(embedder, "embed_texts", wraps=embedder.embed_texts) as embed, \
+                patch("telegram_data.matching_probe.select_focus_candidate", return_value=payload):
+            cache = Path(folder) / "cache.json"
+            arguments = dict(extraction_provider=extractor, embedding_provider=embedder,
+                             extraction_digest="synthetic-digest", cache_path=cache,
+                             max_new_extractions=1)
+            partial = run_pairwise_calibration(benchmark, self.matching, self.sources, Settings(), **arguments)
+            self.assertEqual(partial, {"status": "PARTIAL_EXTRACTIONS", "new_extractions": 1,
+                                       "successful_extractions": 1, "failed_extractions": 0,
+                                       "remaining_unattempted": 1})
+            self.assertEqual(extract.call_count, 1)
+            embed.assert_not_called()
+            self.assertEqual(list(Path(folder).glob(".extraction-cache-*")), [])
+            predictions = run_pairwise_calibration(benchmark, self.matching, self.sources, Settings(), **arguments)
             self.assertEqual(extract.call_count, 2)
+            self.assertEqual(predictions["records"][0]["status"], "SUCCEEDED")
+            self.assertEqual(embed.call_count, 1)
+
+    def test_failed_extraction_does_not_block_next_fresh_message(self):
+        benchmark = PREP.prepare(self.inputs())
+        extractor = SimpleNamespace(prompt_version="extract-v2", extract_message=lambda **kwargs: None)
+        embedder = SimpleNamespace(embed_texts=lambda texts: self.fail("Aucun embedding attendu."))
+        with tempfile.TemporaryDirectory() as folder, patch.object(extractor, "extract_message", side_effect=[
+                ExtractionError("Délai dépassé", error_code="OLLAMA_TIMEOUT"),
+                SimpleNamespace(candidates=[], latency_ms=1)]) as extract:
+            arguments = dict(extraction_provider=extractor, embedding_provider=embedder,
+                             extraction_digest="synthetic-digest", cache_path=Path(folder) / "cache.json",
+                             max_new_extractions=1)
+            partial = run_pairwise_calibration(benchmark, self.matching, self.sources, Settings(), **arguments)
+            self.assertEqual(partial["status"], "PARTIAL_EXTRACTIONS")
+            self.assertEqual(partial["remaining_unattempted"], 1)
+            predictions = run_pairwise_calibration(benchmark, self.matching, self.sources, Settings(), **arguments)
+            self.assertEqual(extract.call_count, 2)
+            self.assertEqual(predictions["records"][0]["error_code"], "EXTRACTION_FAILED")
