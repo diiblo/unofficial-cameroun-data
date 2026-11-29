@@ -20,7 +20,7 @@ docker compose run --rm --no-deps \
   app match evaluate --benchmark /reference/benchmark.json --predictions /predictions/predictions.json --json
 ```
 
-Le service `calibration` du [Compose](../compose.yaml) utilise l’image de tests et ne démarre que sur demande. La première commande charge les modèles et lance des inférences ; elle n’a pas été exécutée dans cette reprise. L’image `telegram-data-tests:gate2` doit être reconstruite après toute modification du code. `match evaluate` fonctionne hors ligne, sans connexion PostgreSQL ni appel Ollama, et refuse de recopier un contenu JSON invalide dans sa sortie. Le backfill applicatif reste sur le réseau Compose et ne bénéficie pas de ce chemin de calibration.
+Le service `calibration` du [Compose](../compose.yaml) utilise l’image de tests et ne démarre que sur demande. La première commande charge les modèles et lance des inférences. Elle écrit aussi `extraction_cache.json` dans le dossier privé de sortie : les succès sont repris seulement si le benchmark, le digest du modèle et la version du prompt correspondent ; les échecs restent retentables et seuls leurs codes sont enregistrés. L’image `telegram-data-tests:gate2` doit être reconstruite après toute modification du code. `match evaluate` fonctionne hors ligne, sans connexion PostgreSQL ni appel Ollama, et refuse de recopier un contenu JSON invalide dans sa sortie. Le backfill applicatif reste sur le réseau Compose et ne bénéficie pas de ce chemin de calibration.
 
 ## Règles de mesure (`matching-metrics-v1`)
 
@@ -61,6 +61,8 @@ Aucune fausse fusion automatique n’est produite (`false_fusions = 0`), et ces 
 
 ## Vérifications et travaux restants pour le Gate 8
 
-- **177 tests unitaires** réussis sans réseau dans le conteneur `tests` (dont 11 nouveaux tests dans [test_matching_evaluation.py](../tests/unit/test_matching_evaluation.py) couvrant la non-vacuité de la politique manuelle, le comptage séparé des fausses fusions et erreurs de cible, le maintien des erreurs techniques au dénominateur, le traitement des paires `UNCERTAIN`, le rejet des brouillons/doublons/références obsolètes, l’obligation de gel pour `HOLDOUT`, l’exécution hors ligne de `match evaluate` et l’absence de fuite de labels dans `run_pairwise_calibration`).
-- **35 tests d’intégration PostgreSQL** réussis sur bases temporaires dans `integration-tests`.
-- Le passage final du Gate 8 reste ouvert dans l’attente de la revue humaine des 27 paires restantes, de l’amélioration du rappel d’extraction sur les passages cibles et du gel du jeu final du Gate 1.
+Le 29 novembre 2026, l’essai du benchmark `v2` de 30 paires a été interrompu après deux extractions échouées à environ deux minutes chacune, sans résultat réussi en cache à ce stade. Une relance avec un délai HTTP de 30 secondes a d’abord enregistré `OLLAMA_UNREACHABLE` sur une publication (code qui couvrait aussi les délais dépassés à ce moment). Le délai imposé au client Docker n’a pas arrêté immédiatement son conteneur : celui-ci a été arrêté explicitement puis supprimé automatiquement. Le cache privé contient finalement deux extractions réussies et aucun conteneur de calibration ne tourne encore. Le fournisseur distingue désormais `OLLAMA_TIMEOUT` et `OLLAMA_UNREACHABLE` ; le premier code observé ne permet pas de déterminer rétroactivement lequel s’est produit. Aucun score du lot complet n’est disponible. Le diagnostic complet reste ouvert et ne justifie aucun passage de Gate.
+
+- **191 tests unitaires** réussis sans réseau dans le conteneur `tests`, dont les cas de [test_matching_evaluation.py](../tests/unit/test_matching_evaluation.py) couvrant la non-vacuité de la politique manuelle, le maintien des erreurs techniques au dénominateur, le rejet des références obsolètes, l’absence de fuite de labels et la reprise sûre du cache.
+- **39 tests d’intégration PostgreSQL** réussis sur bases temporaires dans `integration-tests`.
+- Le passage final du Gate 8 reste ouvert dans l’attente du diagnostic complet des 30 paires validées, de l’amélioration du rappel d’extraction sur les passages cibles et du gel du jeu final du Gate 1.

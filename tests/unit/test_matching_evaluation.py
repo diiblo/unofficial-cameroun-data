@@ -14,9 +14,10 @@ import unittest
 from unittest.mock import patch
 
 from telegram_data.cli import main
+from telegram_data.extraction import ExtractionError
 from telegram_data.jobs import canonical_sha256
 from telegram_data.matching_evaluation import MatchingEvaluationError, evaluate_matching_predictions, validate_benchmark
-from telegram_data.matching_probe import run_pairwise_calibration
+from telegram_data.matching_probe import run_pairwise_calibration, select_focus_candidate
 from telegram_data.settings import Settings
 
 SCRIPTS = Path(__file__).resolve().parents[2]/"scripts"
@@ -200,3 +201,68 @@ class MatchingPreparationTests(unittest.TestCase):
         metrics = evaluate_matching_predictions(benchmark,predictions)
         self.assertEqual(metrics["coverage"]["technical_failures"],1)
         self.assertEqual(metrics["proposals"]["decision_accuracy"],0)
+
+    def test_unique_candidate_without_focus_evidence_remains_unresolved(self):
+        candidate = SimpleNamespace(quality_status="AUTO_VALIDATED", normalized_json={
+            "evidence": [{"start_offset": 8, "end_offset": 13}],
+        })
+        with patch("telegram_data.matching_probe.validate_and_normalize_candidate", return_value=candidate):
+            with self.assertRaisesRegex(ValueError, "FOCUS_CANDIDATE_UNRESOLVED"):
+                select_focus_candidate([{}], clean_text="cible. autre fait", focus="cible", published_at=None)
+
+    def test_calibration_cache_requires_same_benchmark_and_retries_failed_extractions(self):
+        benchmark = PREP.prepare(self.inputs())
+        extractor = SimpleNamespace(prompt_version="extract-v2", extract_message=lambda **kwargs: SimpleNamespace(candidates=[{}], latency_ms=1))
+        embedder = SimpleNamespace(embed_texts=lambda texts: ([[1, 0] for _ in texts], "synthetic-digest", 2))
+        payload = {"event_type": "ACCIDENT", "event_subtype": "ROAD", "event_date": "2026-03-10",
+                   "temporal_precision": "DAY", "location": {"city": "Douala", "region": "Littoral",
+                   "location_precision": "CITY"}, "impact": {}, "factual_summary": "Accident synthétique.",
+                   "evidence": []}
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(extractor, "extract_message", wraps=extractor.extract_message) as extract, \
+                patch("telegram_data.matching_probe.select_focus_candidate", return_value=payload):
+            cache = Path(folder) / "cache.json"
+            def run():
+                return run_pairwise_calibration(benchmark, self.matching, self.sources, Settings(),
+                    extraction_provider=extractor, embedding_provider=embedder,
+                    extraction_digest="synthetic-digest", cache_path=cache)
+            run()
+            self.assertEqual(extract.call_count, 2)
+            run()
+            self.assertEqual(extract.call_count, 2)
+            saved = json.loads(cache.read_text())
+            saved["entries"]["1"]["candidates"] = None
+            cache.write_text(json.dumps(saved))
+            run()
+            self.assertEqual(extract.call_count, 3)
+            saved = json.loads(cache.read_text())
+            saved["prompt_version"] = "extract-v1"
+            cache.write_text(json.dumps(saved))
+            run()
+            self.assertEqual(extract.call_count, 5)
+            saved = json.loads(cache.read_text())
+            saved["benchmark_sha256"] = "f" * 64
+            cache.write_text(json.dumps(saved))
+            run()
+            self.assertEqual(extract.call_count, 7)
+
+    def test_calibration_cache_records_only_failure_codes_and_retries_them(self):
+        benchmark = PREP.prepare(self.inputs())
+        extractor = SimpleNamespace(prompt_version="extract-v2", extract_message=lambda **kwargs: self.fail("Remplacé par le mock."))
+        embedder = SimpleNamespace(embed_texts=lambda texts: self.fail("Aucun embedding attendu."))
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(extractor, "extract_message", side_effect=ExtractionError(
+                    "Contenu privé à ne pas écrire", error_code="OLLAMA_TIMEOUT")) as extract:
+            cache = Path(folder) / "cache.json"
+            run_pairwise_calibration(benchmark, self.matching, self.sources, Settings(),
+                extraction_provider=extractor, embedding_provider=embedder,
+                extraction_digest="synthetic-digest", cache_path=cache)
+            saved = json.loads(cache.read_text())
+            self.assertEqual(saved["entries"], {})
+            self.assertEqual(saved["failures"], {"1": "OLLAMA_TIMEOUT", "2": "OLLAMA_TIMEOUT"})
+            self.assertNotIn("Contenu privé", cache.read_text())
+            extract.reset_mock()
+            run_pairwise_calibration(benchmark, self.matching, self.sources, Settings(),
+                extraction_provider=extractor, embedding_provider=embedder,
+                extraction_digest="synthetic-digest", cache_path=cache)
+            self.assertEqual(extract.call_count, 2)

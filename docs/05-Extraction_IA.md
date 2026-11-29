@@ -1,6 +1,6 @@
 # Extraction IA structurée, preuves et découpage (Gate 5)
 
-Étape du Gate 5 du 22 novembre 2026. Le module [extraction.py](../src/telegram_data/extraction.py) implémente le fournisseur d’extraction Ollama (`qwen2.5:7b`), le prompt versionné `extract-v1`, le schéma JSON strict `event-candidate-v1`, la vérification déterministe des citations avec offsets Unicode `[start_offset, end_offset)`, le découpage non destructif des messages longs avec réconciliation locale des candidats, l’intégration avec `JobQueue` (`process_next_extract_job`) et l’évaluateur de prédictions (`evaluate_extraction_predictions`).
+Étape du Gate 5 commencée le 22 novembre 2026. Le module [extraction.py](../src/telegram_data/extraction.py) implémente le fournisseur d’extraction Ollama (`qwen2.5:7b`), le prompt initial `extract-v1` et sa version courante `extract-v2`, le schéma JSON strict `event-candidate-v1`, la vérification déterministe des citations avec offsets Unicode `[start_offset, end_offset)`, le découpage non destructif des messages longs avec réconciliation locale des candidats, l’intégration avec `JobQueue` (`process_next_extract_job`) et l’évaluateur de prédictions (`evaluate_extraction_predictions`).
 
 ## Commandes dans Docker
 

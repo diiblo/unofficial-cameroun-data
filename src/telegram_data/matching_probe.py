@@ -3,7 +3,9 @@
 from dataclasses import replace
 from datetime import datetime, timezone
 from hashlib import sha256
+import json
 import math
+from pathlib import Path
 
 from telegram_data.embeddings import EmbeddingError, OllamaEmbeddingProvider, SIGNATURE_VERSION, build_candidate_signature
 from telegram_data.extraction import ExtractionError, OllamaExtractionProvider, PROMPT_VERSION, SCHEMA_VERSION
@@ -32,7 +34,8 @@ def select_focus_candidate(candidates, *, clean_text, focus, published_at):
 
 
 def run_pairwise_calibration(benchmark, matching, sources, settings, *, extraction_provider=None,
-                             embedding_provider=None, extraction_digest=None, timeout=180, progress=None):
+                             embedding_provider=None, extraction_digest=None, timeout=180, progress=None,
+                             cache_path: Path | None = None):
     pairs = validate_benchmark(benchmark)
     require(benchmark["scope"] == "CALIBRATION", "Ce diagnostic ne consomme aucun jeu final.")
     references = {pair["pair_id"]:pair for pair in pairs if pair["status"] == "VALIDATED"}
@@ -50,7 +53,23 @@ def run_pairwise_calibration(benchmark, matching, sources, settings, *, extracti
     embedder = embedding_provider or OllamaEmbeddingProvider(settings,timeout=timeout)
     if extraction_digest is None:
         extraction_digest = OllamaEmbeddingProvider(replace(settings,embedding_model=settings.extraction_model),timeout=timeout).fetch_model_digest()
-    cache, selected, errors, extraction_times = {}, {}, {}, {}
+    benchmark_sha256 = canonical_sha256(benchmark)
+    cache, selected, errors, extraction_times, extraction_failures = {}, {}, {}, {}, {}
+    if cache_path is not None and Path(cache_path).exists():
+        try:
+            saved = json.loads(Path(cache_path).read_text(encoding="utf-8"))
+            if (isinstance(saved, dict) and saved.get("extraction_digest") == extraction_digest
+                    and saved.get("prompt_version") == extractor.prompt_version
+                    and saved.get("benchmark_sha256") == benchmark_sha256):
+                for k, entry in (saved.get("entries") or {}).items():
+                    mid = int(k)
+                    if not isinstance(entry, dict) or not isinstance(entry.get("candidates"), list):
+                        continue
+                    cache[mid] = entry["candidates"]
+                    if isinstance(entry.get("latency_ms"), int):
+                        extraction_times[mid] = entry["latency_ms"]
+        except (OSError, ValueError, TypeError):
+            cache, extraction_times = {}, {}
     for pair in selected_pairs:
         for side in ("left","right"):
             target = pair[side]
@@ -64,8 +83,24 @@ def run_pairwise_calibration(benchmark, matching, sources, settings, *, extracti
                                                        published_at=published,model_digest=extraction_digest)
                     cache[identity] = result.candidates
                     extraction_times[identity] = result.latency_ms
-                except ExtractionError:
+                except ExtractionError as error:
                     cache[identity] = None
+                    extraction_failures[identity] = error.error_code
+                if cache_path is not None:
+                    Path(cache_path).parent.mkdir(parents=True, exist_ok=True)
+                    Path(cache_path).write_text(
+                        json.dumps({
+                            "extraction_digest": extraction_digest,
+                            "prompt_version": extractor.prompt_version,
+                            "benchmark_sha256": benchmark_sha256,
+                            "entries": {
+                                str(m): {"candidates": c, "latency_ms": extraction_times.get(m, 0)}
+                                for m, c in cache.items() if c is not None
+                            },
+                            "failures": {str(m): code for m, code in extraction_failures.items()},
+                        }, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
                 if progress:
                     progress(len(cache))
             try:

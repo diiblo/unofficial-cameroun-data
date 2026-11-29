@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import unittest
 from unittest.mock import patch
+from urllib.error import URLError
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
@@ -52,6 +53,17 @@ def make_valid_event(
 
 
 class ExtractionUnitTests(unittest.TestCase):
+    def test_ollama_timeout_is_distinct_from_unreachable_service(self):
+        provider = extraction.OllamaExtractionProvider(Settings())
+        for failure, expected in ((TimeoutError(), "OLLAMA_TIMEOUT"),
+                                  (URLError(TimeoutError()), "OLLAMA_TIMEOUT"),
+                                  (URLError("connection refused"), "OLLAMA_UNREACHABLE")):
+            with self.subTest(expected=expected), patch("telegram_data.extraction.build_opener") as opener:
+                opener.return_value.open.side_effect = failure
+                with self.assertRaises(extraction.ExtractionError) as error:
+                    provider._call_ollama_generate("Texte synthétique")
+                self.assertEqual(error.exception.error_code, expected)
+
     def test_packaged_taxonomy_matches_repository_taxonomy(self):
         from importlib.resources import files
         repo_taxonomy = (ROOT / "taxonomy" / "v3.json").read_text(encoding="utf-8").strip()
@@ -121,16 +133,36 @@ class ExtractionUnitTests(unittest.TestCase):
         # 4. Citation inventée absente du texte source
         fab = copy.deepcopy(base_ev)
         fab["evidence"][0]["quote"] = "citation totalement inventée"
+        fab["evidence"][1]["quote"] = "citation totalement inventée"
         with self.assertRaises(extraction.ExtractionError) as err:
-            extraction.validate_extraction_payload({"message_id": "1", "is_relevant": True, "events": [fab]}, text)
+            extraction.validate_extraction_payload(
+                {"message_id": "1", "is_relevant": True, "events": [fab]},
+                "Un événement routier à Yaoundé a fait 2 victimes.",
+            )
         self.assertEqual(err.exception.error_code, "FABRICATED_EVIDENCE_QUOTE")
 
         # 5. Champ critique renseigné sans preuve correspondante
         unbacked = copy.deepcopy(base_ev)
+        unbacked["impact"]["death_count"] = None
+        unbacked["evidence"] = [e for e in unbacked["evidence"] if e["field"] != "impact.death_count"]
         unbacked["impact"]["injured_count"] = 5
         with self.assertRaises(extraction.ExtractionError) as err:
             extraction.validate_extraction_payload({"message_id": "1", "is_relevant": True, "events": [unbacked]}, text)
         self.assertEqual(err.exception.error_code, "UNSUPPORTED_CRITICAL_FIELDS")
+
+    def test_evidence_cannot_be_reanchored_to_a_different_impact_or_concatenated_words(self):
+        text = "Un accident de la circulation à Yaoundé a fait 2 morts."
+        event = make_valid_event(death_count=3, quote_deaths="3 morts")
+        with self.assertRaises(extraction.ExtractionError) as error:
+            extraction.validate_extraction_payload({"message_id": "1", "is_relevant": True, "events": [event]}, text)
+        self.assertEqual(error.exception.error_code, "FABRICATED_EVIDENCE_QUOTE")
+
+        with self.assertRaises(extraction.ExtractionError) as error:
+            extraction.locate_quote_offsets("mortblessé", "mort blessé")
+        self.assertEqual(error.exception.error_code, "FABRICATED_EVIDENCE_QUOTE")
+        source = "victime torturée,maltraitée"
+        start, end = extraction.locate_quote_offsets(source, "torturée, maltraitée")
+        self.assertEqual(source[start:end], "torturée,maltraitée")
 
     def test_long_message_chunking_preserves_offsets_and_reconciles_local_candidates(self):
         intro = "Premier fait : un accident de la circulation à Yaoundé a fait 2 morts.\n\n"

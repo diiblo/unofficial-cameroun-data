@@ -44,7 +44,7 @@ class JobsUnitTests(unittest.TestCase):
         self.assertEqual(spec1.run_fingerprint, spec2.run_fingerprint)
         self.assertEqual(spec1.processing_run_id, spec2.processing_run_id)
 
-        spec_new_prompt = jobs.ProcessingRunSpec.from_settings(settings, prompt_version="extract-v2")
+        spec_new_prompt = jobs.ProcessingRunSpec.from_settings(settings, prompt_version="extract-v3")
         self.assertNotEqual(spec1.run_fingerprint, spec_new_prompt.run_fingerprint)
         self.assertNotEqual(spec1.processing_run_id, spec_new_prompt.processing_run_id)
 

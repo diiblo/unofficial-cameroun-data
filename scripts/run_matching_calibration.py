@@ -30,7 +30,8 @@ def main():
         for name in ("matching","sources"):
             require(sha256(getattr(args,name).read_bytes()).hexdigest() == benchmark["provenance"][name+"_sha256"], "Entrée différente du benchmark.")
         predictions = run_pairwise_calibration(benchmark,read_json(args.matching),read_json(args.sources),Settings.from_env(),
-            timeout=args.timeout,progress=lambda count:print(f"Extraction de calibration : {count} publication(s) traitée(s).",file=sys.stderr,flush=True))
+            timeout=args.timeout,cache_path=args.output_dir/"extraction_cache.json",
+            progress=lambda count:print(f"Extraction de calibration : {count} publication(s) traitée(s).",file=sys.stderr,flush=True))
         metrics = evaluate_matching_predictions(benchmark,predictions)
         write_outputs(args.output_dir,{"predictions.json":encoded(predictions),"metrics.json":encoded(metrics)})
         print(encoded(metrics),end="")

@@ -35,7 +35,7 @@ class LeaseExpiredError(JobError):
 class ProcessingRunSpec:
     extraction_model: str
     embedding_model: str
-    prompt_version: str = "extract-v1"
+    prompt_version: str = "extract-v2"
     schema_version: str = "event-candidate-v1"
     taxonomy_version: str = "v3"
     geo_ref_version: str = "geo-v1"
@@ -57,7 +57,7 @@ class ProcessingRunSpec:
         cls,
         settings: Settings,
         *,
-        prompt_version: str = "extract-v1",
+        prompt_version: str = "extract-v2",
         schema_version: str = "event-candidate-v1",
         taxonomy_version: str = "v3",
         geo_ref_version: str = "geo-v1",

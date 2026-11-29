@@ -111,7 +111,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Gate 5 Extraction IA
 
-- [x] Implémenter le [fournisseur Ollama et les prompts versionnés](05-Extraction_IA.md) (`OllamaExtractionProvider`, `PROMPT_VERSION=extract-v1`, taxonomie V3 embarquée).
+- [x] Implémenter le [fournisseur Ollama et les prompts versionnés](05-Extraction_IA.md) (`OllamaExtractionProvider`, prompt initial `extract-v1`, version courante `extract-v2`, taxonomie V3 embarquée).
 - [x] Formaliser le JSON Schema (`SCHEMA_VERSION=event-candidate-v1`) et sa validation applicative (`validate_extraction_payload`, rejet des citations inventées et des champs sans preuve).
 - [x] Extraire zéro, un ou plusieurs candidats avec preuves et offsets Unicode `[start_offset, end_offset)` par message, intégré à `JobQueue` (`process_next_extract_job`).
 - [x] Gérer les messages longs avec conservation des positions (`chunk_clean_text`) et réconciliation locale (`reconcile_chunk_candidates`) ; essai réel `extract-smoke` (`qwen2.5:7b` sur 0, 1 et 2 faits), 147 tests unitaires et 14 tests SQL réussis dans Docker.
@@ -150,6 +150,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Vérifier « 2 morts et 7 blessés » puis « 3 morts » : 3 morts et 7 blessés ; conserver les observations contradictoires sans modification implicite du bilan.
 - [ ] Mesurer les fausses fusions et la charge de revue ([protocole et diagnostic de calibration](08-Evaluation_Matching.md) implémentés : `match evaluate` ; les 30 paires de calibration sont revues, mais le nouveau diagnostic et le jeu final `HOLDOUT` restent à exécuter et geler).
 - [x] Fournir et vérifier le service Compose `calibration` en réseau hôte : accès local à Ollama et démarrage du script, sans modifier le service hôte ni lancer l’inférence complète.
+- [x] Sécuriser la reprise du diagnostic : cache privé lié au benchmark, au digest du modèle et à la version du prompt ; seuls les succès sont réutilisés, les erreurs sont conservées sous forme de codes et retentables ; preuve de focus toujours obligatoire.
 
 ## Gate 9 Analytique et exports
 

@@ -10,6 +10,7 @@ from importlib.resources import files
 import json
 import math
 from pathlib import Path
+import re
 from time import perf_counter
 from urllib.error import URLError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -19,7 +20,7 @@ from telegram_data.jobs import JobQueue, ProcessingRunSpec
 from telegram_data.settings import Settings
 
 
-PROMPT_VERSION = "extract-v1"
+PROMPT_VERSION = "extract-v2"
 SCHEMA_VERSION = "event-candidate-v1"
 
 LOCATION_FIELDS = (
@@ -184,8 +185,11 @@ def build_extraction_system_prompt(taxonomy: dict | None = None) -> str:
         "Tu es un extracteur factuel d’événements de sécurité publique à partir de publications Telegram.\n"
         "RÈGLES STRICTES :\n"
         "1. Extrais uniquement les faits de sécurité publique explicitement rapportés dans le texte fourni "
-        "(crimes, conflits armés, troubles civils avec violence ou blocage, opérations de sécurité, accidents, "
-        "catastrophes, disparitions, incidents graves de sécurité publique comme les coupures/absences d’électricité).\n"
+        "(crimes, enlèvements ou séquestrations — y compris un témoignage à la 1re personne d’une victime disant "
+        "'j’ai été kidnappé/enlevé' ou décrivant sa détention/extorsion par des hommes en tenue —, agressions, "
+        "maltraitances ou violences domestiques, conflits armés, troubles civils avec violence ou blocage, "
+        "opérations de sécurité, accidents, catastrophes, disparitions ou personnes retrouvées après disparition, "
+        "incidents graves de sécurité publique comme les coupures/absences d’électricité).\n"
         "2. Si le message ne décrit aucun fait admissible (salutation, publicité, opinion générale, grève salariale "
         "sans violence, message vide), retourne is_relevant=false et events=[].\n"
         "3. Si le message décrit plusieurs faits distincts, crée un élément dans events par fait distinct.\n"
@@ -193,7 +197,8 @@ def build_extraction_system_prompt(taxonomy: dict | None = None) -> str:
         + "\n".join(taxonomy_lines)
         + "\n5. Tags contextuels autorisés (context_tags) : "
         + tags_line
-        + ". Utilise context_tags=[] sauf si un tag est explicitement justifié par un mot du texte.\n"
+        + ". Utilise context_tags=[] sauf si un tag est explicitement justifié par un mot du texte, et n’écris JAMAIS un code anglais "
+        "(comme 'DOMESTIC') dans quote.\n"
         "6. N’invente et ne déduis JAMAIS de pays, de région, de date, d’heure, d’arme ou de bilan humain :\n"
         "   - Si seule une ville est écrite dans le texte (ex. 'à Yaoundé', 'à Douala', 'à Bafoussam') sans que "
         "le mot du pays ou de la région apparaisse dans le texte, laisse country_raw=null et region_raw=null "
@@ -204,7 +209,7 @@ def build_extraction_system_prompt(taxonomy: dict | None = None) -> str:
         "chaque impact.* non null), tu DOIS ajouter une entrée dans evidence "
         "{\"field\": \"<nom_du_champ>\", \"quote\": \"<extrait_exact>\"}.\n"
         "   - Chaque quote DOIT être un court extrait de 1 à 5 mots copié À L’IDENTIQUE depuis le TEXTE SOURCE "
-        "(sans reformuler ni déplacer un mot, et jamais un code anglais comme 'ACCIDENT' ou 'ROAD').\n"
+        "(même orthographe, même ponctuation, sans reformuler ni résumer, et jamais un code anglais).\n"
         "   - Exemple pour le texte 'Un effondrement d’immeuble à Ville-Exemple a fait 5 blessés.' :\n"
         "     event_type='ACCIDENT', event_subtype='BUILDING', event_date_raw=null, "
         "location.city_raw='Ville-Exemple' (autres location.* à null), impact.injured_count=5 (autres impact.* à null), "
@@ -349,13 +354,21 @@ def locate_quote_offsets(
             if idx == -1:
                 idx = lower_text.find(lower_quote)
 
-    if idx == -1:
-        raise ExtractionError(
-            "Citation absente du texte nettoyé source.",
-            error_code="FABRICATED_EVIDENCE_QUOTE",
-        )
-    end = idx + len(cleaned_quote)
-    return idx, end
+    if idx != -1:
+        return idx, idx + len(cleaned_quote)
+
+    # 3. Tolérance aux variantes d’espaces/apostrophes autour de la ponctuation (ex. 'torturée, maltraitée' vs 'torturée,maltraitée')
+    tokens = [re.escape(tok) for tok in re.split(r"[\s,;:’'\"]+", cleaned_quote) if tok]
+    if tokens:
+        pattern = re.compile(r"[\s,;:’'\"]+".join(tokens), re.IGNORECASE)
+        match = pattern.search(full_clean_text, chunk_start, window_end) or pattern.search(full_clean_text)
+        if match is not None and match.start() < match.end():
+            return match.start(), match.end()
+
+    raise ExtractionError(
+        "Citation absente du texte nettoyé source.",
+        error_code="FABRICATED_EVIDENCE_QUOTE",
+    )
 
 
 def validate_and_enrich_event_candidate(
@@ -694,8 +707,8 @@ class OllamaExtractionProvider:
         *,
         prompt_version: str = PROMPT_VERSION,
         schema_version: str = SCHEMA_VERSION,
-        max_chunk_chars: int = 2400,
-        overlap_chars: int = 240,
+        max_chunk_chars: int = 6000,
+        overlap_chars: int = 300,
         timeout: float = 120.0,
     ):
         self.settings = settings
@@ -806,7 +819,7 @@ class OllamaExtractionProvider:
                 "temperature": 0,
                 "seed": 42,
                 "num_ctx": 4096,
-                "num_predict": 1536,
+                "num_predict": 768,
             },
             "system": self.system_prompt,
             "prompt": prompt,
@@ -825,10 +838,11 @@ class OllamaExtractionProvider:
             if not isinstance(result, dict):
                 raise ExtractionError("Objet JSON Ollama attendu.", error_code="OLLAMA_INVALID_ENVELOPE")
             return result
-        except (OSError, URLError):
+        except (OSError, URLError) as error:
+            timed_out = isinstance(error, TimeoutError) or isinstance(getattr(error, "reason", None), TimeoutError)
             raise ExtractionError(
-                "Appel Ollama /api/generate impossible ou hors délai.",
-                error_code="OLLAMA_UNREACHABLE",
+                "Appel Ollama /api/generate hors délai." if timed_out else "Appel Ollama /api/generate impossible.",
+                error_code="OLLAMA_TIMEOUT" if timed_out else "OLLAMA_UNREACHABLE",
                 retryable=True,
             ) from None
         except (ValueError, UnicodeError) as error:
