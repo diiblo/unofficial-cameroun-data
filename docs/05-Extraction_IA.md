@@ -87,4 +87,18 @@ Depuis `extract-v3`, si une sortie échoue pour citation absente ou champ sans p
 | `event_subtype.accuracy` / `impact_exact_match_rate` | `0.6364` / `0.9481` | `0.5294` / **`0.9538`** |
 | Latence (`106` succès / `73` appels LLM hors vides) | `p50=11 554 ms` / `19 031 ms` | `p50=16 775 ms` / `57 641 ms` (`p95=154 824 ms`) |
 
-  - **200 tests unitaires et 39 tests d’intégration PostgreSQL** réussis dans Docker. Le passage final du Gate 5 reste subordonné à l’ajustement des critères de latence/qualité dans [PROTOCOLE_ANNOTATION.md](PROTOCOLE_ANNOTATION.md) et à l’évaluation unique du jeu final `HOLDOUT` après son gel au Gate 1.
+  - **Évaluation finale unique sur le jeu `HOLDOUT` gelé (2 décembre 2026, `data/private/gate5/holdout/v1/`)** : exécutée une seule fois sur les **24 publications gelées** (`data/private/gate1/holdout_frozen/v1/`, `10` pertinentes / `11` événements, `14` non pertinentes, annotées par `diiblo`) avec `qwen2.5:7b` et `extract-v3+` figé (`--timeout 240`, **0 timeout**, `23/24` succès, `1 FABRICATED_EVIDENCE_QUOTE` sur un cas non pertinent bloquant tout faux positif) :
+
+| Mesure (`HOLDOUT` gelé, 24 publications, `qwen2.5:7b` + `extract-v3+`) | Valeur observée | Cible CPU proposée ([PROTOCOLE_ANNOTATION.md](PROTOCOLE_ANNOTATION.md)) |
+| --- | --- | --- |
+| `schema_compliance_rate` | **`0.9583`** (`23/24`) | ≥ `95 %` (atteint) |
+| `evidence_exact_quote_rate` | **`1.00`** (`100 %`) | `100 %` (atteint) |
+| `null_impact_preservation_rate` | **`0.9825`** | ≥ `98 %` (atteint) |
+| `impact_exact_match_rate` | **`0.9841`** | — |
+| `relevance` (`tp` / `fp` / `tn` / `fn`) | **`9` / `0` / `14` / `1`** | `0` faux positif |
+| `relevance.precision` / `recall` / `f1` | **`1.00` / `0.9000` / `0.9474`** | ≥ `95 %` / ≥ `75 %` / ≥ `85 %` (atteint) |
+| `event_type.accuracy` / `macro_f1` | **`1.00` (`9/9`) / `0.9222`** | ≥ `85 %` (atteint, y compris cible V1 initiale) |
+| `event_subtype.accuracy` | `0.5556` (`5/9`) | — |
+| Latence CPU (`23` appels LLM) | **`p50 = 19 582 ms`** (`p95 = 112 076 ms`, `max = 166 346 ms`) | ≤ `60 s` (atteint) |
+
+  - **201 tests unitaires et 39 tests d’intégration PostgreSQL** réussis dans Docker. La validation métier formelle des Gates 1, 5, 7 et 8 (signature du manifeste `gate-attestation-v1`) relève de l’opérateur `diiblo`.
