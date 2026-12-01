@@ -1,6 +1,6 @@
 # Extraction IA structurée, preuves et découpage (Gate 5)
 
-Étape du Gate 5 commencée le 22 novembre 2026. Le module [extraction.py](../src/telegram_data/extraction.py) implémente le fournisseur d’extraction Ollama (`qwen2.5:7b`), le prompt initial `extract-v1` et sa version courante `extract-v2`, le schéma JSON strict `event-candidate-v1`, la vérification déterministe des citations avec offsets Unicode `[start_offset, end_offset)`, le découpage non destructif des messages longs avec réconciliation locale des candidats, l’intégration avec `JobQueue` (`process_next_extract_job`) et l’évaluateur de prédictions (`evaluate_extraction_predictions`).
+Étape du Gate 5 commencée le 22 novembre 2026. Le module [extraction.py](../src/telegram_data/extraction.py) implémente le fournisseur d’extraction Ollama (`qwen2.5:7b`), la version initiale `extract-v1` et la version courante `extract-v3` (réparation déterministe après génération), le schéma JSON strict `event-candidate-v1`, la vérification déterministe des citations avec offsets Unicode `[start_offset, end_offset)`, le découpage non destructif des messages longs avec réconciliation locale des candidats, l’intégration avec `JobQueue` (`process_next_extract_job`) et l’évaluateur de prédictions (`evaluate_extraction_predictions`).
 
 ## Commandes dans Docker
 
@@ -15,8 +15,7 @@ docker compose run --rm --no-deps --entrypoint python \
   calibration /app/scripts/run_extraction_calibration.py \
   --sample /app/data/private/gate1/review/coverage_v2/extraction_sample.json \
   --review /app/data/private/gate1/review/coverage_v2/extraction_review.json \
-  --seed-cache /app/data/private/gate8/calibration/v2/extraction_cache.json \
-  --output-dir /app/data/private/gate5/calibration/v1 \
+  --output-dir /app/data/private/gate5/calibration/v2 \
   --timeout 180 --max-new-extractions 2
 ```
 
@@ -36,8 +35,10 @@ Après décodage JSON, `validate_extraction_payload` applique les contrôles dé
 1. Cohérence `bool(events) == is_relevant` (`is_relevant=false` si et seulement si `events=[]`).
 2. Appartenance de `event_type` aux 8 catégories V3, compatibilité de `event_subtype` avec `event_type` et validité de `context_tags`.
 3. Rejet des booléens ou nombres négatifs dans `impact.*` ; conservation de `null` pour toute valeur non renseignée.
-4. Présence d’au moins une preuve dans `evidence` pour chaque champ critique non `null` (`event_type`, `event_subtype`, `event_date_raw`, `event_time_raw`, `weapon_raw`, `location.*`, `impact.*` et `context_tags` non vide).
+4. Preuve exacte pour au moins un des champs `event_type` ou `event_subtype`, localisation directe possible des chaînes brutes non `null` (`event_date_raw`, `event_time_raw`, `weapon_raw`, `location.*`) et preuve obligatoire pour chaque compteur `impact.*` non `null`. Les tags sont contrôlés par la taxonomie, sans obligation de citation dans le validateur.
 5. Localisation exacte de chaque `quote` dans `clean_text` (`locate_quote_offsets`) et enrichissement de la preuve avec `"start_offset"` et `"end_offset"` vérifiant `clean_text[start_offset:end_offset] == quote`.
+
+Depuis `extract-v3`, si une sortie échoue pour citation absente ou champ sans preuve, `repair_unproven_model_fields` retire uniquement les citations introuvables et remet à `null` les compteurs d’impact qui ne possèdent plus de citation. Le résultat repasse ensuite **tous** les contrôles ci-dessus ; un type d’événement sans preuve reste rejeté. La sortie brute du modèle et la liste des corrections figurent dans `raw_output` pour l’audit. Le prompt métier et le schéma restent identiques à `extract-v2`, mais la version d’extraction et celle du run passent à `extract-v3` pour isoler les nouveaux résultats. Le cache `extract-v2` ne doit pas être réutilisé comme cache `extract-v3`.
 
 ## Messages sans texte, messages longs et réconciliation locale
 
@@ -52,7 +53,7 @@ Après décodage JSON, `validate_extraction_payload` applique les contrôles dé
 
 ## Vérifications, sonde de calibration par tranche et état du Gate 5
 
-- **197 tests unitaires** réussis sans réseau dans le conteneur `tests` (dont 9 suites dans [test_extraction.py](../tests/unit/test_extraction.py)).
+- **198 tests unitaires** réussis sans réseau dans le conteneur `tests` (dont 12 contrôles dans [test_extraction.py](../tests/unit/test_extraction.py)).
 - **39 tests d’intégration PostgreSQL** réussis sur bases temporaires dans `integration-tests` (dont [test_extraction.py](../tests/integration/test_extraction.py)).
 - **Contrôle réel `extract-smoke` avec `qwen2.5:7b` depuis Docker** : `status=OK` sur les trois cas synthétiques du contrat complet `event-candidate-v1` (`zero_event` : 0 candidat, 6 074 ms ; `single_event` : 1 candidat `ACCIDENT`, 69 302 ms ; `two_events` : 2 candidats `ACCIDENT` et `SECURITY_OPERATION`, 117 760 ms), avec citations et offsets Unicode vérifiés sur `clean_text`.
 - **Sonde de calibration par tranche (`run_extraction_calibration` dans [matching_probe.py](../src/telegram_data/matching_probe.py) et [run_extraction_calibration.py](../scripts/run_extraction_calibration.py))** sur les 109 annotations validées de `data/private/gate1/review/coverage_v2/` (`data/private/gate5/calibration/v1/extraction_cache.json`) :
@@ -66,3 +67,4 @@ Après décodage JSON, `validate_extraction_payload` applique les contrôles dé
 - **Tranche du 30 novembre (88 / 109 publications)** : 72 succès, 16 rejets techniques (`12 FABRICATED_EVIDENCE_QUOTE`, `4 UNSUPPORTED_CRITICAL_FIELDS`) et 21 publications restantes. Métriques intermédiaires recalculées sans nouvel appel au modèle avec `--max-new-extractions 0` : conformité du schéma `0.8182`, citations exactes `1.0`, précision de pertinence `1.0`, rappel `0.2647`, F1 `0.4186`, F1 macro des catégories `0.2847`, conservation des impacts inconnus `0.931`. La latence des succès est `p50=7 285 ms`, `p95=107 792 ms` ; 33 messages vides à 0 ms entrent dans cette distribution. Un lot a été arrêté après six publications lorsque la mémoire disponible est descendue vers 2,5 Gio ; le cache est conservé et aucun conteneur de calibration ne reste actif.
 - **Calibration complète le 1er décembre (109 / 109 publications)** : `predictions.json` et `metrics.json` sont produits localement dans `data/private/gate5/calibration/v1/` avec le prompt `extract-v2`. Le cache contient 86 succès et 23 rejets (`15 FABRICATED_EVIDENCE_QUOTE`, `6 UNSUPPORTED_CRITICAL_FIELDS`, `2 INCOMPATIBLE_EVENT_SUBTYPE`). La conformité du schéma est `0.789`, les citations des sorties acceptées sont exactes (`1.0`), la pertinence donne `tp=11`, `fp=0`, `tn=65`, `fn=33`, `precision=1.0`, `recall=0.25`, `f1=0.4`. Le F1 macro des catégories est `0.1775`, l’exactitude des sous-types `0.6364`, la conservation des impacts inconnus `0.9429`. Parmi les 33 faux négatifs, 22 sont des sorties rejetées par les contrôles et 11 des réponses sans événement. La latence des 86 succès est `p50=11 554 ms`, `p95=102 321 ms` ; parmi les 53 succès ayant appelé le modèle, `p50=19 031 ms`, `p95=115 848 ms` (33 messages vides/service à 0 ms exclus).
 - **Critères proposés non atteints** : conformité du schéma à 100 %, F1 macro des catégories, exactitude des sous-types, conservation des impacts inconnus et latence ; le rappel est également faible. Les 23 sorties rejetées restent comptées comme échecs ; les citations inventées et champs non étayés ne sont pas acceptés. La prochaine étape est d’examiner sur la seule calibration les citations, sous-types et cas sans événement, puis de versionner et mesurer une correction. Le lot final `HOLDOUT` doit être annoté et gelé au Gate 1 avant toute évaluation finale ; cette calibration ne valide pas le Gate 5.
+- **Sonde ciblée `extract-v3` du 1er décembre** : deux publications auparavant rejetées sous `extract-v2`, l’une pour champ sans preuve et l’autre pour citation absente, produisent chacune un candidat après remise à `null` du seul compteur d’impact non étayé. Les sorties brutes et les actions de réparation restent auditables. Ce contrôle ne mesure ni les 23 anciens rejets dans leur ensemble, ni les 11 réponses sans événement. **198 tests unitaires et 39 tests d’intégration** passent dans Docker ; la calibration complète `extract-v3` reste à effectuer dans un nouveau répertoire privé avant toute conclusion sur la qualité.

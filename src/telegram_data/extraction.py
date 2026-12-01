@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
@@ -20,7 +21,7 @@ from telegram_data.jobs import JobQueue, ProcessingRunSpec
 from telegram_data.settings import Settings
 
 
-PROMPT_VERSION = "extract-v2"
+PROMPT_VERSION = "extract-v3"
 SCHEMA_VERSION = "event-candidate-v1"
 
 LOCATION_FIELDS = (
@@ -594,6 +595,42 @@ def validate_extraction_payload(
     return is_relevant, validated_events
 
 
+def repair_unproven_model_fields(
+    payload: dict,
+    full_clean_text: str,
+    *,
+    chunk_start: int = 0,
+    chunk_end: int | None = None,
+) -> tuple[dict, list[str]]:
+    """Retire les citations introuvables et les seuls compteurs laissés sans preuve."""
+    repaired = deepcopy(payload)
+    changes: list[str] = []
+    for index, event in enumerate(repaired.get("events", [])):
+        if not isinstance(event, dict) or not isinstance(event.get("evidence"), list):
+            continue
+        kept = []
+        for proof in event["evidence"]:
+            if not isinstance(proof, dict) or not isinstance(proof.get("quote"), str):
+                kept.append(proof)
+                continue
+            try:
+                locate_quote_offsets(full_clean_text, proof["quote"], chunk_start=chunk_start, chunk_end=chunk_end)
+            except ExtractionError as error:
+                if error.error_code == "FABRICATED_EVIDENCE_QUOTE":
+                    changes.append(f"events[{index}].evidence.{proof.get('field')}:quote_absente")
+                    continue
+            kept.append(proof)
+        event["evidence"] = kept
+        supported = {proof["field"] for proof in kept if isinstance(proof, dict) and isinstance(proof.get("field"), str)}
+        impact = event.get("impact")
+        if isinstance(impact, dict):
+            for field in IMPACT_FIELDS:
+                if impact.get(field) is not None and f"impact.{field}" not in supported:
+                    impact[field] = None
+                    changes.append(f"events[{index}].impact.{field}:preuve_absente")
+    return repaired, changes
+
+
 def reconcile_chunk_candidates(chunk_candidates: list[list[dict]]) -> list[dict]:
     """Réconcilie localement les candidats extraits des chunks d’un même message long."""
     reconciled: list[dict] = []
@@ -772,22 +809,38 @@ class OllamaExtractionProvider:
             )
             raw_response = self._call_ollama_generate(user_prompt)
             parsed = self._parse_response_json(raw_response, msg_id_str)
-            _, validated = validate_extraction_payload(
-                parsed,
-                clean_text,
-                expected_message_id=msg_id_str,
-                taxonomy=self.taxonomy,
-                chunk_start=chunk.start_offset,
-                chunk_end=chunk.end_offset,
-            )
+            repair_actions: list[str] = []
+            try:
+                _, validated = validate_extraction_payload(
+                    parsed, clean_text, expected_message_id=msg_id_str, taxonomy=self.taxonomy,
+                    chunk_start=chunk.start_offset, chunk_end=chunk.end_offset,
+                )
+            except ExtractionError as error:
+                if error.error_code not in {"FABRICATED_EVIDENCE_QUOTE", "UNSUPPORTED_CRITICAL_FIELDS"}:
+                    raise
+                repaired, repair_actions = repair_unproven_model_fields(
+                    parsed, clean_text, chunk_start=chunk.start_offset, chunk_end=chunk.end_offset,
+                )
+                if not repair_actions:
+                    raise
+                try:
+                    _, validated = validate_extraction_payload(
+                        repaired, clean_text, expected_message_id=msg_id_str, taxonomy=self.taxonomy,
+                        chunk_start=chunk.start_offset, chunk_end=chunk.end_offset,
+                    )
+                except ExtractionError:
+                    raise error from None
             chunk_candidates.append(validated)
-            chunk_raw_outputs.append({
+            chunk_output = {
                 "chunk_index": chunk.chunk_index,
                 "start_offset": chunk.start_offset,
                 "end_offset": chunk.end_offset,
                 "chunk_hash": chunk.chunk_hash,
                 "output": parsed,
-            })
+            }
+            if repair_actions:
+                chunk_output["repair_actions"] = repair_actions
+            chunk_raw_outputs.append(chunk_output)
 
         reconciled = reconcile_chunk_candidates(chunk_candidates)
         elapsed_ms = max(1, int(round((perf_counter() - start_timer) * 1000)))

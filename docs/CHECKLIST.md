@@ -111,13 +111,14 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Gate 5 Extraction IA
 
-- [x] Implémenter le [fournisseur Ollama et les prompts versionnés](05-Extraction_IA.md) (`OllamaExtractionProvider`, prompt initial `extract-v1`, version courante `extract-v2`, taxonomie V3 embarquée).
+- [x] Implémenter le [fournisseur Ollama et les versions d’extraction](05-Extraction_IA.md) (`OllamaExtractionProvider`, version initiale `extract-v1`, version courante `extract-v3`, taxonomie V3 embarquée).
 - [x] Formaliser le JSON Schema (`SCHEMA_VERSION=event-candidate-v1`) et sa validation applicative (`validate_extraction_payload`, rejet des citations inventées et des champs sans preuve).
+- [x] Ajouter la réparation déterministe bornée de `extract-v3` : retirer une citation introuvable, mettre à `null` un compteur d’impact sans preuve, revalider intégralement et conserver la sortie brute ainsi que le code d’erreur initial en cas d’échec ; deux sondes réelles ciblées et 198 tests unitaires / 39 tests SQL réussis dans Docker.
 - [x] Extraire zéro, un ou plusieurs candidats avec preuves et offsets Unicode `[start_offset, end_offset)` par message, intégré à `JobQueue` (`process_next_extract_job`).
 - [x] Gérer les messages longs avec conservation des positions (`chunk_clean_text`) et réconciliation locale (`reconcile_chunk_candidates`) ; essai réel `extract-smoke` (`qwen2.5:7b` sur 0, 1 et 2 faits), 147 tests unitaires et 14 tests SQL réussis dans Docker.
 - [x] Mesurer latence, erreurs et qualité de Qwen 2.5:7b sur le [jeu de calibration validé](05-Extraction_IA.md) avec `run_extraction_calibration` et [run_extraction_calibration.py](../scripts/run_extraction_calibration.py) : **109 / 109 publications** évaluées sous `data/private/gate5/calibration/v1/`, 86 succès, 23 rejets, `schema_compliance_rate = 0.789`, `relevance.recall = 0.25`, `event_type.macro_f1 = 0.1775`, latence `p50 = 11 554 ms` sur les succès.
-- [ ] Analyser les 23 rejets et 11 réponses sans événement sur la calibration, versionner une correction du prompt ou du traitement sans affaiblir les preuves, puis mesurer son effet sur le même jeu.
-- [ ] Comparer la version corrigée aux critères fixés et évaluer le jeu final `HOLDOUT` après son annotation et son gel au Gate 1 avant de valider le Gate 5 (197 tests unitaires et 39 tests SQL réussis dans Docker pour la version courante).
+- [ ] Mesurer `extract-v3` sur les 109 publications de calibration dans un nouveau cache privé, comparer aux 23 rejets et 11 réponses sans événement de `extract-v2`, puis traiter les écarts restants sans affaiblir les preuves.
+- [ ] Comparer la version corrigée aux critères fixés et évaluer le jeu final `HOLDOUT` après son annotation et son gel au Gate 1 avant de valider le Gate 5 (198 tests unitaires et 39 tests SQL réussis dans Docker pour la version courante).
 
 ## Gate 6 Validation et normalisation
 

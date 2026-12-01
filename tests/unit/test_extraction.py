@@ -242,6 +242,38 @@ class ExtractionUnitTests(unittest.TestCase):
         self.assertEqual(len(res_valid.candidates), 1)
         self.assertEqual(res_valid.candidates[0]["impact"]["death_count"], 2)
 
+    def test_provider_repairs_unproven_impacts_but_keeps_required_event_proof(self):
+        settings = Settings.from_env({})
+        provider = extraction.OllamaExtractionProvider(settings)
+        text = "Un accident de la circulation à Yaoundé a fait 2 morts."
+
+        def extract(event):
+            payload = {"message_id": "12", "is_relevant": True, "events": [event]}
+            envelope = {"model": settings.extraction_model, "done": True, "response": __import__("json").dumps(payload)}
+            with patch.object(provider, "_call_ollama_generate", return_value=envelope) as call:
+                result = provider.extract_message(source_message_id=3, message_id=12, clean_text=text)
+            call.assert_called_once()
+            return result
+
+        fabricated_count = make_valid_event()
+        fabricated_count["evidence"][-1]["quote"] = "3 morts"
+        result = extract(fabricated_count)
+        self.assertIsNone(result.candidates[0]["impact"]["death_count"])
+        self.assertEqual(len(result.raw_output["chunks"][0]["repair_actions"]), 2)
+        self.assertEqual(result.raw_output["chunks"][0]["output"]["events"][0]["impact"]["death_count"], 2)
+
+        unsupported_count = make_valid_event()
+        unsupported_count["impact"]["injured_count"] = 5
+        result = extract(unsupported_count)
+        self.assertEqual(result.candidates[0]["impact"]["death_count"], 2)
+        self.assertIsNone(result.candidates[0]["impact"]["injured_count"])
+
+        missing_event_proof = make_valid_event(event_subtype=None, death_count=None)
+        missing_event_proof["evidence"][0]["quote"] = "citation inventée"
+        with self.assertRaises(extraction.ExtractionError) as error:
+            extract(missing_event_proof)
+        self.assertEqual(error.exception.error_code, "FABRICATED_EVIDENCE_QUOTE")
+
     def test_evaluation_metrics_ignore_drafts_and_check_targets(self):
         text1 = "Un accident de la circulation à Yaoundé a fait 2 morts."
         text2 = "Bonjour à tous."

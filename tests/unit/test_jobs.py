@@ -14,7 +14,7 @@ SRC = ROOT / "src"
 sys.path.insert(0, str(SRC))
 try:
     from telegram_data.cli import main
-    from telegram_data import jobs, migrations as db
+    from telegram_data import extraction, jobs, migrations as db
     from telegram_data.settings import Settings
 finally:
     sys.path.pop(0)
@@ -43,8 +43,9 @@ class JobsUnitTests(unittest.TestCase):
         spec2 = jobs.ProcessingRunSpec.from_settings(settings)
         self.assertEqual(spec1.run_fingerprint, spec2.run_fingerprint)
         self.assertEqual(spec1.processing_run_id, spec2.processing_run_id)
+        self.assertEqual(spec1.prompt_version, extraction.PROMPT_VERSION)
 
-        spec_new_prompt = jobs.ProcessingRunSpec.from_settings(settings, prompt_version="extract-v3")
+        spec_new_prompt = jobs.ProcessingRunSpec.from_settings(settings, prompt_version="extract-v4")
         self.assertNotEqual(spec1.run_fingerprint, spec_new_prompt.run_fingerprint)
         self.assertNotEqual(spec1.processing_run_id, spec_new_prompt.processing_run_id)
 
