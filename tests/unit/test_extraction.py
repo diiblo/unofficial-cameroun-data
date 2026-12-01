@@ -500,6 +500,95 @@ class ExtractionUnitTests(unittest.TestCase):
                     max_new_extractions=1,
                 )
 
+    def test_repair_unproven_fields_aligns_unique_subtype_clears_deduced_text_and_tolerates_censored_quote(self):
+        import json
+
+        text = "Éboulement de terrain à Logbessou faisant plusieurs MO•RTS."
+        raw_event = {
+            "event_type": "ACCIDENT",
+            "event_subtype": "LANDSLIDE",
+            "event_date_raw": "hier",  # absent du texte -> doit passer à None
+            "event_time_raw": None,
+            "location": {
+                "country_raw": "Cameroun",  # absent du texte -> doit passer à None
+                "region_raw": "Littoral",   # absent du texte -> doit passer à None
+                "city_raw": "Logbessou",    # présent dans le texte -> conservé et raccordé
+                "district_raw": None,
+                "neighborhood_raw": None,
+                "locality_raw": None,
+            },
+            "impact": {
+                "death_count": 2,           # sans preuve -> doit passer à None
+                "injured_count": None,
+                "missing_count": None,
+                "displaced_count": None,
+                "arrested_count": None,
+                "kidnapped_count": None,
+                "rescued_count": None,
+            },
+            "context_tags": [],
+            "weapon_raw": "machette",       # absent du texte -> doit passer à None
+            "factual_summary": "Éboulement de terrain à Logbessou.",
+            "evidence": [
+                {"field": "event_type", "quote": "Éboulement de terrain"},
+                {"field": "event_subtype", "quote": "plusieurs morts"},  # mot censuré MO•RTS -> localisé
+                {"field": "location.country_raw", "quote": "au Cameroun"},  # absent -> retiré
+            ],
+        }
+        settings = Settings.from_env({"TELEGRAM_DATA_EXTRACTION_MODEL": "qwen3:8b"})
+        provider = extraction.OllamaExtractionProvider(settings)
+        envelope = {
+            "model": "qwen3:8b",
+            "done": True,
+            "response": json.dumps({"message_id": "99", "is_relevant": True, "events": [raw_event]}),
+        }
+        with patch.object(provider, "_call_ollama_generate", return_value=envelope):
+            res = provider.extract_message(source_message_id=99, message_id=99, clean_text=text)
+        self.assertEqual(len(res.candidates), 1)
+        cand = res.candidates[0]
+        self.assertEqual(cand["event_type"], "DISASTER")
+        self.assertEqual(cand["event_subtype"], "LANDSLIDE")
+        self.assertIsNone(cand["event_date_raw"])
+        self.assertIsNone(cand["weapon_raw"])
+        self.assertIsNone(cand["location"]["country_raw"])
+        self.assertIsNone(cand["location"]["region_raw"])
+        self.assertEqual(cand["location"]["city_raw"], "Logbessou")
+        self.assertIsNone(cand["impact"]["death_count"])
+        quotes = {p["quote"] for p in cand["evidence"]}
+        self.assertIn("plusieurs MO•RTS", quotes)
+        self.assertIn("Logbessou", quotes)
+
+    def test_ollama_generate_sets_think_false_only_for_qwen3_models(self):
+        import json
+
+        captured: list[dict] = []
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self, _limit):
+                return json.dumps({"model": "ok", "done": True, "response": "{}"}).encode("utf-8")
+
+        class FakeOpener:
+            def open(self, request, timeout=None):
+                captured.append(json.loads(request.data.decode("utf-8")))
+                return FakeResponse()
+
+        with patch.object(extraction, "build_opener", return_value=FakeOpener()):
+            extraction.OllamaExtractionProvider(
+                Settings.from_env({"TELEGRAM_DATA_EXTRACTION_MODEL": "qwen3:8b"})
+            )._call_ollama_generate("prompt")
+            extraction.OllamaExtractionProvider(
+                Settings.from_env({"TELEGRAM_DATA_EXTRACTION_MODEL": "qwen2.5:7b"})
+            )._call_ollama_generate("prompt")
+
+        self.assertIs(captured[0].get("think"), False)
+        self.assertNotIn("think", captured[1])
+
 
 if __name__ == "__main__":
     unittest.main()

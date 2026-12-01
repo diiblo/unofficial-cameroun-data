@@ -186,11 +186,14 @@ def build_extraction_system_prompt(taxonomy: dict | None = None) -> str:
         "Tu es un extracteur factuel d’événements de sécurité publique à partir de publications Telegram.\n"
         "RÈGLES STRICTES :\n"
         "1. Extrais uniquement les faits de sécurité publique explicitement rapportés dans le texte fourni "
-        "(crimes, enlèvements ou séquestrations — y compris un témoignage à la 1re personne d’une victime disant "
-        "'j’ai été kidnappé/enlevé' ou décrivant sa détention/extorsion par des hommes en tenue —, agressions, "
-        "maltraitances ou violences domestiques, conflits armés, troubles civils avec violence ou blocage, "
-        "opérations de sécurité, accidents, catastrophes, disparitions ou personnes retrouvées après disparition, "
-        "incidents graves de sécurité publique comme les coupures/absences d’électricité).\n"
+        "(crimes, vols ou escroqueries — y compris un témoignage à la 1re personne d’une victime ou 'publié tel que reçu' "
+        "disant 'on m’a volé', 'j’ai été kidnappé/enlevé' ou décrivant sa détention/extorsion par des hommes en tenue —, "
+        "agressions, viols, maltraitances ou violences domestiques, conflits armés, troubles civils avec violence ou blocage, "
+        "opérations de sécurité, accidents y compris impliquant une personnalité publique, catastrophes telles que les "
+        "inondations ou éboulements de terrain [DISASTER / LANDSLIDE], disparitions ['porté disparu' -> DISAPPEARANCE / MISSING_PERSON] "
+        "ou personnes retrouvées après disparition, et incidents graves de sécurité publique [OTHER_PUBLIC_SAFETY / OTHER] "
+        "comme les coupures/absences d’électricité ['dans le noir', 'sans électricité'], produits périmés déversés ou "
+        "intoxications alimentaires graves).\n"
         "2. Si le message ne décrit aucun fait admissible (salutation, publicité, opinion générale, grève salariale "
         "sans violence, message vide), retourne is_relevant=false et events=[].\n"
         "3. Si le message décrit plusieurs faits distincts, crée un élément dans events par fait distinct.\n"
@@ -359,12 +362,20 @@ def locate_quote_offsets(
         return idx, idx + len(cleaned_quote)
 
     # 3. Tolérance aux variantes d’espaces/apostrophes autour de la ponctuation (ex. 'torturée, maltraitée' vs 'torturée,maltraitée')
-    tokens = [re.escape(tok) for tok in re.split(r"[\s,;:’'\"]+", cleaned_quote) if tok]
-    if tokens:
+    raw_tokens = [tok for tok in re.split(r"[\s,;:’'\"]+", cleaned_quote) if tok]
+    if raw_tokens:
+        tokens = [re.escape(tok) for tok in raw_tokens]
         pattern = re.compile(r"[\s,;:’'\"]+".join(tokens), re.IGNORECASE)
         match = pattern.search(full_clean_text, chunk_start, window_end) or pattern.search(full_clean_text)
         if match is not None and match.start() < match.end():
             return match.start(), match.end()
+        # 4. Tolérance aux caractères de censure intra-mot (ex. 'MO•RTS' vs 'morts') uniquement si présents dans la source
+        if ("•" in full_clean_text or "*" in full_clean_text) and len(cleaned_quote) >= 3:
+            censored_tokens = [r"[•*]?".join(re.escape(ch) for ch in tok) for tok in raw_tokens]
+            c_pattern = re.compile(r"[\s,;:’'\"]+".join(censored_tokens), re.IGNORECASE)
+            c_match = c_pattern.search(full_clean_text, chunk_start, window_end) or c_pattern.search(full_clean_text)
+            if c_match is not None and c_match.start() < c_match.end():
+                return c_match.start(), c_match.end()
 
     raise ExtractionError(
         "Citation absente du texte nettoyé source.",
@@ -599,12 +610,28 @@ def repair_unproven_model_fields(
     payload: dict,
     full_clean_text: str,
     *,
+    taxonomy: dict | None = None,
     chunk_start: int = 0,
     chunk_end: int | None = None,
 ) -> tuple[dict, list[str]]:
-    """Retire les citations introuvables et les seuls compteurs laissés sans preuve."""
+    """Retire les citations introuvables et les champs déduits sans preuve, et aligne un sous-type unique."""
     repaired = deepcopy(payload)
     changes: list[str] = []
+    tax = load_taxonomy() if taxonomy is None else taxonomy
+    subtype_parents: dict[str, list[str]] = {}
+    for parent_type, subtypes in tax["event_types"].items():
+        for sub in subtypes:
+            subtype_parents.setdefault(sub, []).append(parent_type)
+
+    def _raw_value_in_text(val: object) -> bool:
+        if not isinstance(val, str) or not val.strip():
+            return False
+        try:
+            locate_quote_offsets(full_clean_text, val, chunk_start=chunk_start, chunk_end=chunk_end)
+            return True
+        except ExtractionError:
+            return False
+
     for index, event in enumerate(repaired.get("events", [])):
         if not isinstance(event, dict) or not isinstance(event.get("evidence"), list):
             continue
@@ -622,12 +649,38 @@ def repair_unproven_model_fields(
             kept.append(proof)
         event["evidence"] = kept
         supported = {proof["field"] for proof in kept if isinstance(proof, dict) and isinstance(proof.get("field"), str)}
+
         impact = event.get("impact")
         if isinstance(impact, dict):
             for field in IMPACT_FIELDS:
                 if impact.get(field) is not None and f"impact.{field}" not in supported:
                     impact[field] = None
                     changes.append(f"events[{index}].impact.{field}:preuve_absente")
+
+        for scalar_field in ("event_date_raw", "event_time_raw", "weapon_raw"):
+            if event.get(scalar_field) is not None and scalar_field not in supported and not _raw_value_in_text(event[scalar_field]):
+                event[scalar_field] = None
+                changes.append(f"events[{index}].{scalar_field}:preuve_absente")
+
+        location = event.get("location")
+        if isinstance(location, dict):
+            for loc_field in LOCATION_FIELDS:
+                full_field = f"location.{loc_field}"
+                if location.get(loc_field) is not None and full_field not in supported and not _raw_value_in_text(location[loc_field]):
+                    location[loc_field] = None
+                    changes.append(f"events[{index}].{full_field}:preuve_absente")
+
+        ev_type = event.get("event_type")
+        ev_sub = event.get("event_subtype")
+        if isinstance(ev_type, str) and ev_type in tax["event_types"] and isinstance(ev_sub, str):
+            if ev_sub not in tax["event_types"][ev_type]:
+                parents = subtype_parents.get(ev_sub, [])
+                if len(parents) == 1 and not ev_sub.startswith("OTHER"):
+                    event["event_type"] = parents[0]
+                    changes.append(f"events[{index}].event_type:aligne_sur_{ev_sub}")
+                else:
+                    event["event_subtype"] = None
+                    changes.append(f"events[{index}].event_subtype:incompatible_efface")
     return repaired, changes
 
 
@@ -816,10 +869,10 @@ class OllamaExtractionProvider:
                     chunk_start=chunk.start_offset, chunk_end=chunk.end_offset,
                 )
             except ExtractionError as error:
-                if error.error_code not in {"FABRICATED_EVIDENCE_QUOTE", "UNSUPPORTED_CRITICAL_FIELDS"}:
+                if error.error_code not in {"FABRICATED_EVIDENCE_QUOTE", "UNSUPPORTED_CRITICAL_FIELDS", "INCOMPATIBLE_EVENT_SUBTYPE"}:
                     raise
                 repaired, repair_actions = repair_unproven_model_fields(
-                    parsed, clean_text, chunk_start=chunk.start_offset, chunk_end=chunk.end_offset,
+                    parsed, clean_text, taxonomy=self.taxonomy, chunk_start=chunk.start_offset, chunk_end=chunk.end_offset,
                 )
                 if not repair_actions:
                     raise
@@ -877,6 +930,8 @@ class OllamaExtractionProvider:
             "system": self.system_prompt,
             "prompt": prompt,
         }
+        if self.settings.extraction_model.lower().startswith("qwen3"):
+            payload["think"] = False
         request = Request(
             self.settings.ollama_base_url + "/api/generate",
             data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
