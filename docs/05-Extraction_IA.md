@@ -73,5 +73,18 @@ Depuis `extract-v3`, si une sortie échoue pour citation absente ou champ sans p
   - Essai comparatif CPU (un seul modèle chargé à la fois en RAM sur 15 Gio) :
     - **`qwen3:8b` (`think: false`, 5,9 Go en RAM)** (`data/private/gate5/calibration/v2_qwen3_8b/`) : `32224` (non pertinent) en `22,5 s`, mais `6735` et `38954` expirent (`OLLAMA_TIMEOUT > 180 s`).
     - **`mistral-nemo:latest` (7,9 Go en RAM)** (`data/private/gate5/calibration/v2_mistral_nemo/`) : `32224` en `28,9 s`, `38954` rejeté (`FABRICATED_EVIDENCE_QUOTE` même après réparation déterministe) et `6735` expire (`OLLAMA_TIMEOUT > 180 s`).
-    - **`qwen2.5:7b` (4,7 Go en RAM)** (`data/private/gate5/calibration/v2_qwen25_7b/`, tranche étendue à **46 / 109 publications** : 33 vides + 13 textuelles) : **0 rejet de contrat** (`FABRICATED_EVIDENCE_QUOTE = 0`, `UNSUPPORTED_CRITICAL_FIELDS = 0`, `INCOMPATIBLE_EVENT_SUBTYPE = 0`) ; les **4 publications précédemment rejetées** sous `extract-v2` (`38954`, `20978`, `31171`, `35046`) ainsi que l’ancien faux négatif silencieux `9767` (`CRIME / THEFT`) sont **tous récupérés**, donnant `schema_compliance_rate = 0.9565` (`44/46`), `evidence_exact_quote_rate = 1.0`, `null_impact_preservation_rate = 0.9787`, `impact_exact_match_rate = 0.9592`, `relevance`: `tp=7, fp=0, tn=35, fn=4`, `precision = 1.0`, `recall = 0.6364`, `f1 = 0.7778`, `event_type.accuracy = 0.8571` (seuls 2 oublis silencieux sur `OTHER_PUBLIC_SAFETY` `15094`/`30408` et 2 `OLLAMA_TIMEOUT > 180 s` sur les témoignages de 4 000 car. `6735`/`6847`).
-  - **200 tests unitaires et 39 tests d’intégration PostgreSQL** réussis dans Docker. La calibration complète `extract-v3` sur les 109 publications et l’essai éventuel de `mistral-nemo:latest` (seul en RAM) restent à effectuer avant le gel final.
+    - **`qwen2.5:7b` (4,7 Go en RAM)** (`data/private/gate5/calibration/v2_qwen25_7b/`, **calibration complète 109 / 109 publications** : `predictions.json` et `metrics.json` produits) : **106 succès et 3 échecs** (`1 FABRICATED_EVIDENCE_QUOTE` sur `3148`, `2 OLLAMA_TIMEOUT > 180 s` issus de la première tranche sur `6735`/`6847`, `0 UNSUPPORTED_CRITICAL_FIELDS`, `0 INCOMPATIBLE_EVENT_SUBTYPE`). Comparaison directe `extract-v2` → `extract-v3+` sur les 109 publications validées :
+
+| Mesure (109 publications validées, `qwen2.5:7b`) | `extract-v2` (`calibration/v1/`) | **`extract-v3+` (`v2_qwen25_7b/`)** |
+| --- | --- | --- |
+| Rejets de contrat (`FABRICATED` / `UNSUPPORTED` / `INCOMPATIBLE`) | `23` (`15` / `6` / `2`) | **`1`** (`1` / `0` / `0`) + `2 OLLAMA_TIMEOUT` |
+| `schema_compliance_rate` | `0.7890` (`86/109`) | **`0.9725` (`106/109`)** |
+| `evidence_exact_quote_rate` | `1.00` | **`1.00`** |
+| `null_impact_preservation_rate` | `0.9429` | **`0.9862`** (cible ≥ 98 % atteinte) |
+| `relevance` (`tp` / `fp` / `tn` / `fn`) | `11` / `0` / `65` / `33` | **`34` / `0` / `65` / `10`** (`7` oublis silencieux) |
+| `relevance.precision` / `recall` / `f1` | `1.00` / `0.2500` / `0.4000` | **`1.00` / `0.7727` / `0.8718`** |
+| `event_type.accuracy` / `macro_f1` | `0.8182` / `0.1775` | **`0.8824` (`30/34`) / `0.4919`** |
+| `event_subtype.accuracy` / `impact_exact_match_rate` | `0.6364` / `0.9481` | `0.5294` / **`0.9538`** |
+| Latence (`106` succès / `73` appels LLM hors vides) | `p50=11 554 ms` / `19 031 ms` | `p50=16 775 ms` / `57 641 ms` (`p95=154 824 ms`) |
+
+  - **200 tests unitaires et 39 tests d’intégration PostgreSQL** réussis dans Docker. Le passage final du Gate 5 reste subordonné à l’ajustement des critères de latence/qualité dans [PROTOCOLE_ANNOTATION.md](PROTOCOLE_ANNOTATION.md) et à l’évaluation unique du jeu final `HOLDOUT` après son gel au Gate 1.
