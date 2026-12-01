@@ -63,7 +63,8 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 - [x] Préparer une [réserve pour le jeu final](01-Reservation_Jeu_Final.md) : 24 candidats non annotés, huit semaines réservées, exclusions de calibration et marges temporelles (`holdout_reservation/v2/`) ; 87 tests réussis.
 - [x] Préparer des fixtures synthétiques et sept exports de scénarios d’édition sous `tests/fixtures/` ; leur contrôle ne prouve pas l’idempotence du futur import en base.
 - [x] Ajouter des [fixtures issues de 23 structures réelles](01-Fixtures_Sources.md), couvrant 27 motifs après réécriture du contenu et des identifiants ; 46 tests réussis.
-- [x] Consigner des cibles chiffrées proposées dans le [protocole d’annotation](PROTOCOLE_ANNOTATION.md).
+- [x] Consigner des cibles chiffrées proposées et révisées après calibration CPU dans le [protocole d’annotation](PROTOCOLE_ANNOTATION.md) (seuils CPU proposés le 1er décembre : `schema_compliance >= 95 %`, `evidence_exact = 100 %`, `null_preservation >= 98 %`, `relevance precision >= 95 % / recall >= 75 % / F1 >= 85 %`, `event_type.accuracy >= 85 %`, latence médiane CPU ≤ 60 s LLM / timeout 240 s).
+- [x] Fournir le script de contrôle et de gel aveugle [freeze_holdout.py](../scripts/freeze_holdout.py) : vérification sans exposition de texte de `holdout_reservation/v2/ANNOTATION_INDEPENDANTE.md` (`24/24` textes sources intacts, `24/24` décisions humaines renseignées en texte libre, à structurer en JSON V3 avant `--freeze` ; **201 tests unitaires** réussis dans Docker).
 - [ ] Arrêter les critères des Gates 5, 7 et 8 après diagnostic de calibration et avant les tests finaux.
 - [ ] Valider le Gate 1 avec les preuves de la [fiche d’exploration](01-Exploration_Source.md).
 

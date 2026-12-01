@@ -71,4 +71,14 @@ Les valeurs ci-dessous ont été proposées dans le commit `74e63e4`. Elles rest
 
 Les latences de 5 secondes et 50 millisecondes sont des hypothèses à mesurer sur la machine et un volume précisés ; elles ne sont pas encore des engagements. L’orientation de moins de 20 % des publications vers la revue n’est pas un critère bloquant et ne doit jamais inciter à une fusion incertaine. Les fusions sémantiques et bilans sensibles restent soumis à la politique V1. Les filtres négatifs concernent les incompatibilités fiables : des dates ou lieux inconnus ne constituent pas un motif d’exclusion systématique.
 
+### Cibles révisées proposées après calibration sur CPU (1er décembre 2026)
+
+Après les diagnostics complets de calibration sur la machine locale (Fedora, Intel Core i7-13700H, Iris Xe intégrée sans GPU dédié, 15 Gio de RAM, `qwen2.5:7b` avec `extract-v3` et `qwen3-embedding:4b` avec `sig-v1`), les cibles ci-dessous sont proposées pour gel humain par l’opérateur avant l’évaluation unique du `HOLDOUT` :
+
+| Gate | Mesure | Seuil calibré proposé (CPU local) | Observation calibration (référence) |
+| --- | --- | --- | --- |
+| **Gate 5 (Extraction)** | • Conformité schéma (`schema_compliance_rate`)<br>• Citations exactes (`evidence_exact_quote_rate`)<br>• Préservation des `NULL` (`null_impact_preservation_rate`)<br>• Pertinence (`precision` / `recall` / `f1`)<br>• Exactitude `event_type` (événements appariés)<br>• Latence médiane CPU (appels LLM / globale) | • **≥ 95 %** (0 citation inventée acceptée)<br>• **100 %**<br>• **≥ 98 %**<br>• **≥ 95 %** / **≥ 75 %** / **≥ 85 %**<br>• **≥ 85 %**<br>• **≤ 60 s** LLM (≤ 20 s globale), timeout **240 s** | `97,25 %` (`106/109`)<br>`100 %`<br>`98,62 %`<br>`100 %` / `77,27 %` / `87,18 %`<br>`88,24 %` (`30/34`)<br>`57,6 s` LLM (`16,8 s` globale) |
+| **Gate 7 (Embeddings)** | • Isolation d’espace (`embedding_spec_id`)<br>• `Recall@5` / `Recall@10` sur paires positives | • **100 %** (`0` fuite inter-espaces)<br>• **≥ 85 %** / **≥ 95 %** | `100 %` (`0` fuite)<br>`100 %` dès `Recall@3` (`90 %` à `Recall@1`) |
+| **Gate 8 (Matching)** | • Fausses fusions automatiques<br>• Orientation en revue (`v1-review-first-001`) | • **0 %** (`0` fausse fusion)<br>• **100 %** des cas résolus en revue au pilote | `0` fausse fusion<br>`100 %` (`12/12` paires résolues) |
+
 La tolérance zéro exprime une règle de décision ; observer zéro fausse fusion sur un petit jeu ne prouve pas un risque nul en exploitation. Le protocole final précisera les effectifs, les dénominateurs, la méthode d’alignement des événements multi-faits et les incertitudes. Une couverture trop faible ou des résultats insuffisants conduisent à enrichir les jeux et à conserver les décisions sensibles en revue. Aucun score n’est présumé atteint sans mesure effective sur le jeu gelé.
