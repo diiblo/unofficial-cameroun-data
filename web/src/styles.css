@@ -353,8 +353,9 @@ a:focus-visible,
   gap: 1.15rem;
 }
 
-.map-shell {
-  position: relative;
+.map-wrap {
+  display: flex;
+  flex-direction: column;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -367,17 +368,12 @@ a:focus-visible,
 }
 
 .map-legend {
-  position: absolute;
-  bottom: 12px;
-  left: 12px;
-  background: rgba(8, 14, 26, 0.94);
-  border: 1px solid #334155;
-  border-radius: 10px;
-  padding: 0.7rem 0.8rem;
-  width: min(330px, calc(100% - 24px));
+  flex: 0 0 auto;
+  background: #0c1423;
+  border-top: 1px solid #334155;
+  padding: 0.65rem 0.8rem 0.7rem;
+  width: 100%;
   font-size: 0.75rem;
-  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.42);
-  backdrop-filter: blur(10px);
 }
 
 .legend-title {
@@ -386,9 +382,9 @@ a:focus-visible,
 }
 
 .legend-classes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.3rem 0.7rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
   margin-bottom: 0.5rem;
 }
 
@@ -397,6 +393,7 @@ a:focus-visible,
   align-items: center;
   gap: 0.38rem;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .legend-swatch {
@@ -791,12 +788,6 @@ a:focus-visible,
 
   .map-canvas {
     height: 430px;
-  }
-
-  .map-legend {
-    left: 8px;
-    bottom: 8px;
-    width: calc(100% - 16px);
   }
 
   .compare-summary,

@@ -72,8 +72,13 @@ export function CameroonMap({
           },
         ],
       },
-      center: [12.35, 6.8],
-      zoom: 5.1,
+      bounds: [
+        [8.35, 1.55],
+        [16.25, 13.15],
+      ],
+      fitBoundsOptions: {
+        padding: { top: 36, right: 52, bottom: 36, left: 52 },
+      },
       minZoom: 4.3,
       maxZoom: 12,
     });
@@ -221,9 +226,9 @@ export function CameroonMap({
   }, [regionStats, pointsFc]);
 
   return (
-    <div className="map-shell">
+    <div className="map-wrap">
       <div ref={containerRef} className="map-canvas" />
-      <div className="map-legend">
+      <div className="map-legend" aria-label="Légende de la carte">
         <div className="legend-title">{METRIC_LABELS[metric]} (par région)</div>
         <div className="legend-classes" aria-label="Échelle de couleurs de la carte">
           <div className="legend-class"><i className="legend-swatch legend-zero" /><span>0 événement signalé</span></div>
