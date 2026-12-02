@@ -1,18 +1,29 @@
 import { useEffect, useRef } from "react";
-import * as echarts from "echarts";
+import { BarChart, PieChart } from "echarts/charts";
+import {
+  GridComponent,
+  LegendComponent,
+  TooltipComponent,
+} from "echarts/components";
+import { init, use, type ECharts, type EChartsCoreOption, type ECElementEvent } from "echarts/core";
+import { CanvasRenderer } from "echarts/renderers";
+
+use([BarChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer]);
 
 interface EChartBoxProps {
-  option: echarts.EChartsOption;
+  option: EChartsCoreOption;
   height?: number;
+  ariaLabel?: string;
+  onChartClick?: (params: ECElementEvent) => void;
 }
 
-export function EChartBox({ option, height = 280 }: EChartBoxProps) {
+export function EChartBox({ option, height = 280, ariaLabel, onChartClick }: EChartBoxProps) {
   const ref = useRef<HTMLDivElement | null>(null);
-  const chartRef = useRef<echarts.ECharts | null>(null);
+  const chartRef = useRef<ECharts | null>(null);
 
   useEffect(() => {
     if (!ref.current) return;
-    const chart = echarts.init(ref.current, undefined, { renderer: "canvas" });
+    const chart = init(ref.current, undefined, { renderer: "canvas" });
     chartRef.current = chart;
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(ref.current);
@@ -27,5 +38,15 @@ export function EChartBox({ option, height = 280 }: EChartBoxProps) {
     chartRef.current?.setOption(option, true);
   }, [option]);
 
-  return <div ref={ref} style={{ width: "100%", height }} />;
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.off("click");
+    if (onChartClick) chart.on("click", onChartClick);
+    return () => {
+      chart.off("click");
+    };
+  }, [onChartClick]);
+
+  return <div ref={ref} role="img" aria-label={ariaLabel} style={{ width: "100%", height }} />;
 }

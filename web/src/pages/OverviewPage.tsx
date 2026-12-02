@@ -7,6 +7,7 @@ import {
   EVENT_TYPE_LABELS,
   METRIC_LABELS,
   aggregateByField,
+  formatKnownTotal,
   sumKnown,
 } from "../lib/analytics";
 import type { ImpactMetric, WebEvent } from "../types";
@@ -15,7 +16,11 @@ interface OverviewPageProps {
   events: WebEvent[];
   metric: ImpactMetric;
   selectedRegion: string;
+  selectedCity: string;
+  selectedEventType: string;
   onSelectRegion: (region: string) => void;
+  onSelectCity: (city: string) => void;
+  onSelectEventType: (eventType: string) => void;
   onSelectEvent: (event: WebEvent) => void;
 }
 
@@ -23,7 +28,11 @@ export function OverviewPage({
   events,
   metric,
   selectedRegion,
+  selectedCity,
+  selectedEventType,
   onSelectRegion,
+  onSelectCity,
+  onSelectEventType,
   onSelectEvent,
 }: OverviewPageProps) {
   const deaths = useMemo(() => sumKnown(events, "death_count"), [events]);
@@ -52,8 +61,16 @@ export function OverviewPage({
       {
         name: METRIC_LABELS[metric],
         type: "bar",
-        data: topCities.map((c) => c.value),
-        itemStyle: { color: "#f59e0b", borderRadius: [0, 4, 4, 0] },
+        data: topCities.map((c) => ({
+          value: c.value,
+          itemStyle: {
+            color: selectedCity === c.name ? "#fbbf24" : "#d97706",
+            opacity: selectedCity && selectedCity !== c.name ? 0.42 : 1,
+            borderColor: selectedCity === c.name ? "#fef3c7" : "transparent",
+            borderWidth: selectedCity === c.name ? 2 : 0,
+            borderRadius: [0, 5, 5, 0],
+          },
+        })),
       },
     ],
   };
@@ -66,10 +83,18 @@ export function OverviewPage({
         type: "pie",
         radius: ["42%", "72%"],
         label: { color: "#e2e8f0", fontSize: 11 },
+        selectedMode: "single",
         data: byType.map((item) => ({
           name: EVENT_TYPE_LABELS[item.name] ?? item.name,
           value: item.value,
-          itemStyle: { color: EVENT_TYPE_COLORS[item.name] ?? "#64748b" },
+          eventType: item.name,
+          selected: selectedEventType === item.name,
+          itemStyle: {
+            color: EVENT_TYPE_COLORS[item.name] ?? "#64748b",
+            opacity: selectedEventType && selectedEventType !== item.name ? 0.38 : 1,
+            borderColor: selectedEventType === item.name ? "#f8fafc" : "#0f172a",
+            borderWidth: selectedEventType === item.name ? 3 : 1,
+          },
         })),
       },
     ],
@@ -85,18 +110,25 @@ export function OverviewPage({
         </div>
         <div className="kpi-card">
           <span className="kpi-label">Décès signalés</span>
-          <strong className="kpi-value">{deaths.total}</strong>
+          <strong className="kpi-value">{formatKnownTotal(deaths)}</strong>
           <span className="kpi-sub">{deaths.knownCount} renseigné(s) · {deaths.unknownCount} non précisé(s)</span>
         </div>
         <div className="kpi-card">
           <span className="kpi-label">Blessés signalés</span>
-          <strong className="kpi-value">{injured.total}</strong>
+          <strong className="kpi-value">{formatKnownTotal(injured)}</strong>
           <span className="kpi-sub">{injured.knownCount} renseigné(s) · {injured.unknownCount} non précisé(s)</span>
         </div>
         <div className="kpi-card">
           <span className="kpi-label">Kidnappés / Disparus</span>
-          <strong className="kpi-value">{kidnapped.total + missing.total}</strong>
-          <span className="kpi-sub">{kidnapped.total} kidnappé(s) · {missing.total} disparu(s)</span>
+          <strong className="kpi-value">
+            {formatKnownTotal({
+              total: kidnapped.total + missing.total,
+              knownCount: kidnapped.knownCount + missing.knownCount,
+            })}
+          </strong>
+          <span className="kpi-sub">
+            {formatKnownTotal(kidnapped)} kidnappé(s) · {formatKnownTotal(missing)} disparu(s)
+          </span>
         </div>
       </div>
 
@@ -123,8 +155,14 @@ export function OverviewPage({
             {topCities.length === 0 ? (
               <p className="empty-state">Aucune ville renseignée pour ces filtres.</p>
             ) : (
-              <EChartBox option={citiesOption} height={240} />
+              <EChartBox
+                option={citiesOption}
+                height={240}
+                ariaLabel="Classement interactif des dix premières villes"
+                onChartClick={(params) => typeof params.name === "string" && onSelectCity(params.name)}
+              />
             )}
+            <p className="chart-hint">Cliquer sur une barre pour {selectedCity ? "retirer ou remplacer" : "appliquer"} le filtre ville.</p>
           </div>
 
           <div className="panel">
@@ -134,8 +172,17 @@ export function OverviewPage({
             {byType.length === 0 ? (
               <p className="empty-state">Aucune donnée pour ces filtres.</p>
             ) : (
-              <EChartBox option={typesOption} height={220} />
+              <EChartBox
+                option={typesOption}
+                height={220}
+                ariaLabel="Répartition interactive des événements par catégorie"
+                onChartClick={(params) => {
+                  const data = params.data as { eventType?: unknown } | undefined;
+                  if (typeof data?.eventType === "string") onSelectEventType(data.eventType);
+                }}
+              />
             )}
+            <p className="chart-hint">Cliquer sur une catégorie pour activer ou retirer ce filtre.</p>
           </div>
         </div>
       </div>

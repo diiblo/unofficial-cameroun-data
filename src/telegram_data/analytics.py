@@ -740,6 +740,17 @@ def build_web_snapshot(
             raise AnalyticsError(f"Champ PII interdit dans Events : {', '.join(sorted(leaked))}.")
         precision = row.get("location_precision")
         allow_coords = precision in {"CITY", "NEIGHBORHOOD"} and row.get("latitude") is not None and row.get("longitude") is not None
+        raw_tags = row.get("context_tags")
+        if isinstance(raw_tags, str):
+            try:
+                parsed_tags = json.loads(raw_tags)
+                context_tags = parsed_tags if isinstance(parsed_tags, list) else []
+            except ValueError:
+                context_tags = []
+        elif isinstance(raw_tags, list):
+            context_tags = raw_tags
+        else:
+            context_tags = []
         clean_events.append({
             "event_id": row.get("event_id"),
             "canonical_event_uid": row.get("canonical_event_uid"),
@@ -760,7 +771,7 @@ def build_web_snapshot(
             "latitude": float(row["latitude"]) if allow_coords else None,
             "longitude": float(row["longitude"]) if allow_coords else None,
             "factual_summary": row.get("factual_summary"),
-            "context_tags": row.get("context_tags") or [],
+            "context_tags": context_tags,
             "weapon_raw": row.get("weapon_raw"),
             "death_count": row.get("death_count"),
             "injured_count": row.get("injured_count"),
@@ -783,7 +794,7 @@ def build_web_snapshot(
         tg_mid = row.get("telegram_message_id")
         source_url = (
             f"https://t.me/{public_channel_username}/{tg_mid}"
-            if public_channel_username and isinstance(tg_mid, int) and tg_mid > 0
+            if public_channel_username and isinstance(tg_mid, int) and not isinstance(tg_mid, bool) and tg_mid > 0
             else None
         )
         mentions_by_event.setdefault(ev_id, []).append({
@@ -793,6 +804,9 @@ def build_web_snapshot(
             "initial_review_action": row.get("initial_review_action"),
             "source_url": source_url,
         })
+
+    for items in mentions_by_event.values():
+        items.sort(key=lambda item: (str(item.get("published_at") or ""), int(item.get("mention_id") or 0)))
 
     return {
         "schema_version": WEB_SNAPSHOT_VERSION,

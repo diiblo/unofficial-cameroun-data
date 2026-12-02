@@ -6,6 +6,7 @@ import {
   eventsToCsv,
   eventsToGeoJson,
   filterEvents,
+  formatKnownTotal,
   formatNullableCount,
   sumKnown,
 } from "./analytics";
@@ -20,6 +21,8 @@ describe("web analytics helpers", () => {
     expect(stats.unknownCount).toBeGreaterThan(0);
     expect(formatNullableCount(null)).toBe("Non précisé");
     expect(formatNullableCount(0)).toBe("0");
+    expect(formatKnownTotal({ total: 0, knownCount: 0 })).toBe("Non précisé");
+    expect(formatKnownTotal({ total: 0, knownCount: 2 })).toBe("0");
   });
 
   it("filters events by region, type, and date range", () => {

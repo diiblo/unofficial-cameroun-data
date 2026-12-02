@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ExternalLink, MapPin, Calendar, ShieldAlert, X } from "lucide-react";
 import { EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, PRECISION_LABELS, formatNullableCount } from "../lib/analytics";
 import type { WebEvent, WebMention } from "../types";
@@ -15,6 +16,19 @@ export function EventDrawer({
   publicChannelConfigured,
   onClose,
 }: EventDrawerProps) {
+  useEffect(() => {
+    if (!event) return;
+    const closeOnEscape = (keyboardEvent: KeyboardEvent) => {
+      if (keyboardEvent.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    document.body.classList.add("drawer-open");
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+      document.body.classList.remove("drawer-open");
+    };
+  }, [event, onClose]);
+
   if (!event) return null;
 
   const locationParts = [event.neighborhood, event.locality, event.city, event.region].filter(Boolean);
@@ -30,7 +44,13 @@ export function EventDrawer({
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
-      <aside className="drawer-panel" onClick={(e) => e.stopPropagation()} aria-label="Fiche événement">
+      <aside
+        className="drawer-panel"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="event-drawer-title"
+      >
         <div className="drawer-header">
           <div>
             <span
@@ -46,7 +66,7 @@ export function EventDrawer({
           </button>
         </div>
 
-        <h2 className="drawer-title">Événement #{event.event_id}</h2>
+        <h2 id="event-drawer-title" className="drawer-title">Événement #{event.event_id}</h2>
         <p className="drawer-summary">{event.factual_summary}</p>
 
         <div className="drawer-meta-grid">

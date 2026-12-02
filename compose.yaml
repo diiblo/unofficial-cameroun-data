@@ -40,6 +40,12 @@ services:
       TELEGRAM_PUBLIC_CHANNEL_USERNAME: ${TELEGRAM_PUBLIC_CHANNEL_USERNAME:-}
     extra_hosts:
       - host.docker.internal:host-gateway
+    volumes:
+      - type: bind
+        source: ./data/output
+        target: /app/data/output
+        bind:
+          create_host_path: true
 
   worker:
     image: telegram-data-app:gate2
@@ -143,7 +149,12 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
+    networks:
+      - web_only
     restart: unless-stopped
+
+networks:
+  web_only: {}
 
 volumes:
   postgres_data:

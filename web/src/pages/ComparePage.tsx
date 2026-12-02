@@ -5,6 +5,7 @@ import {
   EVENT_TYPE_COLORS,
   EVENT_TYPE_LABELS,
   METRIC_LABELS,
+  formatKnownTotal,
   monthlySeries,
   sumKnown,
 } from "../lib/analytics";
@@ -55,6 +56,8 @@ export function ComparePage({ events, metric }: ComparePageProps) {
   };
 
   const compareTypes = [...new Set([...leftEvents, ...rightEvents].map((e) => e.event_type))].sort();
+  const leftStats = sumKnown(leftEvents, metric);
+  const rightStats = sumKnown(rightEvents, metric);
   const compareOption: echarts.EChartsOption = {
     backgroundColor: "transparent",
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
@@ -130,13 +133,17 @@ export function ComparePage({ events, metric }: ComparePageProps) {
         <div className="compare-summary">
           <div className="kpi-card">
             <span className="kpi-label">{effectiveLeft || "A"}</span>
-            <strong className="kpi-value">{sumKnown(leftEvents, metric).total}</strong>
-            <span className="kpi-sub">{leftEvents.length} événement(s)</span>
+            <strong className="kpi-value">{formatKnownTotal(leftStats)}</strong>
+            <span className="kpi-sub">
+              {leftEvents.length} événement(s){leftStats.unknownCount ? ` · ${leftStats.unknownCount} non précisé(s)` : ""}
+            </span>
           </div>
           <div className="kpi-card">
             <span className="kpi-label">{effectiveRight || "B"}</span>
-            <strong className="kpi-value">{sumKnown(rightEvents, metric).total}</strong>
-            <span className="kpi-sub">{rightEvents.length} événement(s)</span>
+            <strong className="kpi-value">{formatKnownTotal(rightStats)}</strong>
+            <span className="kpi-sub">
+              {rightEvents.length} événement(s){rightStats.unknownCount ? ` · ${rightStats.unknownCount} non précisé(s)` : ""}
+            </span>
           </div>
         </div>
 

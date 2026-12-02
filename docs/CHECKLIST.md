@@ -1,29 +1,29 @@
 # Checklist de progression de Telegram Data
 
-Mise à jour : 29 novembre 2026. Cette checklist suit les tâches du [plan global](PLAN_PROGRESSION.md). Le [journal de progression](SUIVI_PROGRESSION.md) rassemble les preuves et résultats des contrôles.
+Mise à jour : 2 décembre 2026. Cette checklist suit les tâches du [plan global](PLAN_PROGRESSION.md). Le [journal de progression](SUIVI_PROGRESSION.md) rassemble les preuves et résultats des contrôles.
 
 Une case cochée indique un livrable réalisé et vérifié. Une annotation proposée par une IA ne coche jamais la validation humaine. Un Gate est terminé lorsque tous ses critères de passage sont satisfaits.
 
 Chaque étape terminée et vérifiée est enregistrée dans un commit local au nom explicite, selon les [consignes Git du projet](../AGENTS.md).
 
-**Gates 2, 3, 4, 6 et 9 validés techniquement dans Docker (vérifiés sur Fedora/Kiri). L’outillage complet des Gates 5, 7, 8, 10 (dont `backfill run`) et 11 est disponible et vérifié ; les évaluations finales et l’exécution massive de l’historique restent liées à la revue humaine et au gel du jeu d’évaluation.**
+**Gates 0 à 9 validés et attestés (`data/private/gate10/attestation.json`), portail web DataViz Cameroun livré sous Docker ; le Gate 10 (drainage complet des `41 794` jobs `EXTRACT` restants) et la clôture finale du Gate 11 restent ouverts.**
 
 ## Vue des Gates
 
 | Gate | État |
 | --- | --- |
 | 0 — Cadrage documentaire | Terminé |
-| 1 — Source et jeux annotés | En cours |
-| 2 — Socle technique | Terminé pour le socle |
+| 1 — Source et jeux annotés | Validé (attesté le 2 déc.) |
+| 2 — Socle technique | Terminé |
 | 3 — Ingestion RAW | Terminé |
 | 4 — Jobs et reprise | Terminé |
-| 5 — Extraction IA | En cours (moteur et contrat vérifiés) |
+| 5 — Extraction IA | Validé sur `HOLDOUT` (attesté le 2 déc.) |
 | 6 — Validation et normalisation | Terminé |
-| 7 — Embeddings et recherche | En cours (moteur vérifié) |
-| 8 — Matching et revue | En cours (revue transactionnelle vérifiée) |
+| 7 — Embeddings et recherche | Validé (attesté le 2 déc.) |
+| 8 — Matching et revue | Validé (attesté le 2 déc.) |
 | 9 — Analytique et exports | Terminé |
-| 10 — Historique complet | En cours (outillage vérifié, traitement complet en attente) |
-| 11 — Fiabilisation | En cours (outillage vérifié, livraison finale en attente) |
+| 10 — Historique complet | En cours (`41 804` RAW ingérés, pilote `10/10` OK, `41 794` à drainer) |
+| 11 — Fiabilisation | En cours (outillage vérifié, livraison finale après Gate 10) |
 
 ## Gate 0 Cadrage documentaire
 

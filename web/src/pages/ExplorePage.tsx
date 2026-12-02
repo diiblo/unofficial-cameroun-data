@@ -78,7 +78,18 @@ export function ExplorePage({ events, mentionsByEvent, onSelectEvent }: ExploreP
               {sorted.map((ev) => {
                 const firstLink = (mentionsByEvent[String(ev.event_id)] ?? []).find((m) => m.source_url)?.source_url;
                 return (
-                  <tr key={ev.event_id} onClick={() => onSelectEvent(ev)}>
+                  <tr
+                    key={ev.event_id}
+                    tabIndex={0}
+                    onClick={() => onSelectEvent(ev)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectEvent(ev);
+                      }
+                    }}
+                    aria-label={`Ouvrir la fiche de l’événement ${ev.event_id}`}
+                  >
                     <td className="mono">{ev.event_date ?? "Non précisée"}</td>
                     <td>
                       <span

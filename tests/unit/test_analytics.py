@@ -309,8 +309,100 @@ class AnalyticsUnitTests(unittest.TestCase):
             build_web_snapshot({"datasets": {"Events": ([{**events[0], "raw_text": "privé"}], []), "Mentions": ([], [])}})
 
         self.assertEqual(Settings.from_env({"TELEGRAM_PUBLIC_CHANNEL_USERNAME": "canal_cm_1"}).public_channel_username, "canal_cm_1")
-        with self.assertRaises(ConfigurationError):
-            Settings.from_env({"TELEGRAM_PUBLIC_CHANNEL_USERNAME": "@invalide/url"})
+        self.assertEqual(Settings.from_env({"TELEGRAM_PUBLIC_CHANNEL_USERNAME": "  canal_cm_1  "}).public_channel_username, "canal_cm_1")
+        self.assertIsNone(Settings.from_env({"TELEGRAM_PUBLIC_CHANNEL_USERNAME": "   "}).public_channel_username)
+        for bad_user in ("@canal_cm_1", "@invalide/url", "abcd", "a" * 33, "canal/secret-canary", "canal with space"):
+            with self.subTest(bad_user=bad_user), self.assertRaises(ConfigurationError) as caught:
+                Settings.from_env({"TELEGRAM_PUBLIC_CHANNEL_USERNAME": bad_user})
+            self.assertNotIn("secret-canary", str(caught.exception))
+            self.assertNotIn(bad_user, str(caught.exception))
+
+    def test_build_web_snapshot_edge_cases_empty_sorting_serialized_tags_and_mention_pii(self):
+        empty = build_web_snapshot({"datasets": {"Events": ([], []), "Mentions": ([], [])}})
+        self.assertFalse(empty["is_demo"])
+        self.assertEqual(empty["events"], [])
+        self.assertEqual(empty["mentions_by_event"], {})
+
+        # context_tags sérialisé en chaîne JSON (comme après _normalize_row) + mentions non triées
+        events = [
+            {
+                "event_id": 7,
+                "canonical_event_uid": "u-7",
+                "current_revision_no": 1,
+                "event_type": "CRIME",
+                "event_subtype": None,
+                "event_date": "2026-04-01",
+                "event_time": None,
+                "temporal_precision": "DAY",
+                "country": "Cameroun",
+                "region": "Centre",
+                "department": None,
+                "city": None,
+                "district": None,
+                "neighborhood": None,
+                "locality": None,
+                "location_precision": "REGION",
+                "latitude": 3.85,
+                "longitude": 11.5,
+                "factual_summary": "Fait signalé au niveau régional.",
+                "context_tags": '["NIGHT","URBAN"]',
+                "weapon_raw": None,
+                "death_count": None,
+                "injured_count": None,
+                "missing_count": None,
+                "displaced_count": None,
+                "arrested_count": None,
+                "kidnapped_count": None,
+                "rescued_count": None,
+                "active_mention_count": 3,
+            }
+        ]
+        mentions = [
+            {
+                "mention_id": 30,
+                "current_event_id": 7,
+                "current_event_status": "ACTIVE",
+                "telegram_message_id": 300,
+                "published_at": "2026-04-01T12:00:00+00:00",
+                "initial_review_action": "LINK_TO_EXISTING",
+            },
+            {
+                "mention_id": 20,
+                "current_event_id": 7,
+                "current_event_status": "ACTIVE",
+                "telegram_message_id": 200,
+                "published_at": "2026-04-01T10:00:00+00:00",
+                "initial_review_action": "LINK_TO_EXISTING",
+            },
+            {
+                "mention_id": 10,
+                "current_event_id": 7,
+                "current_event_status": "ACTIVE",
+                "telegram_message_id": True,  # bool ne doit pas produire d’URL
+                "published_at": "2026-04-01T10:00:00+00:00",
+                "initial_review_action": "CREATE_NEW_EVENT",
+            },
+        ]
+        snap = build_web_snapshot(
+            {"datasets": {"Events": (events, []), "Mentions": (mentions, [])}},
+            public_channel_username="canal_public_cm",
+        )
+        self.assertEqual(snap["events"][0]["context_tags"], ["NIGHT", "URBAN"])
+        self.assertIsNone(snap["events"][0]["latitude"])
+        self.assertIsNone(snap["events"][0]["longitude"])
+        self.assertIsNone(snap["events"][0]["death_count"])
+        ordered_ids = [m["mention_id"] for m in snap["mentions_by_event"]["7"]]
+        self.assertEqual(ordered_ids, [10, 20, 30])
+        self.assertIsNone(snap["mentions_by_event"]["7"][0]["source_url"])
+        self.assertEqual(snap["mentions_by_event"]["7"][1]["source_url"], "https://t.me/canal_public_cm/200")
+
+        with self.assertRaises(AnalyticsError):
+            build_web_snapshot({
+                "datasets": {
+                    "Events": ([], []),
+                    "Mentions": ([{**mentions[0], "operator_id": "secret-op"}], []),
+                }
+            })
 
 
 if __name__ == "__main__":

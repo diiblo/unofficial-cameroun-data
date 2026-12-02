@@ -4,11 +4,14 @@ import type { FilterState, ImpactMetric, WebEvent } from "../types";
 
 interface FilterBarProps {
   events: WebEvent[];
+  resultCount: number;
   filters: FilterState;
   onChange: (next: FilterState) => void;
 }
 
-export function FilterBar({ events, filters, onChange }: FilterBarProps) {
+type ClearableFilter = "region" | "city" | "eventType" | "dateFrom" | "dateTo" | "search";
+
+export function FilterBar({ events, resultCount, filters, onChange }: FilterBarProps) {
   const regions = [...new Set(events.map((e) => e.region).filter(Boolean) as string[])].sort();
   const cities = [
     ...new Set(
@@ -21,6 +24,23 @@ export function FilterBar({ events, filters, onChange }: FilterBarProps) {
   const types = [...new Set(events.map((e) => e.event_type))].sort();
 
   const update = (patch: Partial<FilterState>) => onChange({ ...filters, ...patch });
+  const activeFilters = [
+    filters.region && { key: "region", label: `Région : ${filters.region}` },
+    filters.city && { key: "city", label: `Ville : ${filters.city}` },
+    filters.eventType && { key: "eventType", label: `Catégorie : ${EVENT_TYPE_LABELS[filters.eventType] ?? filters.eventType}` },
+    filters.dateFrom && { key: "dateFrom", label: `Depuis le ${filters.dateFrom}` },
+    filters.dateTo && { key: "dateTo", label: `Jusqu’au ${filters.dateTo}` },
+    filters.search && { key: "search", label: `Recherche : ${filters.search}` },
+  ].filter(Boolean) as Array<{ key: ClearableFilter; label: string }>;
+
+  const clearFilter = (key: ClearableFilter) => {
+    if (key === "region") update({ region: "", city: "" });
+    else if (key === "eventType") update({ eventType: "", eventSubtype: "" });
+    else if (key === "city") update({ city: "" });
+    else if (key === "dateFrom") update({ dateFrom: "" });
+    else if (key === "dateTo") update({ dateTo: "" });
+    else update({ search: "" });
+  };
 
   return (
     <section className="filter-bar" aria-label="Filtres de recherche">
@@ -125,6 +145,20 @@ export function FilterBar({ events, filters, onChange }: FilterBarProps) {
       >
         <RotateCcw size={14} /> Réinitialiser
       </button>
+      <div className="filter-status" aria-live="polite">
+        <span className="result-count">{resultCount} événement(s) affiché(s)</span>
+        {activeFilters.map((filter) => (
+          <button
+            key={filter.key}
+            type="button"
+            className="filter-chip"
+            onClick={() => clearFilter(filter.key)}
+            aria-label={`Retirer le filtre ${filter.label}`}
+          >
+            {filter.label} <span aria-hidden="true">×</span>
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

@@ -162,6 +162,10 @@ export function formatNullableCount(value: number | null): string {
   return value === null || value === undefined ? "Non précisé" : String(value);
 }
 
+export function formatKnownTotal(stats: { total: number; knownCount: number }): string {
+  return stats.knownCount === 0 ? "Non précisé" : String(stats.total);
+}
+
 export function eventsToCsv(events: WebEvent[]): string {
   const cols: Array<keyof WebEvent> = [
     "event_id",

@@ -80,7 +80,12 @@ export function App() {
 
       <main className="main-content">
         {tab !== "methodology" && (
-          <FilterBar events={snapshot.events} filters={filters} onChange={setFilters} />
+          <FilterBar
+            events={snapshot.events}
+            resultCount={filteredEvents.length}
+            filters={filters}
+            onChange={setFilters}
+          />
         )}
 
         {tab === "overview" && (
@@ -88,7 +93,17 @@ export function App() {
             events={filteredEvents}
             metric={filters.metric}
             selectedRegion={filters.region}
+            selectedCity={filters.city}
+            selectedEventType={filters.eventType}
             onSelectRegion={(region) => setFilters((prev) => ({ ...prev, region, city: "" }))}
+            onSelectCity={(city) => setFilters((prev) => ({ ...prev, city: prev.city === city ? "" : city }))}
+            onSelectEventType={(eventType) =>
+              setFilters((prev) => ({
+                ...prev,
+                eventType: prev.eventType === eventType ? "" : eventType,
+                eventSubtype: "",
+              }))
+            }
             onSelectEvent={setSelectedEvent}
           />
         )}

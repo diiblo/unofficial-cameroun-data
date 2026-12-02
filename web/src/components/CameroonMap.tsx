@@ -24,13 +24,21 @@ export function CameroonMap({
   const mapRef = useRef<maplibregl.Map | null>(null);
   const eventsRef = useRef<WebEvent[]>(events);
   eventsRef.current = events;
+  const metricRef = useRef(metric);
+  metricRef.current = metric;
+  const selectedRegionRef = useRef(selectedRegion);
+  selectedRegionRef.current = selectedRegion;
+  const onSelectRegionRef = useRef(onSelectRegion);
+  onSelectRegionRef.current = onSelectRegion;
+  const onSelectEventRef = useRef(onSelectEvent);
+  onSelectEventRef.current = onSelectEvent;
 
   const regionStats = useMemo(() => {
     const agg = aggregateByField(events, "region", metric, 20);
     const byRegion = new Map(agg.map((item) => [item.name, item]));
     const maxVal = Math.max(1, ...agg.filter((i) => i.name !== "Non précisé").map((i) => i.value));
     const features = (cameroonRegions as GeoJSON.FeatureCollection).features.map((feat) => {
-      const name = String(feat.properties?.region ?? "");
+      const name = String(feat.properties?.name ?? feat.properties?.region ?? "");
       const stats = byRegion.get(name);
       return {
         ...feat,
@@ -165,7 +173,7 @@ export function CameroonMap({
         popup
           .setLngLat(e.lngLat)
           .setHTML(
-            `<div class="map-tooltip"><strong>${rName}</strong><div>${METRIC_LABELS[metric]} : <b>${val}</b></div><div>Événements : ${cnt}</div></div>`,
+            `<div class="map-tooltip"><strong>${rName}</strong><div>${METRIC_LABELS[metricRef.current]} : <b>${val}</b></div><div>Événements : ${cnt}</div></div>`,
           )
           .addTo(map);
       });
@@ -177,7 +185,7 @@ export function CameroonMap({
         const feat = e.features?.[0];
         const evId = Number(feat?.properties?.event_id);
         const found = eventsRef.current.find((item) => item.event_id === evId);
-        if (found) onSelectEvent(found);
+        if (found) onSelectEventRef.current(found);
       });
       map.on("click", "cm-clusters", async (e) => {
         const feat = e.features?.[0];
@@ -192,7 +200,7 @@ export function CameroonMap({
         const pointHits = map.queryRenderedFeatures(e.point, { layers: ["cm-points", "cm-clusters"] });
         if (pointHits.length > 0) return;
         const rName = String(e.features?.[0]?.properties?.region ?? "");
-        if (rName) onSelectRegion(selectedRegion === rName ? "" : rName);
+        if (rName) onSelectRegionRef.current(selectedRegionRef.current === rName ? "" : rName);
       });
     });
 
@@ -217,15 +225,20 @@ export function CameroonMap({
       <div ref={containerRef} className="map-canvas" />
       <div className="map-legend">
         <div className="legend-title">{METRIC_LABELS[metric]} (par région)</div>
-        <div className="legend-scale">
-          <span>0</span>
-          <div className="legend-gradient" />
-          <span>{regionStats.maxVal}</span>
+        <div className="legend-classes" aria-label="Échelle de couleurs de la carte">
+          <div className="legend-class"><i className="legend-swatch legend-zero" /><span>0 événement signalé</span></div>
+          <div className="legend-class"><i className="legend-swatch legend-low" /><span>Faible</span></div>
+          <div className="legend-class"><i className="legend-swatch legend-medium" /><span>Intermédiaire</span></div>
+          <div className="legend-class"><i className="legend-swatch legend-high" /><span>Élevé · max. {regionStats.maxVal}</span></div>
+          <div className="legend-class"><i className="legend-swatch legend-uncovered" /><span>Zone non couverte</span></div>
         </div>
-        <div className="legend-note">
-          Points affichés : <strong>{pointsFc.features.length}</strong> (précision Ville/Quartier uniquement).
+        <div className="legend-note legend-coverage-note">
+          Les 10 régions sont couvertes par la géographie administrative ; aucune zone non couverte actuellement.
+        </div>
+        <div className="legend-note legend-region-note">
+          <strong>{pointsFc.features.length}</strong> point(s) affiché(s), uniquement avec une précision Ville/Quartier.
           {regionOnlyCount > 0
-            ? ` ${regionOnlyCount} fait(s) sans ville précise comptabilisé(s) dans la choroplèthe régionale.`
+            ? ` ${regionOnlyCount} fait(s) à précision Région restent sans point et sont comptabilisé(s) uniquement dans la couleur régionale.`
             : ""}
         </div>
       </div>
