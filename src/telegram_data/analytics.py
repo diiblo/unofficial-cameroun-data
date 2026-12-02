@@ -22,6 +22,7 @@ from telegram_data.settings import Settings
 
 
 ANALYTICS_CONTRACT_VERSION = "analytics-v1"
+WEB_SNAPSHOT_VERSION = "web-snapshot-v1"
 SHEET_NAMES = (
     "Events",
     "Mentions",
@@ -721,6 +722,92 @@ def read_xlsx_sheet_rows(xlsx_path: Path, sheet_name: str) -> list[dict[str, obj
         return parsed_rows
 
 
+def build_web_snapshot(
+    snapshot: dict[str, object],
+    *,
+    public_channel_username: str | None = None,
+    exported_at: str | None = None,
+) -> dict[str, object]:
+    """Construit le snapshot JSON public sans PII pour le portail web DataViz (avec liens Telegram optionnels)."""
+    datasets: dict[str, tuple[list[dict[str, object]], list[str]]] = snapshot["datasets"]
+    events_rows = datasets["Events"][0]
+    mentions_rows = datasets["Mentions"][0]
+
+    clean_events: list[dict[str, object]] = []
+    for row in events_rows:
+        leaked = FORBIDDEN_PII_FIELDS & set(row.keys())
+        if leaked:
+            raise AnalyticsError(f"Champ PII interdit dans Events : {', '.join(sorted(leaked))}.")
+        precision = row.get("location_precision")
+        allow_coords = precision in {"CITY", "NEIGHBORHOOD"} and row.get("latitude") is not None and row.get("longitude") is not None
+        clean_events.append({
+            "event_id": row.get("event_id"),
+            "canonical_event_uid": row.get("canonical_event_uid"),
+            "current_revision_no": row.get("current_revision_no"),
+            "event_type": row.get("event_type"),
+            "event_subtype": row.get("event_subtype"),
+            "event_date": row.get("event_date"),
+            "event_time": row.get("event_time"),
+            "temporal_precision": row.get("temporal_precision"),
+            "country": row.get("country"),
+            "region": row.get("region"),
+            "department": row.get("department"),
+            "city": row.get("city"),
+            "district": row.get("district"),
+            "neighborhood": row.get("neighborhood"),
+            "locality": row.get("locality"),
+            "location_precision": precision,
+            "latitude": float(row["latitude"]) if allow_coords else None,
+            "longitude": float(row["longitude"]) if allow_coords else None,
+            "factual_summary": row.get("factual_summary"),
+            "context_tags": row.get("context_tags") or [],
+            "weapon_raw": row.get("weapon_raw"),
+            "death_count": row.get("death_count"),
+            "injured_count": row.get("injured_count"),
+            "missing_count": row.get("missing_count"),
+            "displaced_count": row.get("displaced_count"),
+            "arrested_count": row.get("arrested_count"),
+            "kidnapped_count": row.get("kidnapped_count"),
+            "rescued_count": row.get("rescued_count"),
+            "active_mention_count": row.get("active_mention_count", 0),
+        })
+
+    mentions_by_event: dict[str, list[dict[str, object]]] = {}
+    for row in mentions_rows:
+        leaked = FORBIDDEN_PII_FIELDS & set(row.keys())
+        if leaked:
+            raise AnalyticsError(f"Champ PII interdit dans Mentions : {', '.join(sorted(leaked))}.")
+        if row.get("current_event_status") != "ACTIVE":
+            continue
+        ev_id = str(row.get("current_event_id"))
+        tg_mid = row.get("telegram_message_id")
+        source_url = (
+            f"https://t.me/{public_channel_username}/{tg_mid}"
+            if public_channel_username and isinstance(tg_mid, int) and tg_mid > 0
+            else None
+        )
+        mentions_by_event.setdefault(ev_id, []).append({
+            "mention_id": row.get("mention_id"),
+            "telegram_message_id": tg_mid,
+            "published_at": row.get("published_at"),
+            "initial_review_action": row.get("initial_review_action"),
+            "source_url": source_url,
+        })
+
+    return {
+        "schema_version": WEB_SNAPSHOT_VERSION,
+        "contract_version": snapshot.get("contract_version", ANALYTICS_CONTRACT_VERSION),
+        "application_version": __version__,
+        "is_demo": False,
+        "exported_at": exported_at or datetime.now(timezone.utc).isoformat(),
+        "public_channel_configured": bool(public_channel_username),
+        "volumes": snapshot.get("volumes", {}),
+        "sql_aggregates": snapshot.get("sql_aggregates", {}),
+        "events": clean_events,
+        "mentions_by_event": mentions_by_event,
+    }
+
+
 def build_events_geojson(events_rows: list[dict[str, object]]) -> dict[str, object]:
     """Construit le FeatureCollection GeoJSON RFC 7946 à partir des seuls événements géolocalisés à CITY ou NEIGHBORHOOD."""
     features: list[dict[str, object]] = []
@@ -913,12 +1000,26 @@ class AnalyticsRepository:
             "sha256": sha256(geojson_bytes).hexdigest(),
         }
 
+        exported_at = datetime.now(timezone.utc).isoformat()
+        web_snapshot_obj = build_web_snapshot(
+            snapshot,
+            public_channel_username=self.settings.public_channel_username,
+            exported_at=exported_at,
+        )
+        web_snapshot_bytes = (json.dumps(web_snapshot_obj, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
+        (output_dir / "web_snapshot.json").write_bytes(web_snapshot_bytes)
+        files_manifest["web_snapshot.json"] = {
+            "schema_version": WEB_SNAPSHOT_VERSION,
+            "event_count": len(web_snapshot_obj["events"]),
+            "sha256": sha256(web_snapshot_bytes).hexdigest(),
+        }
+
         reconciliation = self.reconcile_exports(output_dir, snapshot=snapshot)
         manifest = {
             "status": "OK",
             "contract_version": ANALYTICS_CONTRACT_VERSION,
             "application_version": __version__,
-            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "exported_at": exported_at,
             "volumes": snapshot["volumes"],
             "sql_aggregates": snapshot["sql_aggregates"],
             "reconciliation": reconciliation,

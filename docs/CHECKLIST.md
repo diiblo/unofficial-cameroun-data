@@ -188,6 +188,7 @@ Chaque étape terminée et vérifiée est enregistrée dans un commit local au n
 
 ## Après la V1
 
+- [x] Livrer un portail web DataViz Cameroun conteneurisé sous Docker ([fiche portail web](12-Portail_Web_DataViz.md), service `web` sous profil `web`, Nginx non-root `UID 101`, `read_only`, `127.0.0.1:8080`, snapshot `web_snapshot.json` sans PII avec liens `https://t.me/<username>/<message_id>` optionnels et mode démonstration synthétique).
 - [ ] Évaluer Telegram en direct et Kafka seulement selon les besoins constatés.
 - [ ] Évaluer Spark seulement si les mesures justifient le traitement distribué.
 - [ ] Évaluer une interface web de revue selon l’usage de la CLI.

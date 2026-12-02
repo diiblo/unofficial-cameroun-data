@@ -20,9 +20,11 @@ try:
         DATA_DICTIONARY,
         FORBIDDEN_PII_FIELDS,
         SHEET_NAMES,
+        WEB_SNAPSHOT_VERSION,
         _dataset_columns,
         _normalize_row,
         build_events_geojson,
+        build_web_snapshot,
         compute_reference_aggregates,
         read_csv_events_for_reconciliation,
         read_parquet_table,
@@ -33,6 +35,7 @@ try:
     )
     from telegram_data.cli import main
     from telegram_data.migrations import load_migrations
+    from telegram_data.settings import ConfigurationError, Settings
 finally:
     sys.path.pop(0)
 
@@ -198,6 +201,116 @@ class AnalyticsUnitTests(unittest.TestCase):
                 redirect_stdout(stdout):
             self.assertEqual(main(["export", "all", "--output-dir", "/tmp/out", "--json"]), 0)
         self.assertEqual(json.loads(stdout.getvalue())["status"], "OK")
+
+    def test_build_web_snapshot_excludes_pii_preserves_nulls_and_builds_telegram_links(self):
+        events = [
+            {
+                "event_id": 1,
+                "canonical_event_uid": "u-1",
+                "current_revision_no": 2,
+                "event_type": "ACCIDENT",
+                "event_subtype": "ROAD",
+                "event_date": "2026-03-10",
+                "event_time": "08:00:00",
+                "temporal_precision": "EXACT",
+                "country": "Cameroun",
+                "region": "Littoral",
+                "department": "Wouri",
+                "city": "Douala",
+                "district": None,
+                "neighborhood": "Bonabéri",
+                "locality": None,
+                "location_precision": "NEIGHBORHOOD",
+                "latitude": 4.0714,
+                "longitude": 9.6611,
+                "factual_summary": "Collision routière à Bonabéri.",
+                "context_tags": ["HIGHWAY"],
+                "weapon_raw": None,
+                "death_count": 3,
+                "injured_count": None,
+                "missing_count": None,
+                "displaced_count": None,
+                "arrested_count": None,
+                "kidnapped_count": None,
+                "rescued_count": None,
+                "active_mention_count": 1,
+            },
+            {
+                "event_id": 2,
+                "canonical_event_uid": "u-2",
+                "current_revision_no": 1,
+                "event_type": "DISASTER",
+                "event_subtype": "FLOOD",
+                "event_date": None,
+                "event_time": None,
+                "temporal_precision": "UNKNOWN",
+                "country": "Cameroun",
+                "region": "Extrême-Nord",
+                "department": None,
+                "city": None,
+                "district": None,
+                "neighborhood": None,
+                "locality": None,
+                "location_precision": "REGION",
+                "latitude": 10.5,  # ne doit pas être exposé au niveau REGION
+                "longitude": 14.3,
+                "factual_summary": "Inondation signalée dans l’Extrême-Nord.",
+                "context_tags": [],
+                "weapon_raw": None,
+                "death_count": None,
+                "injured_count": None,
+                "missing_count": None,
+                "displaced_count": 40,
+                "arrested_count": None,
+                "kidnapped_count": None,
+                "rescued_count": None,
+                "active_mention_count": 0,
+            },
+        ]
+        mentions = [
+            {
+                "mention_id": 10,
+                "current_event_id": 1,
+                "current_event_status": "ACTIVE",
+                "telegram_message_id": 12345,
+                "published_at": "2026-03-10T08:15:00+00:00",
+                "initial_review_action": "CREATE_NEW_EVENT",
+            },
+            {
+                "mention_id": 11,
+                "current_event_id": 99,
+                "current_event_status": "MERGED",
+                "telegram_message_id": 12346,
+                "published_at": "2026-03-10T09:00:00+00:00",
+                "initial_review_action": "LINK_TO_EXISTING",
+            },
+        ]
+        snap = {
+            "contract_version": ANALYTICS_CONTRACT_VERSION,
+            "datasets": {"Events": (events, []), "Mentions": (mentions, [])},
+            "volumes": {"active_canonical_events": 2},
+            "sql_aggregates": {"active_events_count": 2},
+        }
+        web = build_web_snapshot(snap, public_channel_username="canal_public_cm")
+        self.assertEqual(web["schema_version"], WEB_SNAPSHOT_VERSION)
+        self.assertTrue(web["public_channel_configured"])
+        self.assertEqual(len(web["events"]), 2)
+        self.assertIsNone(web["events"][0]["injured_count"])
+        self.assertEqual(web["events"][0]["latitude"], 4.0714)
+        self.assertIsNone(web["events"][1]["latitude"])  # REGION -> pas de coordonnée inventée
+        self.assertEqual(web["mentions_by_event"]["1"][0]["source_url"], "https://t.me/canal_public_cm/12345")
+        self.assertNotIn("99", web["mentions_by_event"])  # MERGED exclu
+
+        web_no_user = build_web_snapshot(snap, public_channel_username=None)
+        self.assertFalse(web_no_user["public_channel_configured"])
+        self.assertIsNone(web_no_user["mentions_by_event"]["1"][0]["source_url"])
+
+        with self.assertRaises(AnalyticsError):
+            build_web_snapshot({"datasets": {"Events": ([{**events[0], "raw_text": "privé"}], []), "Mentions": ([], [])}})
+
+        self.assertEqual(Settings.from_env({"TELEGRAM_PUBLIC_CHANNEL_USERNAME": "canal_cm_1"}).public_channel_username, "canal_cm_1")
+        with self.assertRaises(ConfigurationError):
+            Settings.from_env({"TELEGRAM_PUBLIC_CHANNEL_USERNAME": "@invalide/url"})
 
 
 if __name__ == "__main__":

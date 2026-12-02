@@ -1,0 +1,135 @@
+import { ExternalLink, MapPin, Calendar, ShieldAlert, X } from "lucide-react";
+import { EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, PRECISION_LABELS, formatNullableCount } from "../lib/analytics";
+import type { WebEvent, WebMention } from "../types";
+
+interface EventDrawerProps {
+  event: WebEvent | null;
+  mentions: WebMention[];
+  publicChannelConfigured: boolean;
+  onClose: () => void;
+}
+
+export function EventDrawer({
+  event,
+  mentions,
+  publicChannelConfigured,
+  onClose,
+}: EventDrawerProps) {
+  if (!event) return null;
+
+  const locationParts = [event.neighborhood, event.locality, event.city, event.region].filter(Boolean);
+  const impactRows: Array<[string, number | null]> = [
+    ["Décès", event.death_count],
+    ["Blessés", event.injured_count],
+    ["Kidnappés", event.kidnapped_count],
+    ["Disparus", event.missing_count],
+    ["Déplacés", event.displaced_count],
+    ["Interpellés", event.arrested_count],
+    ["Secourus", event.rescued_count],
+  ];
+
+  return (
+    <div className="drawer-backdrop" onClick={onClose}>
+      <aside className="drawer-panel" onClick={(e) => e.stopPropagation()} aria-label="Fiche événement">
+        <div className="drawer-header">
+          <div>
+            <span
+              className="badge"
+              style={{ backgroundColor: EVENT_TYPE_COLORS[event.event_type] ?? "#64748b" }}
+            >
+              {EVENT_TYPE_LABELS[event.event_type] ?? event.event_type}
+            </span>
+            {event.event_subtype && <span className="badge badge-muted">{event.event_subtype}</span>}
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer">
+            <X size={18} />
+          </button>
+        </div>
+
+        <h2 className="drawer-title">Événement #{event.event_id}</h2>
+        <p className="drawer-summary">{event.factual_summary}</p>
+
+        <div className="drawer-meta-grid">
+          <div className="meta-card">
+            <Calendar size={15} />
+            <div>
+              <div className="meta-label">Date rapportée</div>
+              <div className="meta-value">
+                {event.event_date ?? "Non précisée"}
+                {event.event_time ? ` · ${event.event_time.slice(0, 5)}` : ""}
+              </div>
+              <div className="meta-sub">{PRECISION_LABELS[event.temporal_precision] ?? event.temporal_precision}</div>
+            </div>
+          </div>
+
+          <div className="meta-card">
+            <MapPin size={15} />
+            <div>
+              <div className="meta-label">Localisation normalisée</div>
+              <div className="meta-value">{locationParts.length ? locationParts.join(", ") : "Non précisée"}</div>
+              <div className="meta-sub">
+                Précision : {PRECISION_LABELS[event.location_precision] ?? event.location_precision}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="drawer-section">
+          <h3>Bilans humains rapportés (révision v{event.current_revision_no})</h3>
+          <p className="hint-text">
+            Les valeurs non mentionnées dans les sources restent « Non précisé » et ne sont jamais converties en zéro.
+          </p>
+          <div className="impact-grid">
+            {impactRows.map(([label, val]) => (
+              <div key={label} className={`impact-pill ${val !== null ? "impact-known" : ""}`}>
+                <span>{label}</span>
+                <strong>{formatNullableCount(val)}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="drawer-section">
+          <h3>Sources & publications d’origine ({event.active_mention_count} mention(s))</h3>
+          {mentions.length === 0 ? (
+            <p className="hint-text">Aucune mention détaillée jointe dans ce snapshot.</p>
+          ) : (
+            <ul className="mentions-list">
+              {mentions.map((m) => (
+                <li key={m.mention_id} className="mention-row">
+                  <div>
+                    <div className="mention-id">Publication Telegram #{m.telegram_message_id}</div>
+                    <div className="meta-sub">
+                      {m.published_at ? m.published_at.slice(0, 16).replace("T", " ") + " UTC" : "Date de publication inconnue"}
+                    </div>
+                  </div>
+                  {m.source_url ? (
+                    <a
+                      href={m.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="source-link"
+                    >
+                      Voir sur Telegram <ExternalLink size={14} />
+                    </a>
+                  ) : (
+                    <span className="meta-sub">
+                      {publicChannelConfigured ? "Lien indisponible" : "Définir TELEGRAM_PUBLIC_CHANNEL_USERNAME"}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="pii-notice">
+            <ShieldAlert size={15} />
+            <span>
+              Par protection des données personnelles, le texte brut n’est pas republié ici ; seul le lien direct vers la
+              publication publique d’origine est proposé.
+            </span>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}

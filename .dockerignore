@@ -23,6 +23,8 @@ backups
 docs
 build
 dist
+web/node_modules
+web/dist
 **/*.egg-info
 notebooks/*
 !notebooks/00_diagnostic.ipynb

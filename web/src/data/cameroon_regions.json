@@ -1,0 +1,85 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "region": "Extrême-Nord", "capital": "Maroua" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[13.5, 10.0], [14.1, 10.7], [14.4, 11.4], [14.7, 12.2], [14.5, 12.9], [14.9, 13.05], [15.1, 12.1], [15.3, 11.2], [15.6, 10.2], [15.2, 9.9], [14.4, 9.8], [13.5, 10.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "region": "Nord", "capital": "Garoua" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[12.5, 8.2], [13.1, 9.3], [13.5, 10.0], [14.4, 9.8], [15.2, 9.9], [15.3, 8.7], [14.8, 7.7], [13.6, 7.8], [12.5, 8.2]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "region": "Adamaoua", "capital": "Ngaoundéré" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[11.2, 6.2], [11.6, 7.2], [12.5, 8.2], [13.6, 7.8], [14.8, 7.7], [15.1, 6.5], [14.5, 6.0], [13.0, 6.0], [11.2, 6.2]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "region": "Nord-Ouest", "capital": "Bamenda" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[9.6, 5.8], [9.8, 6.5], [10.4, 7.0], [11.1, 6.9], [11.2, 6.2], [10.8, 5.8], [10.1, 5.7], [9.6, 5.8]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "region": "Sud-Ouest", "capital": "Buea" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[8.5, 4.5], [8.8, 5.5], [9.3, 6.2], [9.8, 6.5], [9.6, 5.8], [10.0, 5.2], [9.6, 4.5], [9.2, 4.0], [8.8, 4.1], [8.5, 4.5]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "region": "Ouest", "capital": "Bafoussam" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[9.9, 5.1], [10.0, 5.7], [10.8, 5.8], [11.2, 6.2], [11.2, 5.2], [10.7, 4.9], [9.9, 5.1]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "region": "Littoral", "capital": "Douala" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[9.2, 4.0], [9.6, 4.5], [10.0, 5.2], [10.7, 4.9], [10.8, 4.1], [10.2, 3.6], [9.7, 3.6], [9.2, 4.0]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "region": "Centre", "capital": "Yaoundé" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[10.7, 4.9], [11.2, 5.2], [11.2, 6.2], [13.0, 6.0], [13.1, 4.7], [12.7, 3.5], [11.4, 3.3], [10.5, 3.5], [10.8, 4.1], [10.7, 4.9]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "region": "Sud", "capital": "Ebolowa" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[9.8, 2.3], [9.7, 3.6], [10.5, 3.5], [11.4, 3.3], [12.7, 3.5], [13.4, 2.8], [13.2, 2.2], [11.3, 2.2], [9.8, 2.3]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "region": "Est", "capital": "Bertoua" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[13.0, 6.0], [14.5, 6.0], [15.1, 5.0], [15.8, 3.8], [16.1, 2.1], [14.6, 1.8], [13.2, 2.2], [13.4, 2.8], [12.7, 3.5], [13.1, 4.7], [13.0, 6.0]]]
+      }
+    }
+  ]
+}

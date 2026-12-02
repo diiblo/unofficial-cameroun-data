@@ -1,0 +1,233 @@
+import type { FilterState, ImpactMetric, WebEvent } from "../types";
+
+export const EVENT_TYPE_LABELS: Record<string, string> = {
+  CRIME: "Criminalité",
+  ARMED_CONFLICT: "Conflit armé",
+  CIVIL_UNREST: "Troubles civils",
+  SECURITY_OPERATION: "Opération de sécurité",
+  ACCIDENT: "Accident",
+  DISASTER: "Catastrophe",
+  DISAPPEARANCE: "Disparition",
+  OTHER_PUBLIC_SAFETY: "Sécurité publique (autre)",
+};
+
+export const EVENT_TYPE_COLORS: Record<string, string> = {
+  CRIME: "#ef4444",
+  ARMED_CONFLICT: "#f97316",
+  CIVIL_UNREST: "#eab308",
+  SECURITY_OPERATION: "#3b82f6",
+  ACCIDENT: "#f59e0b",
+  DISASTER: "#06b6d4",
+  DISAPPEARANCE: "#a855f7",
+  OTHER_PUBLIC_SAFETY: "#64748b",
+};
+
+export const METRIC_LABELS: Record<ImpactMetric, string> = {
+  events: "Événements signalés",
+  death_count: "Décès signalés",
+  injured_count: "Blessés signalés",
+  kidnapped_count: "Personnes kidnappées",
+  missing_count: "Personnes disparues",
+  displaced_count: "Personnes déplacées",
+  arrested_count: "Personnes interpellées",
+  rescued_count: "Personnes secourues",
+};
+
+export const PRECISION_LABELS: Record<string, string> = {
+  EXACT: "Date & heure exactes",
+  DAY: "Jour exact",
+  APPROX: "Date approximative",
+  UNKNOWN: "Non précisé",
+  NEIGHBORHOOD: "Quartier",
+  CITY: "Ville",
+  REGION: "Région seule",
+  COUNTRY: "Pays seul",
+};
+
+export const DEFAULT_FILTERS: FilterState = {
+  region: "",
+  city: "",
+  eventType: "",
+  eventSubtype: "",
+  dateFrom: "",
+  dateTo: "",
+  search: "",
+  metric: "events",
+};
+
+export function metricValue(event: WebEvent, metric: ImpactMetric): number | null {
+  if (metric === "events") return 1;
+  return event[metric];
+}
+
+export function sumKnown(events: WebEvent[], metric: ImpactMetric): {
+  total: number;
+  knownCount: number;
+  unknownCount: number;
+} {
+  let total = 0;
+  let knownCount = 0;
+  let unknownCount = 0;
+  for (const ev of events) {
+    const val = metricValue(ev, metric);
+    if (val === null || val === undefined) {
+      unknownCount += 1;
+    } else {
+      total += val;
+      knownCount += 1;
+    }
+  }
+  return { total, knownCount, unknownCount };
+}
+
+export function filterEvents(events: WebEvent[], filters: FilterState): WebEvent[] {
+  const q = filters.search.trim().toLowerCase();
+  return events.filter((ev) => {
+    if (filters.region && ev.region !== filters.region) return false;
+    if (filters.city && ev.city !== filters.city) return false;
+    if (filters.eventType && ev.event_type !== filters.eventType) return false;
+    if (filters.eventSubtype && ev.event_subtype !== filters.eventSubtype) return false;
+    if (filters.dateFrom && (!ev.event_date || ev.event_date < filters.dateFrom)) return false;
+    if (filters.dateTo && (!ev.event_date || ev.event_date > filters.dateTo)) return false;
+    if (q) {
+      const hay = [
+        ev.factual_summary,
+        ev.region,
+        ev.city,
+        ev.neighborhood,
+        ev.locality,
+        ev.event_type,
+        ev.event_subtype,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+export function aggregateByField(
+  events: WebEvent[],
+  field: "region" | "city" | "event_type",
+  metric: ImpactMetric,
+  limit = 10,
+): Array<{ name: string; value: number; eventCount: number; unknownCount: number }> {
+  const map = new Map<string, { value: number; eventCount: number; unknownCount: number }>();
+  for (const ev of events) {
+    const key = ev[field] || "Non précisé";
+    const entry = map.get(key) ?? { value: 0, eventCount: 0, unknownCount: 0 };
+    entry.eventCount += 1;
+    const val = metricValue(ev, metric);
+    if (val === null) {
+      entry.unknownCount += 1;
+    } else {
+      entry.value += val;
+    }
+    map.set(key, entry);
+  }
+  return [...map.entries()]
+    .map(([name, stats]) => ({ name, ...stats }))
+    .sort((a, b) => b.value - a.value || b.eventCount - a.eventCount || a.name.localeCompare(b.name))
+    .slice(0, limit);
+}
+
+export function monthlySeries(
+  events: WebEvent[],
+  metric: ImpactMetric,
+): { months: string[]; totals: number[]; byType: Record<string, number[]> } {
+  const dated = events.filter((ev) => ev.event_date && /^\d{4}-\d{2}/.test(ev.event_date));
+  const months = [...new Set(dated.map((ev) => ev.event_date!.slice(0, 7)))].sort();
+  const types = [...new Set(dated.map((ev) => ev.event_type))].sort();
+  const idxMap = new Map(months.map((m, i) => [m, i]));
+
+  const totals = new Array(months.length).fill(0);
+  const byType: Record<string, number[]> = {};
+  for (const t of types) byType[t] = new Array(months.length).fill(0);
+
+  for (const ev of dated) {
+    const idx = idxMap.get(ev.event_date!.slice(0, 7));
+    if (idx === undefined) continue;
+    const val = metricValue(ev, metric);
+    if (val !== null) {
+      totals[idx] += val;
+      byType[ev.event_type][idx] += val;
+    }
+  }
+  return { months, totals, byType };
+}
+
+export function formatNullableCount(value: number | null): string {
+  return value === null || value === undefined ? "Non précisé" : String(value);
+}
+
+export function eventsToCsv(events: WebEvent[]): string {
+  const cols: Array<keyof WebEvent> = [
+    "event_id",
+    "event_date",
+    "temporal_precision",
+    "event_type",
+    "event_subtype",
+    "region",
+    "city",
+    "neighborhood",
+    "locality",
+    "location_precision",
+    "death_count",
+    "injured_count",
+    "kidnapped_count",
+    "missing_count",
+    "displaced_count",
+    "arrested_count",
+    "rescued_count",
+    "active_mention_count",
+    "factual_summary",
+  ];
+  const escapeCell = (val: unknown): string => {
+    if (val === null || val === undefined) return "";
+    const str = String(val);
+    return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+  };
+  const lines = [cols.join(",")];
+  for (const ev of events) {
+    lines.push(cols.map((c) => escapeCell(ev[c])).join(","));
+  }
+  return lines.join("\n") + "\n";
+}
+
+export function eventsToGeoJson(events: WebEvent[]): GeoJSON.FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: events
+      .filter(
+        (ev) =>
+          (ev.location_precision === "CITY" || ev.location_precision === "NEIGHBORHOOD") &&
+          ev.latitude !== null &&
+          ev.longitude !== null,
+      )
+      .map((ev) => ({
+        type: "Feature" as const,
+        id: ev.event_id,
+        geometry: {
+          type: "Point" as const,
+          coordinates: [ev.longitude!, ev.latitude!],
+        },
+        properties: {
+          event_id: ev.event_id,
+          event_type: ev.event_type,
+          event_subtype: ev.event_subtype,
+          event_date: ev.event_date,
+          region: ev.region,
+          city: ev.city,
+          neighborhood: ev.neighborhood,
+          location_precision: ev.location_precision,
+          death_count: ev.death_count,
+          injured_count: ev.injured_count,
+          kidnapped_count: ev.kidnapped_count,
+          missing_count: ev.missing_count,
+          factual_summary: ev.factual_summary,
+        },
+      })),
+  };
+}

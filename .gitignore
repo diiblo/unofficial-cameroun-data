@@ -24,6 +24,8 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+web/node_modules/
+web/dist/
 .ipynb_checkpoints/
 
 # Les notebooks personnels peuvent contenir des résultats privés.

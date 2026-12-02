@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
+import re
 from urllib.parse import urlsplit
 
 
@@ -41,6 +42,7 @@ class Settings:
     output_dir: Path = Path("data/output")
     private_dir: Path = Path("data/private")
     operator_id: str | None = field(default=None, repr=False)
+    public_channel_username: str | None = None
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None, *, root: Path | None = None) -> Settings:
@@ -76,6 +78,9 @@ class Settings:
             parts = validate_url(database, "DATABASE_URL", {"postgres", "postgresql"}, credentials=True)
             if not parts.path.strip("/"):
                 raise ConfigurationError("DATABASE_URL : nom de base absent.")
+        public_channel = env.get("TELEGRAM_PUBLIC_CHANNEL_USERNAME", "").strip() or None
+        if public_channel is not None and not re.fullmatch(r"[A-Za-z0-9_]{5,32}", public_channel):
+            raise ConfigurationError("TELEGRAM_PUBLIC_CHANNEL_USERNAME : nom d’utilisateur Telegram invalide.")
         return cls(database_url=database, ollama_base_url=ollama.rstrip("/"),
                    extraction_model=model("TELEGRAM_DATA_EXTRACTION_MODEL", cls.extraction_model),
                    embedding_model=model("TELEGRAM_DATA_EMBEDDING_MODEL", cls.embedding_model),
@@ -84,4 +89,5 @@ class Settings:
                    input_dir=folder("TELEGRAM_DATA_INPUT_DIR", "data/input"),
                    output_dir=folder("TELEGRAM_DATA_OUTPUT_DIR", "data/output"),
                    private_dir=folder("TELEGRAM_DATA_PRIVATE_DIR", "data/private"),
-                   operator_id=env.get("TELEGRAM_DATA_OPERATOR_ID", "").strip() or None)
+                   operator_id=env.get("TELEGRAM_DATA_OPERATOR_ID", "").strip() or None,
+                   public_channel_username=public_channel)
