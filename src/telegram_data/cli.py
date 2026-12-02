@@ -88,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     backfill_cmd.add_argument("--attestation", type=Path, default=None, help="Manifeste JSON optionnel d’attestation de passage des Gates 1, 5, 7 et 8.")
     backfill_cmd.add_argument("--source-name", default=None, help="Filtrer l’enregistrement EXTRACT par source_name lors de backfill run.")
     backfill_cmd.add_argument("--max-jobs", type=int, default=None, help="Nombre maximal de jobs à traiter lors de backfill run.")
+    backfill_cmd.add_argument("--stages", default=None, help="Étapes séparées par virgule à exécuter lors de backfill run (ex. VALIDATE,EMBED,MATCH).")
     backfill_cmd.add_argument("--worker-id", default="backfill-worker-1", help="Identifiant du worker pour backfill run.")
     backfill_cmd.add_argument("--llm-timeout", type=float, default=180.0, help="Délai réseau par appel Ollama lors de backfill run (au plus 300 secondes).")
     backfill_cmd.add_argument("--similarity-threshold", type=float, default=0.88, help="Seuil cosinus de détection des quasi-doublons résiduels (défaut : 0.88).")
@@ -126,8 +127,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.batch_size is not None and args.batch_size <= 0:
             parser.error("--batch-size doit être un entier strictement positif.")
     if args.command == "backfill":
-        if args.action != "run" and (args.source_name is not None or args.max_jobs is not None):
-            parser.error("--source-name et --max-jobs sont réservés à backfill run.")
+        if args.action != "run" and (args.source_name is not None or args.max_jobs is not None or args.stages is not None):
+            parser.error("--source-name, --max-jobs et --stages sont réservés à backfill run.")
         if args.max_jobs is not None and args.max_jobs <= 0:
             parser.error("--max-jobs doit être un entier strictement positif.")
         if not math.isfinite(args.llm_timeout) or not 0 < args.llm_timeout <= 300:
@@ -184,11 +185,17 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 exit_code = 0 if report["full_backfill_authorized"] else 1
             elif args.action == "run":
+                parsed_stages = (
+                    tuple(s.strip() for s in args.stages.split(",") if s.strip())
+                    if args.stages is not None
+                    else None
+                )
                 report = run_backfill_pipeline(
                     settings,
                     gate_attestation_path=args.attestation,
                     source_name=args.source_name,
                     max_jobs=args.max_jobs,
+                    stages=parsed_stages,
                     worker_id=args.worker_id,
                     timeout=args.timeout,
                     llm_timeout=args.llm_timeout,

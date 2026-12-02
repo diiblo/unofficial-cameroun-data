@@ -397,12 +397,13 @@ def run_backfill_pipeline(
     gate_attestation_path: Path | None = None,
     source_name: str | None = None,
     max_jobs: int | None = None,
+    stages: tuple[str, ...] | None = None,
     worker_id: str = "backfill-worker-1",
     timeout: float = 5.0,
     llm_timeout: float = 180.0,
     now: datetime | None = None,
 ) -> dict[str, object]:
-    """Enchaîne EXTRACT → VALIDATE → EMBED → MATCH après validation des prérequis du Gate 10."""
+    """Enchaîne EXTRACT → VALIDATE → EMBED → MATCH (ou un sous-ensemble --stages) après validation des prérequis."""
     cleaned_worker = worker_id.strip() if isinstance(worker_id, str) else ""
     if not cleaned_worker:
         raise BackfillError("worker_id ne peut pas être vide.")
@@ -410,6 +411,19 @@ def run_backfill_pipeline(
         raise BackfillError("max_jobs doit être un entier strictement positif.")
     if source_name is not None and (not isinstance(source_name, str) or not source_name.strip()):
         raise BackfillError("source_name ne peut pas être vide.")
+    if stages is None:
+        active_stages = BACKFILL_EXECUTION_STAGES
+    else:
+        normalized: list[str] = []
+        for raw_stage in stages:
+            st_name = raw_stage.strip().upper() if isinstance(raw_stage, str) else ""
+            if st_name not in BACKFILL_EXECUTION_STAGES:
+                raise BackfillError(f"Étape backfill inconnue : {raw_stage!r}.")
+            if st_name not in normalized:
+                normalized.append(st_name)
+        if not normalized:
+            raise BackfillError("stages doit contenir au moins une étape valide.")
+        active_stages = tuple(normalized)
 
     prereqs = check_backfill_prerequisites(
         settings,
@@ -428,10 +442,14 @@ def run_backfill_pipeline(
 
     queue = JobQueue(settings, timeout=timeout)
     run_spec = ProcessingRunSpec.from_settings(settings)
-    enqueue_summary = queue.enqueue_extract_jobs(
-        run_spec,
-        source_name=source_name.strip() if source_name else None,
-        now=now,
+    enqueue_summary = (
+        queue.enqueue_extract_jobs(
+            run_spec,
+            source_name=source_name.strip() if source_name else None,
+            now=now,
+        )
+        if "EXTRACT" in active_stages
+        else None
     )
 
     extraction_provider = OllamaExtractionProvider(settings, timeout=llm_timeout)
@@ -471,7 +489,7 @@ def run_backfill_pipeline(
             limit_reached = True
             break
         progressed = False
-        for stage in BACKFILL_EXECUTION_STAGES:
+        for stage in active_stages:
             result = _step(stage)
             if result is not None:
                 progressed = True
@@ -501,6 +519,7 @@ def run_backfill_pipeline(
         "processing_run_id": str(run_spec.processing_run_id),
         "run_fingerprint": run_spec.run_fingerprint,
         "source_name": source_name.strip() if source_name else None,
+        "stages": list(active_stages),
         "max_jobs": max_jobs,
         "processed_jobs": processed_jobs,
         "enqueue_summary": enqueue_summary,

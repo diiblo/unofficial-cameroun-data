@@ -189,6 +189,32 @@ class BackfillUnitTests(unittest.TestCase):
             self.assertEqual(partial["processed_jobs"], 2)
             self.assertEqual(call_order, ["EXTRACT", "VALIDATE"])
 
+        # 4. Filtrage --stages sans EXTRACT : n'enfile pas EXTRACT et exécute uniquement VALIDATE -> EMBED -> MATCH
+        call_order.clear()
+        call_order.append("EXTRACT")  # simule un candidat déjà extrait en amont
+        with patch("telegram_data.backfill.check_backfill_prerequisites", return_value={
+            "status": "AUTHORIZED",
+            "full_backfill_authorized": True,
+            "blocking_reasons": [],
+        }), patch("telegram_data.backfill.JobQueue") as mock_queue_cls, \
+                patch("telegram_data.backfill.EmbeddingRepository"), \
+                patch("telegram_data.backfill.process_next_extract_job", side_effect=fake_extract), \
+                patch("telegram_data.backfill.process_next_validate_job", side_effect=fake_validate), \
+                patch("telegram_data.backfill.process_next_embed_job", side_effect=fake_embed), \
+                patch("telegram_data.backfill.process_next_match_job", side_effect=fake_match):
+            mock_queue = mock_queue_cls.return_value
+            mock_queue.queue_status.return_value = {"status": "OK", "stale_lease_count": 0}
+
+            downstream = run_backfill_pipeline(settings, stages=("VALIDATE", "EMBED", "MATCH"))
+            self.assertEqual(downstream["status"], "COMPLETED")
+            self.assertEqual(downstream["stages"], ["VALIDATE", "EMBED", "MATCH"])
+            self.assertIsNone(downstream["enqueue_summary"])
+            mock_queue.enqueue_extract_jobs.assert_not_called()
+            self.assertEqual(call_order, ["EXTRACT", "VALIDATE", "EMBED", "MATCH"])
+
+        with self.assertRaises(BackfillError):
+            run_backfill_pipeline(settings, stages=("UNKNOWN",))
+
     def test_cli_backfill_run_codes_and_arg_validation(self):
         stdout = StringIO()
         with patch.dict("os.environ", {"DATABASE_URL": "postgresql://test@db/app"}, clear=True), \
