@@ -71,3 +71,10 @@ export interface FilterState {
   search: string;
   metric: ImpactMetric;
 }
+
+export type ComparisonDimension = "city" | "region" | "event_type" | "year";
+
+export interface ComparisonSelection {
+  dimension: ComparisonDimension;
+  keys: string[];
+}

@@ -3,6 +3,7 @@ import demoSnapshot from "../data/demo_snapshot.json";
 import {
   DEFAULT_FILTERS,
   aggregateByField,
+  buildComparisonGroups,
   eventsToCsv,
   eventsToGeoJson,
   filterEvents,
@@ -49,5 +50,22 @@ describe("web analytics helpers", () => {
     expect(csv).toContain("Yaoundé");
     // death_count is null on event 1002 -> empty CSV cell, not 0
     expect(csv.split("\n")[1]).toContain(",NEIGHBORHOOD,,1,");
+  });
+
+  it("builds an unrestricted comparison for three cities", () => {
+    const cities = ["Douala", "Yaoundé", "Bamenda"];
+    const groups = buildComparisonGroups(events, "city", cities);
+
+    expect(groups.map((group) => group.key)).toEqual(cities);
+    expect(groups.every((group) => group.stats.events.total === group.events.length)).toBe(true);
+    expect(groups.find((group) => group.key === "Yaoundé")?.stats.death_count.unknownCount).toBeGreaterThan(0);
+  });
+
+  it("compares two or more categories without imputing unknown impacts", () => {
+    const groups = buildComparisonGroups(events, "event_type", ["CRIME", "ACCIDENT"]);
+
+    expect(groups).toHaveLength(2);
+    expect(groups[0].events.every((event) => event.event_type === "CRIME")).toBe(true);
+    expect(formatKnownTotal(groups[0].stats.missing_count)).toBe("Non précisé");
   });
 });

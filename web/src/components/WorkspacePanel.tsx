@@ -1,0 +1,222 @@
+import { useMemo, useState, type ReactNode } from "react";
+import { CalendarDays, ExternalLink, RotateCcw, Search, X } from "lucide-react";
+import type { EChartsCoreOption } from "echarts/core";
+import { EChartBox } from "./EChartBox";
+import {
+  COMPARISON_METRICS,
+  DEFAULT_FILTERS,
+  EVENT_TYPE_COLORS,
+  EVENT_TYPE_LABELS,
+  aggregateByField,
+  buildComparisonGroups,
+  comparisonOptions,
+  formatKnownTotal,
+  formatNullableCount,
+  sumKnown,
+} from "../lib/analytics";
+import type {
+  ComparisonDimension,
+  ComparisonSelection,
+  FilterState,
+  ImpactMetric,
+  WebEvent,
+  WebMention,
+} from "../types";
+
+export type PanelMode = "analysis" | "compare" | "events";
+
+interface WorkspacePanelProps {
+  allEvents: WebEvent[];
+  events: WebEvent[];
+  filters: FilterState;
+  mentionsByEvent: Record<string, WebMention[]>;
+  mode: PanelMode;
+  comparison: ComparisonSelection;
+  onModeChange: (mode: PanelMode) => void;
+  onComparisonChange: (selection: ComparisonSelection) => void;
+  onFiltersChange: (filters: FilterState) => void;
+  onSelectEvent: (event: WebEvent) => void;
+}
+
+const DIMENSION_LABELS: Record<ComparisonDimension, string> = {
+  city: "Villes",
+  region: "Régions",
+  event_type: "Catégories",
+  year: "Années",
+};
+
+const SERIES_COLORS = ["#f59e0b", "#38bdf8", "#a78bfa", "#34d399", "#fb7185", "#facc15"];
+type ClearableFilter = "region" | "city" | "eventType" | "dateFrom" | "dateTo" | "search";
+
+function displayComparisonKey(key: string, dimension: ComparisonDimension): string {
+  return dimension === "event_type" ? EVENT_TYPE_LABELS[key] ?? key : key;
+}
+
+function compactMetricLabel(metric: ImpactMetric): string {
+  const labels: Record<ImpactMetric, string> = {
+    events: "Événements",
+    death_count: "Décès",
+    injured_count: "Blessés",
+    kidnapped_count: "Kidnappés",
+    missing_count: "Disparus",
+    displaced_count: "Déplacés",
+    arrested_count: "Interpellés",
+    rescued_count: "Secourus",
+  };
+  return labels[metric];
+}
+
+export function WorkspacePanel(props: WorkspacePanelProps) {
+  const { mode, onModeChange } = props;
+  return (
+    <aside className="workspace-panel" aria-label="Outils d’analyse">
+      <div className="segmented-control" role="tablist" aria-label="Mode du panneau">
+        {(["analysis", "compare", "events"] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={mode === value}
+            className={mode === value ? "active" : ""}
+            onClick={() => onModeChange(value)}
+          >
+            {value === "analysis" ? "Analyse" : value === "compare" ? "Comparer" : "Événements"}
+          </button>
+        ))}
+      </div>
+      <div className="panel-scroll">
+        {mode === "analysis" && <AnalysisMode {...props} />}
+        {mode === "compare" && <CompareMode {...props} />}
+        {mode === "events" && <EventsMode {...props} />}
+      </div>
+    </aside>
+  );
+}
+
+function AnalysisMode({ allEvents, events, filters, onFiltersChange }: WorkspacePanelProps) {
+  const regions = useMemo(() => [...new Set(allEvents.map((event) => event.region).filter((value): value is string => Boolean(value)))].sort(), [allEvents]);
+  const cities = useMemo(
+    () => [...new Set(allEvents.filter((event) => !filters.region || event.region === filters.region).map((event) => event.city).filter((value): value is string => Boolean(value)))].sort(),
+    [allEvents, filters.region],
+  );
+  const categories = useMemo(() => [...new Set(allEvents.map((event) => event.event_type))].sort(), [allEvents]);
+  const deaths = sumKnown(events, "death_count");
+  const injured = sumKnown(events, "injured_count");
+  const kidnapped = sumKnown(events, "kidnapped_count");
+  const missing = sumKnown(events, "missing_count");
+  const update = (patch: Partial<FilterState>) => onFiltersChange({ ...filters, ...patch });
+  const activeFilters = [
+    filters.region && ["region", `Région · ${filters.region}`],
+    filters.city && ["city", `Ville · ${filters.city}`],
+    filters.eventType && ["eventType", EVENT_TYPE_LABELS[filters.eventType] ?? filters.eventType],
+    filters.dateFrom && ["dateFrom", `Depuis ${filters.dateFrom}`],
+    filters.dateTo && ["dateTo", `Jusqu’au ${filters.dateTo}`],
+    filters.search && ["search", `“${filters.search}”`],
+  ].filter(Boolean) as Array<[ClearableFilter, string]>;
+
+  const topCities = aggregateByField(events, "city", filters.metric, 7).filter((item) => item.name !== "Non précisé");
+  const byType = aggregateByField(events, "event_type", filters.metric, 8);
+  const citiesOption: EChartsCoreOption = {
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+    grid: { left: 78, right: 12, top: 8, bottom: 20 },
+    xAxis: { type: "value", axisLabel: { color: "#78909f" }, splitLine: { lineStyle: { color: "#e5e9e7" } } },
+    yAxis: { type: "category", inverse: true, data: topCities.map((item) => item.name), axisLabel: { color: "#34454c", fontSize: 11 } },
+    series: [{ type: "bar", data: topCities.map((item) => ({ value: item.value, itemStyle: { color: filters.city === item.name ? "#ef7f1a" : "#0b7a75", borderRadius: [0, 5, 5, 0] } })) }],
+  };
+  const typesOption: EChartsCoreOption = {
+    tooltip: { trigger: "item" },
+    series: [{ type: "pie", radius: ["48%", "76%"], label: { color: "#34454c", fontSize: 10 }, data: byType.map((item) => ({ name: EVENT_TYPE_LABELS[item.name] ?? item.name, value: item.value, eventType: item.name, itemStyle: { color: EVENT_TYPE_COLORS[item.name] ?? "#64748b" } })) }],
+  };
+
+  const clearFilter = (key: ClearableFilter) => {
+    if (key === "region") update({ region: "", city: "" });
+    else if (key === "eventType") update({ eventType: "", eventSubtype: "" });
+    else update({ [key]: "" });
+  };
+
+  return (
+    <div className="mode-stack">
+      <div className="section-heading"><div><span className="eyebrow">Vue filtrée</span><h2>{events.length} événements</h2></div><button type="button" className="text-button" onClick={() => onFiltersChange({ ...DEFAULT_FILTERS, metric: filters.metric })}><RotateCcw size={13} /> Réinitialiser</button></div>
+      <div className="filter-grid">
+        <label><span>Du</span><input type="date" value={filters.dateFrom} onChange={(event) => update({ dateFrom: event.target.value })} /></label>
+        <label><span>Au</span><input type="date" value={filters.dateTo} onChange={(event) => update({ dateTo: event.target.value })} /></label>
+        <label><span>Région</span><select value={filters.region} onChange={(event) => update({ region: event.target.value, city: "" })}><option value="">Toutes</option>{regions.map((region) => <option key={region}>{region}</option>)}</select></label>
+        <label><span>Ville</span><select value={filters.city} onChange={(event) => update({ city: event.target.value })}><option value="">Toutes</option>{cities.map((city) => <option key={city}>{city}</option>)}</select></label>
+        <label className="filter-wide"><span>Catégorie</span><select value={filters.eventType} onChange={(event) => update({ eventType: event.target.value, eventSubtype: "" })}><option value="">Toutes les catégories</option>{categories.map((category) => <option key={category} value={category}>{EVENT_TYPE_LABELS[category] ?? category}</option>)}</select></label>
+        <label className="filter-wide"><span>Recherche</span><div className="input-with-icon"><Search size={14} /><input value={filters.search} onChange={(event) => update({ search: event.target.value })} placeholder="Ville, quartier, mot-clé…" /></div></label>
+      </div>
+      {activeFilters.length > 0 && <div className="active-pills">{activeFilters.map(([key, label]) => <button key={key} type="button" onClick={() => clearFilter(key)}>{label}<X size={11} /></button>)}</div>}
+      <div className="compact-kpis">
+        <Kpi label="Événements" value={String(events.length)} />
+        <Kpi label="Décès" value={formatKnownTotal(deaths)} />
+        <Kpi label="Blessés" value={formatKnownTotal(injured)} />
+        <Kpi label="Kidnappés / disparus" value={formatKnownTotal({ total: kidnapped.total + missing.total, knownCount: kidnapped.knownCount + missing.knownCount })} />
+      </div>
+      <ChartSection title="Top villes" hint="Cliquez sur une barre pour filtrer.">
+        {topCities.length ? <EChartBox option={citiesOption} height={190} onChartClick={(params) => typeof params.name === "string" && update({ city: filters.city === params.name ? "" : params.name })} /> : <EmptyState />}
+      </ChartSection>
+      <ChartSection title="Répartition par catégorie" hint="Cliquez sur un segment pour filtrer.">
+        {byType.length ? <EChartBox option={typesOption} height={205} onChartClick={(params) => {
+          const data = params.data as { eventType?: unknown } | undefined;
+          if (typeof data?.eventType === "string") update({ eventType: filters.eventType === data.eventType ? "" : data.eventType, eventSubtype: "" });
+        }} /> : <EmptyState />}
+      </ChartSection>
+    </div>
+  );
+}
+
+function CompareMode({ allEvents, comparison, onComparisonChange }: WorkspacePanelProps) {
+  const [query, setQuery] = useState("");
+  const options = comparisonOptions(allEvents, comparison.dimension);
+  const shownOptions = options.filter((option) => displayComparisonKey(option, comparison.dimension).toLowerCase().includes(query.trim().toLowerCase()));
+  const groups = buildComparisonGroups(allEvents, comparison.dimension, comparison.keys);
+  const chartOption: EChartsCoreOption = {
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+    legend: { type: "scroll", bottom: 0, textStyle: { color: "#52636a", fontSize: 10 } },
+    grid: { left: 42, right: 10, top: 16, bottom: 58 },
+    xAxis: { type: "category", data: COMPARISON_METRICS.map(compactMetricLabel), axisLabel: { color: "#52636a", fontSize: 10, rotate: 18 } },
+    yAxis: { type: "value", axisLabel: { color: "#78909f" }, splitLine: { lineStyle: { color: "#e5e9e7" } } },
+    series: groups.map((group, index) => ({
+      name: displayComparisonKey(group.key, comparison.dimension),
+      type: "bar",
+      data: COMPARISON_METRICS.map((metric) => group.stats[metric].knownCount === 0 ? null : group.stats[metric].total),
+      itemStyle: { color: SERIES_COLORS[index % SERIES_COLORS.length], borderRadius: [4, 4, 0, 0] },
+    })),
+  };
+  const toggle = (key: string) => onComparisonChange({ ...comparison, keys: comparison.keys.includes(key) ? comparison.keys.filter((item) => item !== key) : [...comparison.keys, key] });
+
+  return (
+    <div className="mode-stack">
+      <div className="section-heading"><div><span className="eyebrow">Comparaison libre</span><h2>Choisissez 2 éléments ou plus</h2></div>{comparison.keys.length > 0 && <button type="button" className="text-button" onClick={() => onComparisonChange({ ...comparison, keys: [] })}>Tout effacer</button>}</div>
+      <div className="dimension-pills">{(Object.keys(DIMENSION_LABELS) as ComparisonDimension[]).map((dimension) => <button key={dimension} type="button" className={comparison.dimension === dimension ? "active" : ""} onClick={() => { setQuery(""); onComparisonChange({ dimension, keys: [] }); }}>{DIMENSION_LABELS[dimension]}</button>)}</div>
+      {options.length > 8 && <div className="input-with-icon compare-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Rechercher parmi ${options.length} options…`} /></div>}
+      <div className="toggle-chips" aria-label="Éléments à comparer">{shownOptions.map((option) => <button key={option} type="button" aria-pressed={comparison.keys.includes(option)} onClick={() => toggle(option)}>{displayComparisonKey(option, comparison.dimension)}</button>)}</div>
+      <p className="selection-note">{comparison.keys.length === 0 ? "La carte affiche toutes les données." : `${comparison.keys.length} sélection(s) synchronisée(s) avec la carte.`}</p>
+      {groups.length < 2 ? <div className="compare-empty"><span>+</span><strong>Sélectionnez encore {2 - groups.length} élément{groups.length === 0 ? "s" : ""}</strong><p>Le graphique et le tableau apparaîtront à partir de deux sélections.</p></div> : <>
+        <ChartSection title="Comparaison des bilans" hint="Une absence de valeur reste vide, jamais ramenée à zéro."><EChartBox option={chartOption} height={260} /></ChartSection>
+        <div className="comparison-table-wrap"><table className="comparison-table"><thead><tr><th>Élément</th><th>Évén.</th><th>Décès</th><th>Blessés</th><th>K./D.</th></tr></thead><tbody>{groups.map((group) => <tr key={group.key}><th>{displayComparisonKey(group.key, comparison.dimension)}</th><td>{formatKnownTotal(group.stats.events)}</td><td>{formatKnownTotal(group.stats.death_count)}</td><td>{formatKnownTotal(group.stats.injured_count)}</td><td>{formatKnownTotal({ total: group.stats.kidnapped_count.total + group.stats.missing_count.total, knownCount: group.stats.kidnapped_count.knownCount + group.stats.missing_count.knownCount })}</td></tr>)}</tbody></table></div>
+      </>}
+    </div>
+  );
+}
+
+function EventsMode({ events, mentionsByEvent, onSelectEvent }: WorkspacePanelProps) {
+  const [query, setQuery] = useState("");
+  const visible = [...events].filter((event) => [event.factual_summary, event.city, event.region, EVENT_TYPE_LABELS[event.event_type]].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase())).sort((left, right) => (right.event_date ?? "").localeCompare(left.event_date ?? "") || right.event_id - left.event_id);
+  return <div className="mode-stack"><div className="section-heading"><div><span className="eyebrow">Faits sourcés</span><h2>{visible.length} événements</h2></div></div><div className="input-with-icon event-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher dans les résultats…" /></div><div className="event-list">{visible.length === 0 ? <EmptyState /> : visible.map((event) => {
+    const source = (mentionsByEvent[String(event.event_id)] ?? []).find((mention) => mention.source_url)?.source_url;
+    return <article key={event.event_id} className="event-card" tabIndex={0} role="button" onClick={() => onSelectEvent(event)} onKeyDown={(keyboardEvent) => { if (keyboardEvent.key === "Enter" || keyboardEvent.key === " ") { keyboardEvent.preventDefault(); onSelectEvent(event); } }}><div className="event-card-top"><span className="event-category" style={{ color: EVENT_TYPE_COLORS[event.event_type] ?? "#64748b" }}>{EVENT_TYPE_LABELS[event.event_type] ?? event.event_type}</span><span className="event-date"><CalendarDays size={12} />{event.event_date ?? "Date non précisée"}</span></div><p>{event.factual_summary}</p><div className="event-card-meta"><span>{[event.city, event.region].filter(Boolean).join(", ") || "Lieu non précisé"}</span><span>{formatNullableCount(event.death_count)} décès · {formatNullableCount(event.injured_count)} blessés</span>{source && <a href={source} target="_blank" rel="noopener noreferrer" onClick={(clickEvent) => clickEvent.stopPropagation()}>Telegram <ExternalLink size={11} /></a>}</div></article>;
+  })}</div></div>;
+}
+
+function Kpi({ label, value }: { label: string; value: string }) {
+  return <div className="compact-kpi"><span>{label}</span><strong>{value}</strong></div>;
+}
+
+function ChartSection({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  return <section className="chart-section"><div className="chart-title"><h3>{title}</h3><span>{hint}</span></div>{children}</section>;
+}
+
+function EmptyState() {
+  return <p className="empty-state">Aucune donnée pour cette sélection.</p>;
+}

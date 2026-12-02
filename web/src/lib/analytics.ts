@@ -1,4 +1,9 @@
-import type { FilterState, ImpactMetric, WebEvent } from "../types";
+import type {
+  ComparisonDimension,
+  FilterState,
+  ImpactMetric,
+  WebEvent,
+} from "../types";
 
 export const EVENT_TYPE_LABELS: Record<string, string> = {
   CRIME: "Criminalité",
@@ -164,6 +169,58 @@ export function formatNullableCount(value: number | null): string {
 
 export function formatKnownTotal(stats: { total: number; knownCount: number }): string {
   return stats.knownCount === 0 ? "Non précisé" : String(stats.total);
+}
+
+export const COMPARISON_METRICS = [
+  "events",
+  "death_count",
+  "injured_count",
+  "kidnapped_count",
+  "missing_count",
+] as const satisfies readonly ImpactMetric[];
+
+export interface ComparisonGroup {
+  key: string;
+  events: WebEvent[];
+  stats: Record<(typeof COMPARISON_METRICS)[number], ReturnType<typeof sumKnown>>;
+}
+
+function comparisonValue(event: WebEvent, dimension: ComparisonDimension): string | null {
+  if (dimension === "year") return event.event_date?.slice(0, 4) ?? null;
+  return event[dimension];
+}
+
+export function comparisonOptions(events: WebEvent[], dimension: ComparisonDimension): string[] {
+  return [...new Set(events.map((event) => comparisonValue(event, dimension)).filter((value): value is string => Boolean(value)))].sort(
+    (left, right) => left.localeCompare(right, "fr", { numeric: true }),
+  );
+}
+
+export function filterComparisonEvents(
+  events: WebEvent[],
+  dimension: ComparisonDimension,
+  keys: string[],
+): WebEvent[] {
+  if (keys.length === 0) return events;
+  const selected = new Set(keys);
+  return events.filter((event) => {
+    const value = comparisonValue(event, dimension);
+    return value !== null && selected.has(value);
+  });
+}
+
+export function buildComparisonGroups(
+  events: WebEvent[],
+  dimension: ComparisonDimension,
+  keys: string[],
+): ComparisonGroup[] {
+  return keys.map((key) => {
+    const groupEvents = filterComparisonEvents(events, dimension, [key]);
+    const stats = Object.fromEntries(
+      COMPARISON_METRICS.map((metric) => [metric, sumKnown(groupEvents, metric)]),
+    ) as ComparisonGroup["stats"];
+    return { key, events: groupEvents, stats };
+  });
 }
 
 export function eventsToCsv(events: WebEvent[]): string {

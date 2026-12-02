@@ -9,6 +9,7 @@ interface CameroonMapProps {
   events: WebEvent[];
   metric: ImpactMetric;
   selectedRegion: string;
+  selectedRegions?: string[];
   onSelectRegion: (region: string) => void;
   onSelectEvent: (event: WebEvent) => void;
 }
@@ -17,6 +18,7 @@ export function CameroonMap({
   events,
   metric,
   selectedRegion,
+  selectedRegions = [],
   onSelectRegion,
   onSelectEvent,
 }: CameroonMapProps) {
@@ -47,12 +49,12 @@ export function CameroonMap({
           metric_value: stats?.value ?? 0,
           event_count: stats?.eventCount ?? 0,
           intensity: (stats?.value ?? 0) / maxVal,
-          selected: selectedRegion === name ? 1 : 0,
+          selected: selectedRegion === name || selectedRegions.includes(name) ? 1 : 0,
         },
       };
     });
     return { fc: { type: "FeatureCollection" as const, features }, maxVal };
-  }, [events, metric, selectedRegion]);
+  }, [events, metric, selectedRegion, selectedRegions]);
 
   const pointsFc = useMemo(() => eventsToGeoJson(events), [events]);
   const regionOnlyCount = events.length - pointsFc.features.length;
@@ -68,7 +70,7 @@ export function CameroonMap({
           {
             id: "background",
             type: "background",
-            paint: { "background-color": "#0b1220" },
+            paint: { "background-color": "#dce8e5" },
           },
         ],
       },
@@ -95,13 +97,13 @@ export function CameroonMap({
             "interpolate",
             ["linear"],
             ["get", "intensity"],
-            0, "#152238",
-            0.25, "#1e3a5f",
-            0.55, "#b45309",
-            0.85, "#ea580c",
-            1, "#dc2626",
+            0, "#d7e3df",
+            0.25, "#9bc7bd",
+            0.55, "#45a39a",
+            0.85, "#167b75",
+            1, "#075e59",
           ],
-          "fill-opacity": 0.85,
+          "fill-opacity": 0.92,
         },
       });
       map.addLayer({
@@ -109,7 +111,7 @@ export function CameroonMap({
         type: "line",
         source: "cm-regions",
         paint: {
-          "line-color": ["case", ["==", ["get", "selected"], 1], "#fbbf24", "#475569"],
+          "line-color": ["case", ["==", ["get", "selected"], 1], "#f2761b", "#ffffff"],
           "line-width": ["case", ["==", ["get", "selected"], 1], 3, 1.2],
         },
       });
@@ -127,10 +129,10 @@ export function CameroonMap({
         source: "cm-events",
         filter: ["has", "point_count"],
         paint: {
-          "circle-color": "#f59e0b",
+          "circle-color": "#ef7f1a",
           "circle-radius": ["step", ["get", "point_count"], 15, 5, 20, 15, 25],
           "circle-stroke-width": 2,
-          "circle-stroke-color": "#0b1220",
+          "circle-stroke-color": "#ffffff",
         },
       });
       map.addLayer({
@@ -229,16 +231,13 @@ export function CameroonMap({
     <div className="map-wrap">
       <div ref={containerRef} className="map-canvas" />
       <div className="map-legend" aria-label="Légende de la carte">
-        <div className="legend-title">{METRIC_LABELS[metric]} (par région)</div>
+        <div className="legend-title">{METRIC_LABELS[metric]} · par région</div>
         <div className="legend-classes" aria-label="Échelle de couleurs de la carte">
-          <div className="legend-class"><i className="legend-swatch legend-zero" /><span>0 événement signalé</span></div>
+          <div className="legend-class"><i className="legend-swatch legend-zero" /><span>Aucun signalement</span></div>
           <div className="legend-class"><i className="legend-swatch legend-low" /><span>Faible</span></div>
           <div className="legend-class"><i className="legend-swatch legend-medium" /><span>Intermédiaire</span></div>
           <div className="legend-class"><i className="legend-swatch legend-high" /><span>Élevé · max. {regionStats.maxVal}</span></div>
-          <div className="legend-class"><i className="legend-swatch legend-uncovered" /><span>Zone non couverte</span></div>
-        </div>
-        <div className="legend-note legend-coverage-note">
-          Les 10 régions sont couvertes par la géographie administrative ; aucune zone non couverte actuellement.
+          <div className="legend-class"><i className="legend-swatch legend-uncovered" /><span>Non couvert</span></div>
         </div>
         <div className="legend-note legend-region-note">
           <strong>{pointsFc.features.length}</strong> point(s) affiché(s), uniquement avec une précision Ville/Quartier.

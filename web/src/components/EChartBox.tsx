@@ -44,7 +44,7 @@ export function EChartBox({ option, height = 280, ariaLabel, onChartClick }: ECh
     chart.off("click");
     if (onChartClick) chart.on("click", onChartClick);
     return () => {
-      chart.off("click");
+      void chart.off("click");
     };
   }, [onChartClick]);
 

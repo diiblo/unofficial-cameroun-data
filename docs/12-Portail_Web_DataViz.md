@@ -4,10 +4,13 @@
 
 Le portail web `web/` est un **observatoire analytique statique conteneurisé** (`telegram-data-web:v1`) permettant d’explorer les événements canoniques dédupliqués publiés depuis la couche `analytics.*` :
 
-- **Vue d’ensemble** : carte choroplèthe des 10 régions du Cameroun (frontières officielles simplifiées `geoBoundaries-CMR-ADM1`) + points/clusters (uniquement pour les événements de précision `CITY` ou `NEIGHBORHOOD`, sans jamais inventer de coordonnées pour les événements `REGION`), indicateurs clés, Top 10 des villes et répartition par catégorie avec **cross-filtering interactif** (clic sur un graphique ou une région synchronisé avec la carte et la barre de filtres).
-- **Explorer** : tableau filtrable par période, région, catégorie et recherche texte, fiche détaillée latérale affichant `Non précisé` pour toute valeur `null`, liens externes vers les publications Telegram d’origine, et exports CSV / GeoJSON des résultats filtrés.
-- **Statistiques & Comparaisons** : évolution mensuelle et comparateur synchronisé (2 villes, 2 régions ou 2 années).
-- **Méthodologie** : provenance du snapshot, biais de couverture, règles de fiabilité et garanties de confidentialité.
+- **Espace carte centrale + panneau latéral en carte arrondie** :
+  - **Grande carte interactive** : choroplèthe des 10 régions du Cameroun (frontières officielles simplifiées `geoBoundaries-CMR-ADM1`) + points/clusters (uniquement pour les événements `CITY` ou `NEIGHBORHOOD`, sans jamais inventer de coordonnées pour `REGION`), avec légende compacte sous la carte.
+  - **Panneau latéral arrondi (3 modes)** :
+    - `Analyse` : filtres rapides avec pilules actives, 4 KPIs (`Non précisé` si inconnu), *Top villes* et *Répartition par catégorie* avec cross-filtering synchronisé sur la carte.
+    - `Comparer` : sélection libre de **2 à N éléments** (villes, régions, catégories ou années) via puces multi-sélection, graphique ECharts multi-séries, tableau comparatif et mise en évidence synchronisée sur la carte.
+    - `Événements` : liste recherchable ouvrant la fiche détaillée (`EventDrawer`) avec `Non précisé` pour les valeurs `null` et les liens externes vers Telegram.
+  - **Barre supérieure compacte** : sélecteur d’indicateur, exports CSV / GeoJSON des résultats filtrés et bouton **Méthodologie** ouvrant une fenêtre modale dédiée (provenance, biais, confidentialité).
 
 ## Règles de confidentialité et liens sources
 
