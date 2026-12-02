@@ -3,13 +3,15 @@ import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import cameroonRegions from "../data/cameroon_regions.json";
 import { EVENT_TYPE_COLORS, METRIC_LABELS, aggregateByField, eventsToGeoJson } from "../lib/analytics";
-import type { ImpactMetric, WebEvent } from "../types";
+import type { ImpactMetric, Theme, WebEvent } from "../types";
 
 interface CameroonMapProps {
   events: WebEvent[];
   metric: ImpactMetric;
   selectedRegion: string;
   selectedRegions?: string[];
+  theme: Theme;
+  panelOpen: boolean;
   onSelectRegion: (region: string) => void;
   onSelectEvent: (event: WebEvent) => void;
 }
@@ -19,6 +21,8 @@ export function CameroonMap({
   metric,
   selectedRegion,
   selectedRegions = [],
+  theme,
+  panelOpen,
   onSelectRegion,
   onSelectEvent,
 }: CameroonMapProps) {
@@ -70,7 +74,7 @@ export function CameroonMap({
           {
             id: "background",
             type: "background",
-            paint: { "background-color": "#dce8e5" },
+            paint: { "background-color": theme === "dark" ? "#07121f" : "#f4f6fa" },
           },
         ],
       },
@@ -79,7 +83,7 @@ export function CameroonMap({
         [16.25, 13.15],
       ],
       fitBoundsOptions: {
-        padding: { top: 36, right: 52, bottom: 36, left: 52 },
+        padding: { top: 84, right: panelOpen ? 440 : 32, bottom: 92, left: 32 },
       },
       minZoom: 4.3,
       maxZoom: 12,
@@ -97,11 +101,11 @@ export function CameroonMap({
             "interpolate",
             ["linear"],
             ["get", "intensity"],
-            0, "#d7e3df",
-            0.25, "#9bc7bd",
-            0.55, "#45a39a",
-            0.85, "#167b75",
-            1, "#075e59",
+            0, theme === "dark" ? "#18293a" : "#e2e8ee",
+            0.25, theme === "dark" ? "#164e63" : "#a7d8d1",
+            0.55, theme === "dark" ? "#0e7490" : "#49aaa0",
+            0.85, theme === "dark" ? "#0891b2" : "#147d77",
+            1, theme === "dark" ? "#22d3ee" : "#075e59",
           ],
           "fill-opacity": 0.92,
         },
@@ -111,7 +115,7 @@ export function CameroonMap({
         type: "line",
         source: "cm-regions",
         paint: {
-          "line-color": ["case", ["==", ["get", "selected"], 1], "#f2761b", "#ffffff"],
+          "line-color": ["case", ["==", ["get", "selected"], 1], "#f59e0b", theme === "dark" ? "#547087" : "#ffffff"],
           "line-width": ["case", ["==", ["get", "selected"], 1], 3, 1.2],
         },
       });
@@ -132,7 +136,7 @@ export function CameroonMap({
           "circle-color": "#ef7f1a",
           "circle-radius": ["step", ["get", "point_count"], 15, 5, 20, 15, 25],
           "circle-stroke-width": 2,
-          "circle-stroke-color": "#ffffff",
+          "circle-stroke-color": theme === "dark" ? "#07121f" : "#ffffff",
         },
       });
       map.addLayer({
@@ -164,7 +168,7 @@ export function CameroonMap({
             "#94a3b8",
           ],
           "circle-stroke-width": 1.8,
-          "circle-stroke-color": "#ffffff",
+          "circle-stroke-color": theme === "dark" ? "#07121f" : "#ffffff",
         },
       });
 
@@ -217,6 +221,33 @@ export function CameroonMap({
       mapRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    const dark = theme === "dark";
+    map.setPaintProperty("background", "background-color", dark ? "#07121f" : "#f4f6fa");
+    map.setPaintProperty("cm-regions-fill", "fill-color", [
+      "interpolate", ["linear"], ["get", "intensity"],
+      0, dark ? "#18293a" : "#e2e8ee",
+      0.25, dark ? "#164e63" : "#a7d8d1",
+      0.55, dark ? "#0e7490" : "#49aaa0",
+      0.85, dark ? "#0891b2" : "#147d77",
+      1, dark ? "#22d3ee" : "#075e59",
+    ]);
+    map.setPaintProperty("cm-regions-border", "line-color", ["case", ["==", ["get", "selected"], 1], "#f59e0b", dark ? "#547087" : "#ffffff"]);
+    map.setPaintProperty("cm-clusters", "circle-stroke-color", dark ? "#07121f" : "#ffffff");
+    map.setPaintProperty("cm-points", "circle-stroke-color", dark ? "#07121f" : "#ffffff");
+  }, [theme]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    map.fitBounds([[8.35, 1.55], [16.25, 13.15]], {
+      padding: { top: 84, right: panelOpen ? 440 : 32, bottom: 92, left: 32 },
+      duration: 500,
+    });
+  }, [panelOpen]);
 
   useEffect(() => {
     const map = mapRef.current;

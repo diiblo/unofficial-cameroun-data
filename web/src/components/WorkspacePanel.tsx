@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { CalendarDays, ExternalLink, RotateCcw, Search, X } from "lucide-react";
+import { CalendarDays, ExternalLink, RotateCcw, Search, Skull, X } from "lucide-react";
 import type { EChartsCoreOption } from "echarts/core";
 import { EChartBox } from "./EChartBox";
 import {
@@ -12,6 +12,8 @@ import {
   comparisonOptions,
   formatKnownTotal,
   formatNullableCount,
+  monthlySeries,
+  regionRanking,
   sumKnown,
 } from "../lib/analytics";
 import type {
@@ -21,6 +23,7 @@ import type {
   ImpactMetric,
   WebEvent,
   WebMention,
+  Theme,
 } from "../types";
 
 export type PanelMode = "analysis" | "compare" | "events";
@@ -32,6 +35,7 @@ interface WorkspacePanelProps {
   mentionsByEvent: Record<string, WebMention[]>;
   mode: PanelMode;
   comparison: ComparisonSelection;
+  theme: Theme;
   onModeChange: (mode: PanelMode) => void;
   onComparisonChange: (selection: ComparisonSelection) => void;
   onFiltersChange: (filters: FilterState) => void;
@@ -46,7 +50,7 @@ const DIMENSION_LABELS: Record<ComparisonDimension, string> = {
 };
 
 const SERIES_COLORS = ["#f59e0b", "#38bdf8", "#a78bfa", "#34d399", "#fb7185", "#facc15"];
-type ClearableFilter = "region" | "city" | "eventType" | "dateFrom" | "dateTo" | "search";
+type ClearableFilter = "region" | "city" | "eventType" | "dateFrom" | "dateTo" | "search" | "fatalOnly";
 
 function displayComparisonKey(key: string, dimension: ComparisonDimension): string {
   return dimension === "event_type" ? EVENT_TYPE_LABELS[key] ?? key : key;
@@ -93,7 +97,7 @@ export function WorkspacePanel(props: WorkspacePanelProps) {
   );
 }
 
-function AnalysisMode({ allEvents, events, filters, onFiltersChange }: WorkspacePanelProps) {
+function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: WorkspacePanelProps) {
   const regions = useMemo(() => [...new Set(allEvents.map((event) => event.region).filter((value): value is string => Boolean(value)))].sort(), [allEvents]);
   const cities = useMemo(
     () => [...new Set(allEvents.filter((event) => !filters.region || event.region === filters.region).map((event) => event.city).filter((value): value is string => Boolean(value)))].sort(),
@@ -112,25 +116,39 @@ function AnalysisMode({ allEvents, events, filters, onFiltersChange }: Workspace
     filters.dateFrom && ["dateFrom", `Depuis ${filters.dateFrom}`],
     filters.dateTo && ["dateTo", `Jusqu’au ${filters.dateTo}`],
     filters.search && ["search", `“${filters.search}”`],
+    filters.fatalOnly && ["fatalOnly", "Avec décès signalés"],
   ].filter(Boolean) as Array<[ClearableFilter, string]>;
 
   const topCities = aggregateByField(events, "city", filters.metric, 7).filter((item) => item.name !== "Non précisé");
   const byType = aggregateByField(events, "event_type", filters.metric, 8);
+  const trend = monthlySeries(events, filters.metric);
+  const ranking = regionRanking(events);
+  const chartText = theme === "dark" ? "#9fb0c4" : "#526173";
+  const chartGrid = theme === "dark" ? "#26384d" : "#e4e9ef";
+  const tooltip = { backgroundColor: theme === "dark" ? "#101d2d" : "#ffffff", borderColor: chartGrid, textStyle: { color: theme === "dark" ? "#eef6ff" : "#172033" } };
+  const trendOption: EChartsCoreOption = {
+    tooltip: { trigger: "axis", ...tooltip },
+    grid: { left: 38, right: 12, top: 16, bottom: 28 },
+    xAxis: { type: "category", data: trend.months, axisLabel: { color: chartText, fontSize: 9 }, axisLine: { lineStyle: { color: chartGrid } } },
+    yAxis: { type: "value", axisLabel: { color: chartText, fontSize: 9 }, splitLine: { lineStyle: { color: chartGrid } } },
+    series: [{ type: "line", data: trend.totals, smooth: true, symbolSize: 6, lineStyle: { color: "#22b8b0", width: 3 }, itemStyle: { color: "#f59e0b" }, areaStyle: { color: theme === "dark" ? "rgba(34,184,176,.12)" : "rgba(14,145,137,.12)" } }],
+  };
   const citiesOption: EChartsCoreOption = {
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, ...tooltip },
     grid: { left: 78, right: 12, top: 8, bottom: 20 },
-    xAxis: { type: "value", axisLabel: { color: "#78909f" }, splitLine: { lineStyle: { color: "#e5e9e7" } } },
-    yAxis: { type: "category", inverse: true, data: topCities.map((item) => item.name), axisLabel: { color: "#34454c", fontSize: 11 } },
+    xAxis: { type: "value", axisLabel: { color: chartText }, splitLine: { lineStyle: { color: chartGrid } } },
+    yAxis: { type: "category", inverse: true, data: topCities.map((item) => item.name), axisLabel: { color: chartText, fontSize: 11 } },
     series: [{ type: "bar", data: topCities.map((item) => ({ value: item.value, itemStyle: { color: filters.city === item.name ? "#ef7f1a" : "#0b7a75", borderRadius: [0, 5, 5, 0] } })) }],
   };
   const typesOption: EChartsCoreOption = {
-    tooltip: { trigger: "item" },
-    series: [{ type: "pie", radius: ["48%", "76%"], label: { color: "#34454c", fontSize: 10 }, data: byType.map((item) => ({ name: EVENT_TYPE_LABELS[item.name] ?? item.name, value: item.value, eventType: item.name, itemStyle: { color: EVENT_TYPE_COLORS[item.name] ?? "#64748b" } })) }],
+    tooltip: { trigger: "item", ...tooltip },
+    series: [{ type: "pie", radius: ["48%", "76%"], label: { color: chartText, fontSize: 10 }, data: byType.map((item) => ({ name: EVENT_TYPE_LABELS[item.name] ?? item.name, value: item.value, eventType: item.name, itemStyle: { color: EVENT_TYPE_COLORS[item.name] ?? "#64748b" } })) }],
   };
 
   const clearFilter = (key: ClearableFilter) => {
     if (key === "region") update({ region: "", city: "" });
     else if (key === "eventType") update({ eventType: "", eventSubtype: "" });
+    else if (key === "fatalOnly") update({ fatalOnly: false });
     else update({ [key]: "" });
   };
 
@@ -145,6 +163,7 @@ function AnalysisMode({ allEvents, events, filters, onFiltersChange }: Workspace
         <label className="filter-wide"><span>Catégorie</span><select value={filters.eventType} onChange={(event) => update({ eventType: event.target.value, eventSubtype: "" })}><option value="">Toutes les catégories</option>{categories.map((category) => <option key={category} value={category}>{EVENT_TYPE_LABELS[category] ?? category}</option>)}</select></label>
         <label className="filter-wide"><span>Recherche</span><div className="input-with-icon"><Search size={14} /><input value={filters.search} onChange={(event) => update({ search: event.target.value })} placeholder="Ville, quartier, mot-clé…" /></div></label>
       </div>
+      <button type="button" className={`fatal-filter ${filters.fatalOnly ? "active" : ""}`} aria-pressed={filters.fatalOnly} onClick={() => update({ fatalOnly: !filters.fatalOnly })}><Skull size={14} /> Avec décès signalés uniquement</button>
       {activeFilters.length > 0 && <div className="active-pills">{activeFilters.map(([key, label]) => <button key={key} type="button" onClick={() => clearFilter(key)}>{label}<X size={11} /></button>)}</div>}
       <div className="compact-kpis">
         <Kpi label="Événements" value={String(events.length)} />
@@ -152,6 +171,9 @@ function AnalysisMode({ allEvents, events, filters, onFiltersChange }: Workspace
         <Kpi label="Blessés" value={formatKnownTotal(injured)} />
         <Kpi label="Kidnappés / disparus" value={formatKnownTotal({ total: kidnapped.total + missing.total, knownCount: kidnapped.knownCount + missing.knownCount })} />
       </div>
+      <ChartSection title="Évolution mensuelle" hint="Tendance sur les faits datés.">
+        {trend.months.length ? <EChartBox option={trendOption} height={180} /> : <EmptyState />}
+      </ChartSection>
       <ChartSection title="Top villes" hint="Cliquez sur une barre pour filtrer.">
         {topCities.length ? <EChartBox option={citiesOption} height={190} onChartClick={(params) => typeof params.name === "string" && update({ city: filters.city === params.name ? "" : params.name })} /> : <EmptyState />}
       </ChartSection>
@@ -161,21 +183,24 @@ function AnalysisMode({ allEvents, events, filters, onFiltersChange }: Workspace
           if (typeof data?.eventType === "string") update({ eventType: filters.eventType === data.eventType ? "" : data.eventType, eventSubtype: "" });
         }} /> : <EmptyState />}
       </ChartSection>
+      <ChartSection title="Classement des 10 régions" hint="Part des événements filtrés.">
+        <div className="region-ranking">{ranking.length ? ranking.map((region, index) => <button key={region.name} type="button" className={filters.region === region.name ? "active" : ""} onClick={() => update({ region: filters.region === region.name ? "" : region.name, city: "" })}><span className="rank-index">{index + 1}</span><strong>{region.name}</strong><span>{region.share.toFixed(1)}%</span><span>{region.eventCount} faits</span><span>{formatKnownTotal(region.deaths)} décès</span></button>) : <EmptyState />}</div>
+      </ChartSection>
     </div>
   );
 }
 
-function CompareMode({ allEvents, comparison, onComparisonChange }: WorkspacePanelProps) {
+function CompareMode({ allEvents, comparison, theme, onComparisonChange }: WorkspacePanelProps) {
   const [query, setQuery] = useState("");
   const options = comparisonOptions(allEvents, comparison.dimension);
   const shownOptions = options.filter((option) => displayComparisonKey(option, comparison.dimension).toLowerCase().includes(query.trim().toLowerCase()));
   const groups = buildComparisonGroups(allEvents, comparison.dimension, comparison.keys);
   const chartOption: EChartsCoreOption = {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-    legend: { type: "scroll", bottom: 0, textStyle: { color: "#52636a", fontSize: 10 } },
+    legend: { type: "scroll", bottom: 0, textStyle: { color: theme === "dark" ? "#9fb0c4" : "#52636a", fontSize: 10 } },
     grid: { left: 42, right: 10, top: 16, bottom: 58 },
-    xAxis: { type: "category", data: COMPARISON_METRICS.map(compactMetricLabel), axisLabel: { color: "#52636a", fontSize: 10, rotate: 18 } },
-    yAxis: { type: "value", axisLabel: { color: "#78909f" }, splitLine: { lineStyle: { color: "#e5e9e7" } } },
+    xAxis: { type: "category", data: COMPARISON_METRICS.map(compactMetricLabel), axisLabel: { color: theme === "dark" ? "#9fb0c4" : "#52636a", fontSize: 10, rotate: 18 } },
+    yAxis: { type: "value", axisLabel: { color: theme === "dark" ? "#9fb0c4" : "#78909f" }, splitLine: { lineStyle: { color: theme === "dark" ? "#26384d" : "#e5e9e7" } } },
     series: groups.map((group, index) => ({
       name: displayComparisonKey(group.key, comparison.dimension),
       type: "bar",
@@ -184,10 +209,16 @@ function CompareMode({ allEvents, comparison, onComparisonChange }: WorkspacePan
     })),
   };
   const toggle = (key: string) => onComparisonChange({ ...comparison, keys: comparison.keys.includes(key) ? comparison.keys.filter((item) => item !== key) : [...comparison.keys, key] });
+  const presets: ComparisonSelection[] = [
+    { dimension: "city", keys: ["Douala", "Yaoundé", "Bamenda"] },
+    { dimension: "region", keys: ["Nord-Ouest", "Sud-Ouest"] },
+    { dimension: "year", keys: ["2025", "2026"] },
+  ];
 
   return (
     <div className="mode-stack">
       <div className="section-heading"><div><span className="eyebrow">Comparaison libre</span><h2>Choisissez 2 éléments ou plus</h2></div>{comparison.keys.length > 0 && <button type="button" className="text-button" onClick={() => onComparisonChange({ ...comparison, keys: [] })}>Tout effacer</button>}</div>
+      <div className="quick-presets" aria-label="Comparaisons rapides">{presets.map((preset) => <button key={`${preset.dimension}-${preset.keys.join("-")}`} type="button" onClick={() => onComparisonChange(preset)}>{preset.keys.join(" · ")}</button>)}</div>
       <div className="dimension-pills">{(Object.keys(DIMENSION_LABELS) as ComparisonDimension[]).map((dimension) => <button key={dimension} type="button" className={comparison.dimension === dimension ? "active" : ""} onClick={() => { setQuery(""); onComparisonChange({ dimension, keys: [] }); }}>{DIMENSION_LABELS[dimension]}</button>)}</div>
       {options.length > 8 && <div className="input-with-icon compare-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Rechercher parmi ${options.length} options…`} /></div>}
       <div className="toggle-chips" aria-label="Éléments à comparer">{shownOptions.map((option) => <button key={option} type="button" aria-pressed={comparison.keys.includes(option)} onClick={() => toggle(option)}>{displayComparisonKey(option, comparison.dimension)}</button>)}</div>
@@ -202,8 +233,9 @@ function CompareMode({ allEvents, comparison, onComparisonChange }: WorkspacePan
 
 function EventsMode({ events, mentionsByEvent, onSelectEvent }: WorkspacePanelProps) {
   const [query, setQuery] = useState("");
-  const visible = [...events].filter((event) => [event.factual_summary, event.city, event.region, EVENT_TYPE_LABELS[event.event_type]].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase())).sort((left, right) => (right.event_date ?? "").localeCompare(left.event_date ?? "") || right.event_id - left.event_id);
-  return <div className="mode-stack"><div className="section-heading"><div><span className="eyebrow">Faits sourcés</span><h2>{visible.length} événements</h2></div></div><div className="input-with-icon event-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher dans les résultats…" /></div><div className="event-list">{visible.length === 0 ? <EmptyState /> : visible.map((event) => {
+  const [sortOrder, setSortOrder] = useState<"recent" | "oldest" | "deaths">("recent");
+  const visible = [...events].filter((event) => [event.factual_summary, event.city, event.region, EVENT_TYPE_LABELS[event.event_type]].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase())).sort((left, right) => sortOrder === "deaths" ? (right.death_count ?? -1) - (left.death_count ?? -1) : sortOrder === "oldest" ? (left.event_date ?? "9999").localeCompare(right.event_date ?? "9999") : (right.event_date ?? "").localeCompare(left.event_date ?? "") || right.event_id - left.event_id);
+  return <div className="mode-stack"><div className="section-heading"><div><span className="eyebrow">Faits sourcés</span><h2>{visible.length} événements</h2></div><select className="sort-select" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} aria-label="Trier les événements"><option value="recent">Plus récents</option><option value="oldest">Plus anciens</option><option value="deaths">Décès signalés</option></select></div><div className="input-with-icon event-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher dans les résultats…" /></div><div className="event-list">{visible.length === 0 ? <EmptyState /> : visible.map((event) => {
     const source = (mentionsByEvent[String(event.event_id)] ?? []).find((mention) => mention.source_url)?.source_url;
     return <article key={event.event_id} className="event-card" tabIndex={0} role="button" onClick={() => onSelectEvent(event)} onKeyDown={(keyboardEvent) => { if (keyboardEvent.key === "Enter" || keyboardEvent.key === " ") { keyboardEvent.preventDefault(); onSelectEvent(event); } }}><div className="event-card-top"><span className="event-category" style={{ color: EVENT_TYPE_COLORS[event.event_type] ?? "#64748b" }}>{EVENT_TYPE_LABELS[event.event_type] ?? event.event_type}</span><span className="event-date"><CalendarDays size={12} />{event.event_date ?? "Date non précisée"}</span></div><p>{event.factual_summary}</p><div className="event-card-meta"><span>{[event.city, event.region].filter(Boolean).join(", ") || "Lieu non précisé"}</span><span>{formatNullableCount(event.death_count)} décès · {formatNullableCount(event.injured_count)} blessés</span>{source && <a href={source} target="_blank" rel="noopener noreferrer" onClick={(clickEvent) => clickEvent.stopPropagation()}>Telegram <ExternalLink size={11} /></a>}</div></article>;
   })}</div></div>;

@@ -57,6 +57,7 @@ export const DEFAULT_FILTERS: FilterState = {
   dateFrom: "",
   dateTo: "",
   search: "",
+  fatalOnly: false,
   metric: "events",
 };
 
@@ -94,6 +95,7 @@ export function filterEvents(events: WebEvent[], filters: FilterState): WebEvent
     if (filters.eventSubtype && ev.event_subtype !== filters.eventSubtype) return false;
     if (filters.dateFrom && (!ev.event_date || ev.event_date < filters.dateFrom)) return false;
     if (filters.dateTo && (!ev.event_date || ev.event_date > filters.dateTo)) return false;
+    if (filters.fatalOnly && (ev.death_count === null || ev.death_count <= 0)) return false;
     if (q) {
       const hay = [
         ev.factual_summary,
@@ -111,6 +113,31 @@ export function filterEvents(events: WebEvent[], filters: FilterState): WebEvent
     }
     return true;
   });
+}
+
+export interface RegionRankingEntry {
+  name: string;
+  eventCount: number;
+  share: number;
+  deaths: ReturnType<typeof sumKnown>;
+}
+
+export function regionRanking(events: WebEvent[], limit = 10): RegionRankingEntry[] {
+  const grouped = new Map<string, WebEvent[]>();
+  for (const event of events) {
+    if (!event.region) continue;
+    grouped.set(event.region, [...(grouped.get(event.region) ?? []), event]);
+  }
+  const coveredCount = [...grouped.values()].reduce((total, regionEvents) => total + regionEvents.length, 0);
+  return [...grouped.entries()]
+    .map(([name, regionEvents]) => ({
+      name,
+      eventCount: regionEvents.length,
+      share: coveredCount === 0 ? 0 : (regionEvents.length / coveredCount) * 100,
+      deaths: sumKnown(regionEvents, "death_count"),
+    }))
+    .sort((left, right) => right.eventCount - left.eventCount || left.name.localeCompare(right.name, "fr"))
+    .slice(0, limit);
 }
 
 export function aggregateByField(

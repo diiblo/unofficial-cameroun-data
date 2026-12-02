@@ -9,6 +9,8 @@ import {
   filterEvents,
   formatKnownTotal,
   formatNullableCount,
+  monthlySeries,
+  regionRanking,
   sumKnown,
 } from "./analytics";
 import type { WebEvent } from "../types";
@@ -34,6 +36,30 @@ describe("web analytics helpers", () => {
     });
     expect(littoralAccidents.length).toBe(1);
     expect(littoralAccidents[0].city).toBe("Douala");
+  });
+
+  it("keeps only events with at least one reported death when requested", () => {
+    const fatalEvents = filterEvents(events, { ...DEFAULT_FILTERS, fatalOnly: true });
+
+    expect(fatalEvents.length).toBeGreaterThan(0);
+    expect(fatalEvents.every((event) => event.death_count !== null && event.death_count > 0)).toBe(true);
+  });
+
+  it("builds a chronological monthly series without imputing unknown impacts", () => {
+    const series = monthlySeries(events, "death_count");
+
+    expect(series.months).toEqual([...series.months].sort());
+    expect(series.totals).toHaveLength(series.months.length);
+    expect(series.totals.every((total) => total >= 0)).toBe(true);
+  });
+
+  it("ranks Cameroon regions with event share, count, and known deaths", () => {
+    const ranking = regionRanking(events);
+
+    expect(ranking.length).toBeGreaterThan(0);
+    expect(ranking[0].eventCount).toBeGreaterThanOrEqual(ranking.at(-1)?.eventCount ?? 0);
+    expect(ranking.reduce((total, region) => total + region.share, 0)).toBeCloseTo(100);
+    expect(ranking.some((region) => region.deaths.unknownCount > 0)).toBe(true);
   });
 
   it("excludes REGION-only events from GeoJSON point features", () => {

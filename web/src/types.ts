@@ -69,8 +69,11 @@ export interface FilterState {
   dateFrom: string;
   dateTo: string;
   search: string;
+  fatalOnly: boolean;
   metric: ImpactMetric;
 }
+
+export type Theme = "dark" | "light";
 
 export type ComparisonDimension = "city" | "region" | "event_type" | "year";
 

@@ -4,13 +4,13 @@
 
 Le portail web `web/` est un **observatoire analytique statique conteneurisé** (`telegram-data-web:v1`) permettant d’explorer les événements canoniques dédupliqués publiés depuis la couche `analytics.*` :
 
-- **Espace carte centrale + panneau latéral en carte arrondie** :
-  - **Grande carte interactive** : choroplèthe des 10 régions du Cameroun (frontières officielles simplifiées `geoBoundaries-CMR-ADM1`) + points/clusters (uniquement pour les événements `CITY` ou `NEIGHBORHOOD`, sans jamais inventer de coordonnées pour `REGION`), avec légende compacte sous la carte.
-  - **Panneau latéral arrondi (3 modes)** :
-    - `Analyse` : filtres rapides avec pilules actives, 4 KPIs (`Non précisé` si inconnu), *Top villes* et *Répartition par catégorie* avec cross-filtering synchronisé sur la carte.
-    - `Comparer` : sélection libre de **2 à N éléments** (villes, régions, catégories ou années) via puces multi-sélection, graphique ECharts multi-séries, tableau comparatif et mise en évidence synchronisée sur la carte.
+- **Carte plein écran + card flottante à bords arrondis + mode Nuit / Jour** :
+  - **Carte plein écran sans bord arrondi** : les 10 régions officielles du Cameroun (`geoBoundaries-CMR-ADM1`) occupent tout l’écran avec cadrage asymétrique (`fitBounds`) laissant la carte parfaitement dégagée à gauche de la card flottante et au-dessus de la légende compacte.
+  - **Card flottante à bords arrondis (repliable / dépliable, 3 modes)** :
+    - `Analyse` : filtres rapides (période, région, ville, catégorie, recherche, bascule *Avec décès signalés uniquement*, pilules actives), 4 KPIs (`Non précisé` si inconnu), **Évolution mensuelle**, *Top villes*, *Répartition par catégorie* (cross-filtering cliquable) et **Classement des 10 régions**.
+    - `Comparer` : sélection libre de **2 à N éléments** (villes, régions, catégories ou années) via puces interactives + préréglages 1 clic (`Douala · Yaoundé · Bamenda`, `Nord-Ouest · Sud-Ouest`, `2025 · 2026`), graphique ECharts multi-séries, tableau comparatif et carte synchronisée.
     - `Événements` : liste recherchable ouvrant la fiche détaillée (`EventDrawer`) avec `Non précisé` pour les valeurs `null` et les liens externes vers Telegram.
-  - **Barre supérieure compacte** : sélecteur d’indicateur, exports CSV / GeoJSON des résultats filtrés et bouton **Méthodologie** ouvrant une fenêtre modale dédiée (provenance, biais, confidentialité).
+  - **Mode Nuit / Jour synchronisé** : bascule persistée dans `localStorage` adaptant l’interface, la palette MapLibre et les graphiques ECharts, accompagnée des exports CSV / GeoJSON filtrés et de la fenêtre modale **Méthodologie**.
 
 ## Règles de confidentialité et liens sources
 
