@@ -1694,6 +1694,28 @@
       "region": "Sud",
       "latitude": 3.25,
       "longitude": 11.8833
+    },
+    "Donenkeng": {
+      "aliases": [
+        "donenkeng",
+        "donenkeng i",
+        "donenkeng ii"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "department": "Mbam-et-Inoubou",
+      "latitude": 4.6833,
+      "longitude": 11.2167
+    },
+    "Bamegong": {
+      "aliases": [
+        "bamegong"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "department": "Bamboutos",
+      "latitude": 5.6333,
+      "longitude": 10.25
     }
   },
   "neighborhoods": {

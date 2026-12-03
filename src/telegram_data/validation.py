@@ -412,7 +412,7 @@ def normalize_event_location(
     if city_meta is not None:
         expected_region = city_meta["region"]
         expected_country = city_meta["country"]
-        resolved_department = city_meta["department"]
+        resolved_department = city_meta.get("department")
         if resolved_region is not None and resolved_region != expected_region:
             flags.append("GEO_HIERARCHY_CONTRADICTION")
         else:
