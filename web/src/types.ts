@@ -66,6 +66,7 @@ export interface FilterState {
   city: string;
   eventType: string;
   eventSubtype: string;
+  contextTag: string;
   dateFrom: string;
   dateTo: string;
   search: string;
@@ -75,7 +76,7 @@ export interface FilterState {
 
 export type Theme = "dark" | "light";
 
-export type ComparisonDimension = "city" | "region" | "event_type" | "year";
+export type ComparisonDimension = "city" | "region" | "event_type" | "event_subtype" | "year";
 
 export interface ComparisonSelection {
   dimension: ComparisonDimension;

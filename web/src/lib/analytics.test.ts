@@ -129,4 +129,15 @@ describe("web analytics helpers", () => {
     expect(normalizeTelegramUsername("bad!handle")).toBeNull();
     expect(buildTelegramUrl("Mon_Canal_237", 32)).toBe("https://t.me/Mon_Canal_237/32");
   });
+
+  it("filters by eventSubtype and contextTag and compares subtypes", () => {
+    const sample: WebEvent[] = [
+      { ...events[0], event_id: 1, event_type: "CRIME", event_subtype: "FEMICIDE", context_tags: ["GENDER_BASED"] },
+      { ...events[0], event_id: 2, event_type: "CRIME", event_subtype: "HOMICIDE", context_tags: ["CHILD_INVOLVED"] },
+    ];
+    expect(filterEvents(sample, { ...DEFAULT_FILTERS, eventSubtype: "FEMICIDE" }).map((e) => e.event_id)).toEqual([1]);
+    expect(filterEvents(sample, { ...DEFAULT_FILTERS, contextTag: "CHILD_INVOLVED" }).map((e) => e.event_id)).toEqual([2]);
+    const groups = buildComparisonGroups(sample, "event_subtype", ["FEMICIDE", "HOMICIDE"]);
+    expect(groups.map((g) => g.events.length)).toEqual([1, 1]);
+  });
 });

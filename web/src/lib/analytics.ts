@@ -50,11 +50,75 @@ export const PRECISION_LABELS: Record<string, string> = {
   COUNTRY: "Pays seul",
 };
 
+export const EVENT_SUBTYPE_LABELS: Record<string, string> = {
+  HOMICIDE: "Homicide",
+  FEMICIDE: "Féminicide",
+  SEXUAL_VIOLENCE: "Violences sexuelles",
+  ASSAULT: "Agression",
+  ROBBERY: "Braquage / Vol armé",
+  THEFT: "Vol",
+  KIDNAPPING: "Enlèvement",
+  DOMESTIC_VIOLENCE: "Violence domestique",
+  FRAUD: "Fraude / Escroquerie",
+  ARSON: "Incendie criminel",
+  OTHER_CRIME: "Autre crime",
+  CLASH: "Affrontement",
+  ATTACK: "Attaque",
+  AMBUSH: "Embuscade",
+  BOMBING: "Explosion / Attentat",
+  REBEL_ACTIVITY: "Activité rebelle",
+  CIVILIAN_HARM: "Atteinte aux civils",
+  OTHER_CONFLICT: "Autre conflit",
+  PROTEST: "Manifestation",
+  STRIKE: "Grève",
+  RIOT: "Émeute",
+  BLOCKADE: "Blocage",
+  CROWD_VIOLENCE: "Violence de foule",
+  ARREST_OPERATION: "Interpellation",
+  RAID: "Descente / Raid",
+  SEIZURE: "Saisie",
+  RESCUE: "Secours / Sauvetage",
+  OTHER_OPERATION: "Autre opération",
+  ROAD: "Accident de la route",
+  FIRE: "Incendie",
+  INDUSTRIAL: "Accident industriel",
+  BUILDING: "Effondrement / Bâtiment",
+  TRANSPORT: "Accident de transport",
+  OTHER_ACCIDENT: "Autre accident",
+  FLOOD: "Inondation",
+  LANDSLIDE: "Glissement de terrain",
+  STORM: "Tempête",
+  EPIDEMIC_EVENT: "Épidémie",
+  OTHER_DISASTER: "Autre catastrophe",
+  MISSING_PERSON: "Personne disparue",
+  MASS_DISAPPEARANCE: "Disparition multiple",
+  OTHER: "Autre",
+};
+
+export const CONTEXT_TAG_LABELS: Record<string, string> = {
+  CHILD_INVOLVED: "Enfant impliqué",
+  GENDER_BASED: "Basé sur le genre",
+  DOMESTIC: "Domestique",
+  ROAD_TRAFFIC: "Trafic routier",
+  SCHOOL: "Milieu scolaire",
+  WORKPLACE: "Lieu de travail",
+  MARKET: "Marché",
+  RELIGIOUS: "Religieux",
+  POLITICAL: "Politique",
+  WAR: "Guerre",
+  REBELLION: "Rébellion",
+  SEPARATIST_CONFLICT: "Conflit séparatiste",
+  PROTEST_CONTEXT: "Contexte de manifestation",
+  STRIKE_CONTEXT: "Contexte de grève",
+  UNKNOWN_CONTEXT: "Contexte non précisé",
+};
+
 export const DEFAULT_FILTERS: FilterState = {
   region: "",
   city: "",
   eventType: "",
   eventSubtype: "",
+  contextTag: "",
   dateFrom: "",
   dateTo: "",
   search: "",
@@ -94,6 +158,7 @@ export function filterEvents(events: WebEvent[], filters: FilterState): WebEvent
     if (filters.city && ev.city !== filters.city) return false;
     if (filters.eventType && ev.event_type !== filters.eventType) return false;
     if (filters.eventSubtype && ev.event_subtype !== filters.eventSubtype) return false;
+    if (filters.contextTag && !(ev.context_tags ?? []).includes(filters.contextTag)) return false;
     if (filters.dateFrom && (!ev.event_date || ev.event_date < filters.dateFrom)) return false;
     if (filters.dateTo && (!ev.event_date || ev.event_date > filters.dateTo)) return false;
     if (filters.fatalOnly && (ev.death_count === null || ev.death_count <= 0)) return false;
@@ -143,7 +208,7 @@ export function regionRanking(events: WebEvent[], limit = 10): RegionRankingEntr
 
 export function aggregateByField(
   events: WebEvent[],
-  field: "region" | "city" | "event_type",
+  field: "region" | "city" | "event_type" | "event_subtype",
   metric: ImpactMetric,
   limit = 10,
 ): Array<{ name: string; value: number; eventCount: number; unknownCount: number }> {

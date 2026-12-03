@@ -4,7 +4,9 @@ import type { EChartsCoreOption } from "echarts/core";
 import { EChartBox } from "./EChartBox";
 import {
   COMPARISON_METRICS,
+  CONTEXT_TAG_LABELS,
   DEFAULT_FILTERS,
+  EVENT_SUBTYPE_LABELS,
   EVENT_TYPE_COLORS,
   EVENT_TYPE_LABELS,
   aggregateByField,
@@ -46,14 +48,17 @@ const DIMENSION_LABELS: Record<ComparisonDimension, string> = {
   city: "Villes",
   region: "Régions",
   event_type: "Catégories",
+  event_subtype: "Sous-catégories",
   year: "Années",
 };
 
 const SERIES_COLORS = ["#f59e0b", "#38bdf8", "#a78bfa", "#34d399", "#fb7185", "#facc15"];
-type ClearableFilter = "region" | "city" | "eventType" | "dateFrom" | "dateTo" | "search" | "fatalOnly";
+type ClearableFilter = "region" | "city" | "eventType" | "eventSubtype" | "contextTag" | "dateFrom" | "dateTo" | "search" | "fatalOnly";
 
 function displayComparisonKey(key: string, dimension: ComparisonDimension): string {
-  return dimension === "event_type" ? EVENT_TYPE_LABELS[key] ?? key : key;
+  if (dimension === "event_type") return EVENT_TYPE_LABELS[key] ?? key;
+  if (dimension === "event_subtype") return EVENT_SUBTYPE_LABELS[key] ?? key;
+  return key;
 }
 
 function compactMetricLabel(metric: ImpactMetric): string {
@@ -104,6 +109,25 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
     [allEvents, filters.region],
   );
   const categories = useMemo(() => [...new Set(allEvents.map((event) => event.event_type))].sort(), [allEvents]);
+  const subtypes = useMemo(
+    () =>
+      [
+        ...new Set(
+          allEvents
+            .filter((event) => !filters.eventType || event.event_type === filters.eventType)
+            .map((event) => event.event_subtype)
+            .filter((value): value is string => Boolean(value)),
+        ),
+      ].sort((a, b) => (EVENT_SUBTYPE_LABELS[a] ?? a).localeCompare(EVENT_SUBTYPE_LABELS[b] ?? b, "fr")),
+    [allEvents, filters.eventType],
+  );
+  const contextTags = useMemo(
+    () =>
+      [...new Set(allEvents.flatMap((event) => event.context_tags ?? []))].sort((a, b) =>
+        (CONTEXT_TAG_LABELS[a] ?? a).localeCompare(CONTEXT_TAG_LABELS[b] ?? b, "fr"),
+      ),
+    [allEvents],
+  );
   const deaths = sumKnown(events, "death_count");
   const injured = sumKnown(events, "injured_count");
   const kidnapped = sumKnown(events, "kidnapped_count");
@@ -113,6 +137,8 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
     filters.region && ["region", `Région · ${filters.region}`],
     filters.city && ["city", `Ville · ${filters.city}`],
     filters.eventType && ["eventType", EVENT_TYPE_LABELS[filters.eventType] ?? filters.eventType],
+    filters.eventSubtype && ["eventSubtype", EVENT_SUBTYPE_LABELS[filters.eventSubtype] ?? filters.eventSubtype],
+    filters.contextTag && ["contextTag", CONTEXT_TAG_LABELS[filters.contextTag] ?? filters.contextTag],
     filters.dateFrom && ["dateFrom", `Depuis ${filters.dateFrom}`],
     filters.dateTo && ["dateTo", `Jusqu’au ${filters.dateTo}`],
     filters.search && ["search", `“${filters.search}”`],
@@ -121,6 +147,7 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
 
   const topCities = aggregateByField(events, "city", filters.metric, 10).filter((item) => item.name !== "Non précisé");
   const byType = aggregateByField(events, "event_type", filters.metric, 8);
+  const bySubtype = aggregateByField(events, "event_subtype", filters.metric, 10).filter((item) => item.name !== "Non précisé");
   const trend = monthlySeries(events, filters.metric);
   const ranking = regionRanking(events);
   const chartText = theme === "dark" ? "#9fb0c4" : "#526173";
@@ -144,6 +171,27 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
     tooltip: { trigger: "item", ...tooltip },
     series: [{ type: "pie", radius: ["48%", "76%"], label: { color: chartText, fontSize: 10 }, data: byType.map((item) => ({ name: EVENT_TYPE_LABELS[item.name] ?? item.name, value: item.value, eventType: item.name, itemStyle: { color: EVENT_TYPE_COLORS[item.name] ?? "#64748b" } })) }],
   };
+  const subtypesOption: EChartsCoreOption = {
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, ...tooltip },
+    grid: { left: 118, right: 12, top: 8, bottom: 20 },
+    xAxis: { type: "value", minInterval: 1, axisLabel: { color: chartText }, splitLine: { lineStyle: { color: chartGrid } } },
+    yAxis: {
+      type: "category",
+      inverse: true,
+      data: bySubtype.map((item) => EVENT_SUBTYPE_LABELS[item.name] ?? item.name),
+      axisLabel: { color: chartText, fontSize: 11, width: 106, overflow: "truncate" },
+    },
+    series: [
+      {
+        type: "bar",
+        data: bySubtype.map((item) => ({
+          value: item.value,
+          subtypeKey: item.name,
+          itemStyle: { color: filters.eventSubtype === item.name ? "#ef7f1a" : "#6366f1", borderRadius: [0, 5, 5, 0] },
+        })),
+      },
+    ],
+  };
 
   const clearFilter = (key: ClearableFilter) => {
     if (key === "region") update({ region: "", city: "" });
@@ -160,7 +208,11 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
         <label><span>Au</span><input type="date" value={filters.dateTo} onChange={(event) => update({ dateTo: event.target.value })} /></label>
         <label><span>Région</span><select value={filters.region} onChange={(event) => update({ region: event.target.value, city: "" })}><option value="">Toutes</option>{regions.map((region) => <option key={region}>{region}</option>)}</select></label>
         <label><span>Ville</span><select value={filters.city} onChange={(event) => update({ city: event.target.value })}><option value="">Toutes</option>{cities.map((city) => <option key={city}>{city}</option>)}</select></label>
-        <label className="filter-wide"><span>Catégorie</span><select value={filters.eventType} onChange={(event) => update({ eventType: event.target.value, eventSubtype: "" })}><option value="">Toutes les catégories</option>{categories.map((category) => <option key={category} value={category}>{EVENT_TYPE_LABELS[category] ?? category}</option>)}</select></label>
+        <label><span>Catégorie</span><select value={filters.eventType} onChange={(event) => update({ eventType: event.target.value, eventSubtype: "" })}><option value="">Toutes</option>{categories.map((category) => <option key={category} value={category}>{EVENT_TYPE_LABELS[category] ?? category}</option>)}</select></label>
+        <label><span>Sous-catégorie</span><select value={filters.eventSubtype} onChange={(event) => update({ eventSubtype: event.target.value })}><option value="">Toutes</option>{subtypes.map((subtype) => <option key={subtype} value={subtype}>{EVENT_SUBTYPE_LABELS[subtype] ?? subtype}</option>)}</select></label>
+        {contextTags.length > 0 && (
+          <label className="filter-wide"><span>Contexte</span><select value={filters.contextTag} onChange={(event) => update({ contextTag: event.target.value })}><option value="">Tous les contextes</option>{contextTags.map((tag) => <option key={tag} value={tag}>{CONTEXT_TAG_LABELS[tag] ?? tag}</option>)}</select></label>
+        )}
         <label className="filter-wide"><span>Recherche</span><div className="input-with-icon"><Search size={14} /><input value={filters.search} onChange={(event) => update({ search: event.target.value })} placeholder="Ville, quartier, mot-clé…" /></div></label>
       </div>
       <button type="button" className={`fatal-filter ${filters.fatalOnly ? "active" : ""}`} aria-pressed={filters.fatalOnly} onClick={() => update({ fatalOnly: !filters.fatalOnly })}><Skull size={14} /> Avec décès signalés uniquement</button>
@@ -182,6 +234,22 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
           const data = params.data as { eventType?: unknown } | undefined;
           if (typeof data?.eventType === "string") update({ eventType: filters.eventType === data.eventType ? "" : data.eventType, eventSubtype: "" });
         }} /> : <EmptyState />}
+      </ChartSection>
+      <ChartSection title="Sous-catégories" hint="Féminicide, homicide, accident de la route…">
+        {bySubtype.length ? (
+          <EChartBox
+            option={subtypesOption}
+            height={Math.max(165, bySubtype.length * 26 + 30)}
+            onChartClick={(params) => {
+              const data = params.data as { subtypeKey?: unknown } | undefined;
+              if (typeof data?.subtypeKey === "string") {
+                update({ eventSubtype: filters.eventSubtype === data.subtypeKey ? "" : data.subtypeKey });
+              }
+            }}
+          />
+        ) : (
+          <EmptyState />
+        )}
       </ChartSection>
       <ChartSection title="Classement des 10 régions" hint="Part des événements filtrés.">
         <div className="region-ranking">{ranking.length ? ranking.map((region, index) => <button key={region.name} type="button" className={filters.region === region.name ? "active" : ""} onClick={() => update({ region: filters.region === region.name ? "" : region.name, city: "" })}><span className="rank-index">{index + 1}</span><strong>{region.name}</strong><span>{region.share.toFixed(1)}%</span><span>{region.eventCount} faits</span><span>{formatKnownTotal(region.deaths)} décès</span></button>) : <EmptyState />}</div>
@@ -221,7 +289,9 @@ function CompareMode({ allEvents, comparison, theme, onComparisonChange }: Works
             ? ev.region
             : comparison.dimension === "event_type"
               ? ev.event_type
-              : ev.event_date?.slice(0, 4) ?? null;
+              : comparison.dimension === "event_subtype"
+                ? ev.event_subtype
+                : ev.event_date?.slice(0, 4) ?? null;
       if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
     }
     return [...counts.entries()]

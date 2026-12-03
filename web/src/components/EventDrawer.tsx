@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, MapPin, Calendar, ShieldAlert, X } from "lucide-react";
 import {
+  CONTEXT_TAG_LABELS,
+  EVENT_SUBTYPE_LABELS,
   EVENT_TYPE_COLORS,
   EVENT_TYPE_LABELS,
   PRECISION_LABELS,
@@ -93,7 +95,16 @@ export function EventDrawer({
             >
               {EVENT_TYPE_LABELS[event.event_type] ?? event.event_type}
             </span>
-            {event.event_subtype && <span className="badge badge-muted">{event.event_subtype}</span>}
+            {event.event_subtype && (
+              <span className="badge badge-muted">
+                {EVENT_SUBTYPE_LABELS[event.event_subtype] ?? event.event_subtype}
+              </span>
+            )}
+            {(event.context_tags ?? []).map((tag) => (
+              <span key={tag} className="badge badge-muted">
+                {CONTEXT_TAG_LABELS[tag] ?? tag}
+              </span>
+            ))}
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer">
             <X size={18} />
