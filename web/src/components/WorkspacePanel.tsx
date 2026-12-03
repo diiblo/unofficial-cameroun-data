@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { CalendarDays, ExternalLink, RotateCcw, Search, Skull, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { CalendarDays, Check, ChevronDown, ExternalLink, RotateCcw, Search, Skull, X } from "lucide-react";
 import type { EChartsCoreOption } from "echarts/core";
 import { EChartBox } from "./EChartBox";
 import {
@@ -192,9 +192,44 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
 
 function CompareMode({ allEvents, comparison, theme, onComparisonChange }: WorkspacePanelProps) {
   const [query, setQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
   const options = comparisonOptions(allEvents, comparison.dimension);
-  const shownOptions = options.filter((option) => displayComparisonKey(option, comparison.dimension).toLowerCase().includes(query.trim().toLowerCase()));
-  const groups = buildComparisonGroups(allEvents, comparison.dimension, comparison.keys);
+  const validKeys = comparison.keys.filter((key) => options.includes(key));
+  const shownOptions = options.filter((option) =>
+    displayComparisonKey(option, comparison.dimension).toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const groups = buildComparisonGroups(allEvents, comparison.dimension, validKeys);
+
+  useEffect(() => {
+    const onDocClick = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  const topAvailable = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const ev of allEvents) {
+      const k =
+        comparison.dimension === "city"
+          ? ev.city
+          : comparison.dimension === "region"
+            ? ev.region
+            : comparison.dimension === "event_type"
+              ? ev.event_type
+              : ev.event_date?.slice(0, 4) ?? null;
+      if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 3)
+      .map(([k]) => k);
+  }, [allEvents, comparison.dimension]);
+
   const chartOption: EChartsCoreOption = {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
     legend: { type: "scroll", bottom: 0, textStyle: { color: theme === "dark" ? "#9fb0c4" : "#52636a", fontSize: 10 } },
@@ -208,25 +243,172 @@ function CompareMode({ allEvents, comparison, theme, onComparisonChange }: Works
       itemStyle: { color: SERIES_COLORS[index % SERIES_COLORS.length], borderRadius: [4, 4, 0, 0] },
     })),
   };
-  const toggle = (key: string) => onComparisonChange({ ...comparison, keys: comparison.keys.includes(key) ? comparison.keys.filter((item) => item !== key) : [...comparison.keys, key] });
-  const presets: ComparisonSelection[] = [
-    { dimension: "city", keys: ["Douala", "Yaoundé", "Bamenda"] },
-    { dimension: "region", keys: ["Nord-Ouest", "Sud-Ouest"] },
-    { dimension: "year", keys: ["2025", "2026"] },
-  ];
+  const toggle = (key: string) =>
+    onComparisonChange({
+      ...comparison,
+      keys: validKeys.includes(key) ? validKeys.filter((item) => item !== key) : [...validKeys, key],
+    });
 
   return (
     <div className="mode-stack">
-      <div className="section-heading"><div><span className="eyebrow">Comparaison libre</span><h2>Choisissez 2 éléments ou plus</h2></div>{comparison.keys.length > 0 && <button type="button" className="text-button" onClick={() => onComparisonChange({ ...comparison, keys: [] })}>Tout effacer</button>}</div>
-      <div className="quick-presets" aria-label="Comparaisons rapides">{presets.map((preset) => <button key={`${preset.dimension}-${preset.keys.join("-")}`} type="button" onClick={() => onComparisonChange(preset)}>{preset.keys.join(" · ")}</button>)}</div>
-      <div className="dimension-pills">{(Object.keys(DIMENSION_LABELS) as ComparisonDimension[]).map((dimension) => <button key={dimension} type="button" className={comparison.dimension === dimension ? "active" : ""} onClick={() => { setQuery(""); onComparisonChange({ dimension, keys: [] }); }}>{DIMENSION_LABELS[dimension]}</button>)}</div>
-      {options.length > 8 && <div className="input-with-icon compare-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Rechercher parmi ${options.length} options…`} /></div>}
-      <div className="toggle-chips" aria-label="Éléments à comparer">{shownOptions.map((option) => <button key={option} type="button" aria-pressed={comparison.keys.includes(option)} onClick={() => toggle(option)}>{displayComparisonKey(option, comparison.dimension)}</button>)}</div>
-      <p className="selection-note">{comparison.keys.length === 0 ? "La carte affiche toutes les données." : `${comparison.keys.length} sélection(s) synchronisée(s) avec la carte.`}</p>
-      {groups.length < 2 ? <div className="compare-empty"><span>+</span><strong>Sélectionnez encore {2 - groups.length} élément{groups.length === 0 ? "s" : ""}</strong><p>Le graphique et le tableau apparaîtront à partir de deux sélections.</p></div> : <>
-        <ChartSection title="Comparaison des bilans" hint="Une absence de valeur reste vide, jamais ramenée à zéro."><EChartBox option={chartOption} height={260} /></ChartSection>
-        <div className="comparison-table-wrap"><table className="comparison-table"><thead><tr><th>Élément</th><th>Évén.</th><th>Décès</th><th>Blessés</th><th>K./D.</th></tr></thead><tbody>{groups.map((group) => <tr key={group.key}><th>{displayComparisonKey(group.key, comparison.dimension)}</th><td>{formatKnownTotal(group.stats.events)}</td><td>{formatKnownTotal(group.stats.death_count)}</td><td>{formatKnownTotal(group.stats.injured_count)}</td><td>{formatKnownTotal({ total: group.stats.kidnapped_count.total + group.stats.missing_count.total, knownCount: group.stats.kidnapped_count.knownCount + group.stats.missing_count.knownCount })}</td></tr>)}</tbody></table></div>
-      </>}
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">Comparaison libre</span>
+          <h2>Sélection multiple ({DIMENSION_LABELS[comparison.dimension].toLowerCase()})</h2>
+        </div>
+        {validKeys.length > 0 && (
+          <button type="button" className="text-button" onClick={() => onComparisonChange({ ...comparison, keys: [] })}>
+            Tout effacer
+          </button>
+        )}
+      </div>
+
+      <div className="dimension-pills">
+        {(Object.keys(DIMENSION_LABELS) as ComparisonDimension[]).map((dimension) => (
+          <button
+            key={dimension}
+            type="button"
+            className={comparison.dimension === dimension ? "active" : ""}
+            onClick={() => {
+              setQuery("");
+              setMenuOpen(false);
+              onComparisonChange({ dimension, keys: [] });
+            }}
+          >
+            {DIMENSION_LABELS[dimension]}
+          </button>
+        ))}
+      </div>
+
+      <div className="multi-select" ref={dropdownRef}>
+        <button
+          type="button"
+          className={`multi-select-trigger ${menuOpen ? "open" : ""}`}
+          aria-expanded={menuOpen}
+          aria-haspopup="listbox"
+          onClick={() => setMenuOpen((prev) => !prev)}
+        >
+          <span>
+            {validKeys.length === 0
+              ? `Choisir des ${DIMENSION_LABELS[comparison.dimension].toLowerCase()} (${options.length} dispo.)…`
+              : `${validKeys.length} élément(s) sélectionné(s)`}
+          </span>
+          <ChevronDown size={15} />
+        </button>
+
+        {menuOpen && (
+          <div className="multi-select-menu" role="listbox" aria-multiselectable="true">
+            <div className="input-with-icon multi-select-search">
+              <Search size={13} />
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={`Filtrer parmi ${options.length} option(s)…`}
+                autoFocus
+              />
+            </div>
+            <div className="multi-select-actions">
+              {topAvailable.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => onComparisonChange({ ...comparison, keys: topAvailable })}
+                >
+                  Top {topAvailable.length} présents
+                </button>
+              )}
+              {validKeys.length > 0 && (
+                <button type="button" onClick={() => onComparisonChange({ ...comparison, keys: [] })}>
+                  Vider
+                </button>
+              )}
+            </div>
+            <div className="multi-select-list">
+              {shownOptions.length === 0 ? (
+                <p className="empty-state">Aucune option correspondante.</p>
+              ) : (
+                shownOptions.map((option) => {
+                  const selected = validKeys.includes(option);
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      className={`multi-select-option ${selected ? "selected" : ""}`}
+                      onClick={() => toggle(option)}
+                    >
+                      <span className="multi-select-check">{selected && <Check size={12} />}</span>
+                      <span>{displayComparisonKey(option, comparison.dimension)}</span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {validKeys.length > 0 && (
+        <div className="active-pills" aria-label="Éléments sélectionnés">
+          {validKeys.map((key) => (
+            <button key={key} type="button" onClick={() => toggle(key)}>
+              {displayComparisonKey(key, comparison.dimension)}
+              <X size={11} />
+            </button>
+          ))}
+        </div>
+      )}
+
+      <p className="selection-note">
+        {validKeys.length === 0
+          ? "La carte affiche toutes les données."
+          : `${validKeys.length} sélection(s) synchronisée(s) avec la carte.`}
+      </p>
+
+      {groups.length < 2 ? (
+        <div className="compare-empty">
+          <span>+</span>
+          <strong>
+            Sélectionnez encore {2 - groups.length} élément{groups.length === 0 ? "s" : ""}
+          </strong>
+          <p>Ouvrez le menu ci-dessus pour cocher 2 éléments ou plus présents dans vos données.</p>
+        </div>
+      ) : (
+        <>
+          <ChartSection title="Comparaison des bilans" hint="Une absence de valeur reste vide, jamais ramenée à zéro.">
+            <EChartBox option={chartOption} height={260} />
+          </ChartSection>
+          <div className="comparison-table-wrap">
+            <table className="comparison-table">
+              <thead>
+                <tr>
+                  <th>Élément</th>
+                  <th>Évén.</th>
+                  <th>Décès</th>
+                  <th>Blessés</th>
+                  <th>K./D.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map((group) => (
+                  <tr key={group.key}>
+                    <th>{displayComparisonKey(group.key, comparison.dimension)}</th>
+                    <td>{formatKnownTotal(group.stats.events)}</td>
+                    <td>{formatKnownTotal(group.stats.death_count)}</td>
+                    <td>{formatKnownTotal(group.stats.injured_count)}</td>
+                    <td>
+                      {formatKnownTotal({
+                        total: group.stats.kidnapped_count.total + group.stats.missing_count.total,
+                        knownCount: group.stats.kidnapped_count.knownCount + group.stats.missing_count.knownCount,
+                      })}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
   );
 }
