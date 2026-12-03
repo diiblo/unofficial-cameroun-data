@@ -25,8 +25,15 @@ function triggerDownload(filename: string, content: string, mime: string) {
   URL.revokeObjectURL(url);
 }
 
+const EMPTY_LOADING_SNAPSHOT: WebSnapshot = {
+  ...(demoSnapshot as WebSnapshot),
+  is_demo: false,
+  events: [],
+  mentions_by_event: {},
+};
+
 export function App() {
-  const [snapshot, setSnapshot] = useState<WebSnapshot>(demoSnapshot as WebSnapshot);
+  const [snapshot, setSnapshot] = useState<WebSnapshot>(EMPTY_LOADING_SNAPSHOT);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [panelMode, setPanelMode] = useState<PanelMode>("analysis");
   const [comparison, setComparison] = useState<ComparisonSelection>({ dimension: "city", keys: [] });
@@ -45,9 +52,16 @@ export function App() {
     fetch("/data/web_snapshot.json", { cache: "no-cache" })
       .then((response) => response.ok ? response.json() as Promise<WebSnapshot> : null)
       .then((data) => {
-        if (active && data && Array.isArray(data.events) && data.events.length > 0) setSnapshot(data);
+        if (!active) return;
+        if (data && Array.isArray(data.events) && data.events.length > 0) {
+          setSnapshot(data);
+        } else {
+          setSnapshot(demoSnapshot as WebSnapshot);
+        }
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setSnapshot(demoSnapshot as WebSnapshot);
+      });
     return () => { active = false; };
   }, []);
 
