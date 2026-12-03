@@ -119,7 +119,7 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
     filters.fatalOnly && ["fatalOnly", "Avec décès signalés"],
   ].filter(Boolean) as Array<[ClearableFilter, string]>;
 
-  const topCities = aggregateByField(events, "city", filters.metric, 7).filter((item) => item.name !== "Non précisé");
+  const topCities = aggregateByField(events, "city", filters.metric, 10).filter((item) => item.name !== "Non précisé");
   const byType = aggregateByField(events, "event_type", filters.metric, 8);
   const trend = monthlySeries(events, filters.metric);
   const ranking = regionRanking(events);
@@ -135,9 +135,9 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
   };
   const citiesOption: EChartsCoreOption = {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, ...tooltip },
-    grid: { left: 78, right: 12, top: 8, bottom: 20 },
-    xAxis: { type: "value", axisLabel: { color: chartText }, splitLine: { lineStyle: { color: chartGrid } } },
-    yAxis: { type: "category", inverse: true, data: topCities.map((item) => item.name), axisLabel: { color: chartText, fontSize: 11 } },
+    grid: { left: 108, right: 12, top: 8, bottom: 20 },
+    xAxis: { type: "value", minInterval: 1, axisLabel: { color: chartText }, splitLine: { lineStyle: { color: chartGrid } } },
+    yAxis: { type: "category", inverse: true, data: topCities.map((item) => item.name), axisLabel: { color: chartText, fontSize: 11, width: 96, overflow: "truncate" } },
     series: [{ type: "bar", data: topCities.map((item) => ({ value: item.value, itemStyle: { color: filters.city === item.name ? "#ef7f1a" : "#0b7a75", borderRadius: [0, 5, 5, 0] } })) }],
   };
   const typesOption: EChartsCoreOption = {
@@ -174,8 +174,8 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
       <ChartSection title="Évolution mensuelle" hint="Tendance sur les faits datés.">
         {trend.months.length ? <EChartBox option={trendOption} height={180} /> : <EmptyState />}
       </ChartSection>
-      <ChartSection title="Top villes" hint="Cliquez sur une barre pour filtrer.">
-        {topCities.length ? <EChartBox option={citiesOption} height={190} onChartClick={(params) => typeof params.name === "string" && update({ city: filters.city === params.name ? "" : params.name })} /> : <EmptyState />}
+      <ChartSection title="Top 10 villes" hint="Cliquez sur une barre pour filtrer.">
+        {topCities.length ? <EChartBox option={citiesOption} height={Math.max(185, topCities.length * 26 + 32)} onChartClick={(params) => typeof params.name === "string" && update({ city: filters.city === params.name ? "" : params.name })} /> : <EmptyState />}
       </ChartSection>
       <ChartSection title="Répartition par catégorie" hint="Cliquez sur un segment pour filtrer.">
         {byType.length ? <EChartBox option={typesOption} height={205} onChartClick={(params) => {

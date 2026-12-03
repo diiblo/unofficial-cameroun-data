@@ -9,6 +9,14 @@ import { DEFAULT_FILTERS, METRIC_LABELS, eventsToCsv, eventsToGeoJson, filterCom
 import type { ComparisonSelection, ImpactMetric, Theme, WebEvent, WebSnapshot } from "./types";
 
 const THEME_STORAGE_KEY = "cameroon-dataviz-theme";
+const PANEL_WIDTH_STORAGE_KEY = "cameroon-dataviz-panel-width";
+const MIN_PANEL_WIDTH = 340;
+const MAX_PANEL_WIDTH = 680;
+
+function initialPanelWidth(): number {
+  const raw = Number(localStorage.getItem(PANEL_WIDTH_STORAGE_KEY));
+  return Number.isFinite(raw) && raw >= MIN_PANEL_WIDTH && raw <= MAX_PANEL_WIDTH ? raw : 410;
+}
 
 function initialTheme(): Theme {
   const saved = localStorage.getItem(THEME_STORAGE_KEY);
@@ -40,7 +48,31 @@ export function App() {
   const [selectedEvent, setSelectedEvent] = useState<WebEvent | null>(null);
   const [methodologyOpen, setMethodologyOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
+  const [panelWidth, setPanelWidth] = useState<number>(initialPanelWidth);
   const [theme, setTheme] = useState<Theme>(initialTheme);
+
+  const startResize = (startEvent: React.PointerEvent<HTMLDivElement>) => {
+    startEvent.preventDefault();
+    const startX = startEvent.clientX;
+    const startW = panelWidth;
+    let latestW = startW;
+    document.body.style.cursor = "ew-resize";
+    document.body.style.userSelect = "none";
+    const onMove = (moveEvent: PointerEvent) => {
+      const maxAllowed = Math.min(MAX_PANEL_WIDTH, window.innerWidth - 160);
+      latestW = Math.round(Math.max(MIN_PANEL_WIDTH, Math.min(maxAllowed, startW + (startX - moveEvent.clientX))));
+      setPanelWidth(latestW);
+    };
+    const onUp = () => {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(latestW));
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -88,6 +120,7 @@ export function App() {
           selectedRegions={selectedRegions}
           theme={theme}
           panelOpen={panelOpen}
+          panelWidth={panelWidth}
           onSelectRegion={(region) => {
             setPanelMode("analysis");
             setFilters((current) => ({ ...current, region: current.region === region ? "" : region, city: "" }));
@@ -105,7 +138,21 @@ export function App() {
 
       {snapshot.is_demo && <div className="demo-notice" role="status">Données synthétiques · non validées</div>}
 
-      <aside className={`control-card ${panelOpen ? "open" : "collapsed"}`} aria-label="Outils d’analyse">
+      <aside
+        className={`control-card ${panelOpen ? "open" : "collapsed"}`}
+        style={panelOpen ? { width: `min(${panelWidth}px, calc(100vw - 36px))` } : undefined}
+        aria-label="Outils d’analyse"
+      >
+        {panelOpen && (
+          <div
+            className="panel-resize-handle"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Redimensionner le panneau"
+            title="Glisser pour ajuster la largeur"
+            onPointerDown={startResize}
+          />
+        )}
         <button type="button" className="panel-toggle" onClick={() => setPanelOpen((open) => !open)} aria-expanded={panelOpen} aria-label={panelOpen ? "Replier le panneau" : "Ouvrir le panneau"}>{panelOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}</button>
         {panelOpen && <>
           <div className="control-card-toolbar">

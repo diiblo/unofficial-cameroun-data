@@ -397,3 +397,23 @@ select, input, .input-with-icon { border: 1px solid var(--line); border-radius: 
   color: #f87171;
   font-size: 11px;
 }
+
+/* Poignée de redimensionnement desktop sur le bord gauche de la card flottante */
+.panel-resize-handle {
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: 0;
+  width: 8px;
+  z-index: 35;
+  cursor: ew-resize;
+  border-radius: 8px 0 0 8px;
+  transition: background-color 0.15s ease;
+}
+.panel-resize-handle:hover,
+.panel-resize-handle:active {
+  background: color-mix(in srgb, var(--teal) 45%, transparent);
+}
+@media (max-width: 760px) {
+  .panel-resize-handle { display: none; }
+}

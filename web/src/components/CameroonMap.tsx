@@ -12,6 +12,7 @@ interface CameroonMapProps {
   selectedRegions?: string[];
   theme: Theme;
   panelOpen: boolean;
+  panelWidth?: number;
   onSelectRegion: (region: string) => void;
   onSelectEvent: (event: WebEvent) => void;
 }
@@ -23,6 +24,7 @@ export function CameroonMap({
   selectedRegions = [],
   theme,
   panelOpen,
+  panelWidth = 410,
   onSelectRegion,
   onSelectEvent,
 }: CameroonMapProps) {
@@ -183,11 +185,13 @@ export function CameroonMap({
         const rName = String(feat.properties?.region ?? "");
         const val = Number(feat.properties?.metric_value ?? 0);
         const cnt = Number(feat.properties?.event_count ?? 0);
+        const metricLine =
+          metricRef.current === "events"
+            ? `<div>Événements : <b>${cnt}</b></div>`
+            : `<div>${METRIC_LABELS[metricRef.current]} : <b>${val}</b></div><div>Événements : ${cnt}</div>`;
         popup
           .setLngLat(e.lngLat)
-          .setHTML(
-            `<div class="map-tooltip"><strong>${rName}</strong><div>${METRIC_LABELS[metricRef.current]} : <b>${val}</b></div><div>Événements : ${cnt}</div></div>`,
-          )
+          .setHTML(`<div class="map-tooltip"><strong>${rName}</strong>${metricLine}</div>`)
           .addTo(map);
       });
       map.on("mouseleave", "cm-regions-fill", () => {
@@ -246,10 +250,10 @@ export function CameroonMap({
     const map = mapRef.current;
     if (!map) return;
     map.fitBounds([[8.35, 1.55], [16.25, 13.15]], {
-      padding: { top: 84, right: panelOpen ? 440 : 32, bottom: 92, left: 32 },
-      duration: 500,
+      padding: { top: 84, right: panelOpen ? panelWidth + 32 : 32, bottom: 92, left: 32 },
+      duration: 350,
     });
-  }, [panelOpen]);
+  }, [panelOpen, panelWidth]);
 
   useEffect(() => {
     const map = mapRef.current;
