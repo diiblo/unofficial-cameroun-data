@@ -381,6 +381,23 @@ def normalize_event_location(
             if resolved_city is None and not neighborhood_raw:
                 resolved_city = city_raw.strip()
                 flags.append("UNREGISTERED_CITY")
+        elif "-" in city_raw and not any(k == folded_city for k in city_lookup):
+            # Ex. "Yaoundé-Bertoua" : axe routier entre deux villes connues -> jamais stocké comme une ville
+            dash_parts = [p.strip() for p in city_raw.split("-") if p.strip()]
+            matched_cities = [city_lookup[_fold_key(p)] for p in dash_parts if _fold_key(p) in city_lookup]
+            if len(dash_parts) == 2 and len(matched_cities) == 2 and matched_cities[0][0] != matched_cities[1][0]:
+                c1, m1 = matched_cities[0]
+                c2, m2 = matched_cities[1]
+                if not locality_raw:
+                    locality_raw = f"Axe {c1}–{c2}"
+                if resolved_region is None and m1["region"] == m2["region"]:
+                    resolved_region = m1["region"]
+                if resolved_country is None:
+                    resolved_country = m1["country"]
+                flags.append("ROAD_CORRIDOR_AXIS")
+            else:
+                resolved_city = city_raw.strip()
+                flags.append("UNREGISTERED_CITY")
         else:
             resolved_city = city_raw.strip()
             flags.append("UNREGISTERED_CITY")

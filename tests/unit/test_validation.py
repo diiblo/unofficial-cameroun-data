@@ -122,6 +122,15 @@ class ValidationUnitTests(unittest.TestCase):
             self.assertEqual(r.location_precision, "CITY", msg=raw_city)
             self.assertIsNotNone(r.latitude, msg=raw_city)
 
+        # 7. Axe routier entre 2 villes ("Yaoundé-Bertoua") -> retiré de city, déplacé en locality
+        res_axis = validation.normalize_event_location({**base_loc, "city_raw": "Yaoundé-Bertoua"})
+        self.assertIsNone(res_axis.city)
+        self.assertIsNone(res_axis.region)
+        self.assertEqual(res_axis.country, "Cameroun")
+        self.assertEqual(res_axis.locality, "Axe Yaoundé–Bertoua")
+        self.assertEqual(res_axis.location_precision, "UNRESOLVED_LOCALITY")
+        self.assertIn("ROAD_CORRIDOR_AXIS", res_axis.flags)
+
     def test_validate_and_normalize_candidate_routes_auto_review_and_rejected(self):
         pub = datetime(2026, 1, 10, 12, 0, 0, tzinfo=timezone.utc)
         text = "Un grave accident de la route à Yaoundé ce matin a fait 2 morts et plusieurs blessés, environ 10 déplacés."
