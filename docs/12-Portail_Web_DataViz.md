@@ -35,3 +35,18 @@ curl -fsS http://127.0.0.1:${TELEGRAM_DATA_WEB_PORT:-8080}/healthz
 ```
 
 Ouvrir ensuite `http://127.0.0.1:8080` (ou le port défini par `TELEGRAM_DATA_WEB_PORT`) dans le navigateur.
+
+## Dashboard privé Admin Fact-Checking (`127.0.0.1:8081`)
+
+Une interface d’administration distincte et **strictement locale** (`admin-web/` + `src/telegram_data/admin_server.py`, maquette FigCraft dans `docs/design/admin_factcheck.figcraft`) permet de relire, corriger et valider visuellement les extractions de `qwen2.5:7b` sans jamais exposer `clean_text` ni PostgreSQL au portail public (`web_only`) :
+
+```bash
+# Démarrer le dashboard admin privé (127.0.0.1:${TELEGRAM_DATA_ADMIN_PORT:-8081})
+docker compose --profile admin up -d admin
+
+# Vérifier la santé
+curl -fsS http://127.0.0.1:8081/healthz
+```
+
+- **3 colonnes** : file filtrable (*À vérifier*, *Publiés*, *Rejetés*), message Telegram original + citations Qwen, formulaire complet pré-rempli (`Catégorie`, `Sous-catégorie`, `Arme / Moyen`, 15 `Tags de contexte`, `Localisation Cameroun` avec autocomplétion sur 162 villes / 79 quartiers + GPS auto, `Datation`, **7 bilans humains numériques** où vide = `Non précisé`, `Rapprochement` et `Résumé public sans PII`).
+- Le bouton **Republier sur la carte** déclenche `export all --output-dir /app/data/output/web` en 1 clic pour actualiser `http://127.0.0.1:8080`.

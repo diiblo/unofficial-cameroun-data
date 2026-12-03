@@ -100,6 +100,12 @@ def main(argv: list[str] | None = None) -> int:
     ops_cmd.add_argument("--file", type=Path, default=None, help="Fichier JSON de sauvegarde (obligatoire pour backup et restore).")
     ops_cmd.add_argument("--json", action="store_true", help="Afficher le résultat en JSON.")
     ops_cmd.add_argument("--timeout", type=float, default=10.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
+    admin_cmd = commands.add_parser("admin-serve", help="Démarrer le serveur privé local de fact-checking (127.0.0.1:8081).")
+    admin_cmd.add_argument("--host", default="0.0.0.0", help="Adresse d'écoute interne au conteneur (défaut : 0.0.0.0).")
+    admin_cmd.add_argument("--port", type=int, default=8081, help="Port d'écoute (défaut : 8081).")
+    admin_cmd.add_argument("--static-dir", type=Path, default=Path("/app/admin_dist"), help="Répertoire du frontend admin compilé.")
+    admin_cmd.add_argument("--export-dir", type=Path, default=Path("/app/data/output/web"), help="Répertoire de publication de web_snapshot.json.")
+    admin_cmd.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
     args = parser.parse_args(argv)
     max_timeout = 300 if args.command in {"models-smoke", "extract-smoke", "embed-smoke"} else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
@@ -136,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         settings = Settings.from_env()
         needs_database = (
-            args.command in {"migrate", "ingest", "jobs", "review", "export", "backfill"}
+            args.command in {"migrate", "ingest", "jobs", "review", "export", "backfill", "admin-serve"}
             or (args.command == "match" and args.action == "next")
             or (args.command == "ops" and args.action in {"backup", "restore"})
         )
@@ -145,6 +151,16 @@ def main(argv: list[str] | None = None) -> int:
     except ConfigurationError as error:
         print(f"Configuration invalide : {error}", file=sys.stderr)
         return 2
+    if args.command == "admin-serve":
+        from telegram_data.admin_server import run_admin_server
+        run_admin_server(
+            settings,
+            host=args.host,
+            port=args.port,
+            static_dir=args.static_dir,
+            export_dir=args.export_dir,
+        )
+        return 0
     if args.command == "ops":
         from telegram_data.operations import BackupRepository, OperationsError, run_security_and_portability_audit
         try:

@@ -1,0 +1,669 @@
+"""Serveur web privé d'administration et de fact-checking (127.0.0.1:8081).
+
+Strictement réservé à l'usage local : expose clean_text et l'édition PostgreSQL
+dans un conteneur distinct du portail public (web_only).
+"""
+
+from __future__ import annotations
+
+from datetime import date, time
+import hashlib
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlparse
+
+import psycopg
+
+from telegram_data.analytics import AnalyticsRepository
+from telegram_data.extraction import load_taxonomy
+from telegram_data.settings import Settings
+from telegram_data.validation import load_geo_reference, normalize_event_location
+
+IMPACT_FIELDS = (
+    "death_count",
+    "injured_count",
+    "kidnapped_count",
+    "missing_count",
+    "displaced_count",
+    "arrested_count",
+    "rescued_count",
+)
+
+
+def parse_nullable_int(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool):
+        raise ValueError("Les bilans humains doivent être des entiers positifs ou vides.")
+    parsed = int(value)
+    if parsed < 0:
+        raise ValueError("Les bilans humains ne peuvent pas être négatifs.")
+    return parsed
+
+
+def _iso(val: Any) -> str | None:
+    if val is None:
+        return None
+    if isinstance(val, (date, time)):
+        return val.isoformat()
+    return str(val)
+
+
+def _location_key(res: Any) -> str:
+    raw = "|".join(
+        p or ""
+        for p in (
+            res.country,
+            res.region,
+            res.department,
+            res.city,
+            res.district,
+            res.neighborhood,
+            res.locality,
+            res.location_precision,
+            res.geo_ref_version,
+        )
+    )
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+class AdminStore:
+    """Accès PostgreSQL borné et transactionnel pour le dashboard admin privé."""
+
+    def __init__(self, settings: Settings, *, export_dir: Path | None = None) -> None:
+        self.settings = settings
+        self.export_dir = export_dir or Path("/app/data/output/web")
+        self.taxonomy = load_taxonomy()
+        self.geo_ref = load_geo_reference()
+
+    def _connect(self) -> psycopg.Connection:
+        if not self.settings.database_url:
+            raise RuntimeError("DATABASE_URL est requis pour l'administration.")
+        return psycopg.connect(self.settings.database_url, connect_timeout=5)
+
+    def get_counts(self, cur: psycopg.Cursor) -> dict[str, int]:
+        cur.execute("SELECT count(*) FROM staging.review_cases WHERE status = 'OPEN'")
+        pending = int(cur.fetchone()[0])
+        cur.execute("SELECT count(*) FROM core.events WHERE status = 'ACTIVE'")
+        published = int(cur.fetchone()[0])
+        cur.execute("SELECT count(*) FROM core.events WHERE status = 'ARCHIVED'")
+        archived = int(cur.fetchone()[0])
+        cur.execute(
+            """
+            SELECT count(*)
+            FROM staging.review_cases rc
+            JOIN audit.review_actions ra ON ra.review_case_id = rc.review_case_id
+            WHERE rc.status = 'RESOLVED' AND ra.action = 'REJECT_CANDIDATE'
+            """
+        )
+        rejected_cases = int(cur.fetchone()[0])
+        return {"pending": pending, "published": published, "rejected": archived + rejected_cases}
+
+    def get_meta(self) -> dict[str, Any]:
+        with self._connect() as conn, conn.cursor() as cur:
+            counts = self.get_counts(cur)
+        return {
+            "operator_id": self.settings.operator_id or "diiblo",
+            "public_channel_username": self.settings.public_channel_username,
+            "counts": counts,
+            "taxonomy": {
+                "event_types": self.taxonomy["event_types"],
+                "context_tags": self.taxonomy["context_tags"],
+            },
+            "geo_ref": {
+                "regions": sorted(self.geo_ref["regions"].keys()),
+                "cities": {
+                    name: {
+                        "region": meta["region"],
+                        **({"department": meta["department"]} if meta.get("department") else {}),
+                        "latitude": meta["latitude"],
+                        "longitude": meta["longitude"],
+                    }
+                    for name, meta in self.geo_ref["cities"].items()
+                },
+                "neighborhoods": {
+                    name: {
+                        "city": meta["city"],
+                        "latitude": meta["latitude"],
+                        "longitude": meta["longitude"],
+                    }
+                    for name, meta in self.geo_ref["neighborhoods"].items()
+                },
+            },
+        }
+
+    def list_items(self, *, tab: str = "pending", query: str = "", limit: int = 100) -> dict[str, Any]:
+        safe_limit = max(1, min(int(limit), 200))
+        q = query.strip().lower()
+        like = f"%{q}%"
+        items: list[dict[str, Any]] = []
+        with self._connect() as conn, conn.cursor() as cur:
+            if tab == "pending":
+                cur.execute(
+                    """
+                    SELECT rc.review_case_id, rc.status,
+                           ec.normalized_json, ec.extraction_json,
+                           sm.published_at
+                    FROM staging.review_cases rc
+                    JOIN staging.event_candidates ec ON ec.candidate_id = rc.candidate_id
+                    JOIN raw.source_messages sm ON sm.source_message_id = ec.source_message_id
+                    WHERE rc.status = 'OPEN'
+                      AND (%s = '' OR lower(coalesce(ec.normalized_json::text, ec.extraction_json::text, '')) LIKE %s)
+                    ORDER BY rc.review_case_id ASC
+                    LIMIT %s
+                    """,
+                    (q, like, safe_limit),
+                )
+                for cid, status, norm, raw_cand, pub_at in cur.fetchall():
+                    n = norm or raw_cand or {}
+                    loc = n.get("location") or {}
+                    imp = n.get("impacts") or {}
+                    items.append(
+                        {
+                            "kind": "review_case",
+                            "id": int(cid),
+                            "status": status,
+                            "event_type": n.get("event_type"),
+                            "event_subtype": n.get("event_subtype"),
+                            "region": loc.get("region") or n.get("region"),
+                            "city": loc.get("city") or n.get("city"),
+                            "event_date": n.get("event_date"),
+                            "published_at": _iso(pub_at),
+                            "death_count": imp.get("death_count", n.get("death_count")),
+                            "summary": n.get("factual_summary") or n.get("summary") or "",
+                        }
+                    )
+            else:
+                ev_status = "ACTIVE" if tab == "published" else "ARCHIVED"
+                cur.execute(
+                    """
+                    SELECT e.event_id, e.status, e.event_type, e.event_subtype,
+                           e.region, e.city, e.event_date, e.factual_summary,
+                           ei.death_count,
+                           (SELECT min(sm.published_at)
+                              FROM core.event_mentions em
+                              JOIN raw.source_messages sm ON sm.source_message_id = em.source_message_id
+                             WHERE em.event_id = e.event_id) AS published_at
+                    FROM core.events e
+                    LEFT JOIN core.event_impacts ei
+                      ON ei.event_id = e.event_id AND ei.revision_id = e.current_revision_id
+                    WHERE e.status = %s
+                      AND (%s = '' OR lower(coalesce(e.city,'') || ' ' || coalesce(e.region,'') || ' ' || coalesce(e.factual_summary,'') || ' ' || coalesce(e.event_type,'') || ' ' || coalesce(e.event_subtype,'')) LIKE %s)
+                    ORDER BY e.event_id DESC
+                    LIMIT %s
+                    """,
+                    (ev_status, q, like, safe_limit),
+                )
+                for ev_id, status, etype, esub, reg, city, edate, summary, deaths, pub_at in cur.fetchall():
+                    items.append(
+                        {
+                            "kind": "event",
+                            "id": int(ev_id),
+                            "status": status,
+                            "event_type": etype,
+                            "event_subtype": esub,
+                            "region": reg,
+                            "city": city,
+                            "event_date": _iso(edate),
+                            "published_at": _iso(pub_at),
+                            "death_count": deaths,
+                            "summary": summary or "",
+                        }
+                    )
+        return {"tab": tab, "items": items}
+
+    def get_item(self, kind: str, item_id: int) -> dict[str, Any]:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT event_id, coalesce(city, region, 'Cameroun'), event_type, left(coalesce(factual_summary, ''), 65)
+                FROM core.events
+                WHERE status = 'ACTIVE'
+                ORDER BY event_id DESC
+                LIMIT 50
+                """
+            )
+            matching_candidates = [
+                {"event_id": int(eid), "label": f"#{eid} · {loc} · {et} — {s}"}
+                for eid, loc, et, s in cur.fetchall()
+            ]
+
+            if kind == "review_case":
+                cur.execute(
+                    """
+                    SELECT rc.review_case_id, rc.case_version, rc.status,
+                           ec.normalized_json, ec.extraction_json,
+                           er.model_id, er.prompt_version,
+                           sm.message_id, sm.published_at, sm.clean_text
+                    FROM staging.review_cases rc
+                    JOIN staging.event_candidates ec ON ec.candidate_id = rc.candidate_id
+                    LEFT JOIN staging.extraction_runs er ON er.extraction_run_id = ec.extraction_run_id
+                    JOIN raw.source_messages sm ON sm.source_message_id = ec.source_message_id
+                    WHERE rc.review_case_id = %s
+                    """,
+                    (item_id,),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    raise KeyError(f"Dossier introuvable : {item_id}")
+                cid, cver, status, norm, raw_cand, model_name, prompt_ver, tg_id, pub_at, clean_text = row
+                n = norm or raw_cand or {}
+                loc = n.get("location") or {}
+                imp = n.get("impacts") or {}
+                ev_quotes = n.get("evidence_quotes") or (raw_cand or {}).get("evidence_quotes") or []
+                if isinstance(ev_quotes, str):
+                    ev_quotes = [ev_quotes]
+                fields = {
+                    "event_type": n.get("event_type") or "OTHER_PUBLIC_SAFETY",
+                    "event_subtype": n.get("event_subtype") or "",
+                    "weapon_raw": n.get("weapon_raw") or "",
+                    "context_tags": list(n.get("context_tags") or []),
+                    "region": loc.get("region") or n.get("region") or "",
+                    "department": loc.get("department") or n.get("department") or "",
+                    "city": loc.get("city") or n.get("city") or "",
+                    "neighborhood": loc.get("neighborhood") or n.get("neighborhood") or "",
+                    "locality": loc.get("locality") or n.get("locality") or "",
+                    "location_precision": loc.get("location_precision") or n.get("location_precision") or "UNKNOWN",
+                    "latitude": loc.get("latitude", n.get("latitude")),
+                    "longitude": loc.get("longitude", n.get("longitude")),
+                    "event_date": n.get("event_date") or (_iso(pub_at)[:10] if pub_at else ""),
+                    "event_time": n.get("event_time") or "",
+                    "temporal_precision": n.get("temporal_precision") or "UNKNOWN",
+                    **{k: imp.get(k, n.get(k)) for k in IMPACT_FIELDS},
+                    "factual_summary": n.get("factual_summary") or n.get("summary") or "",
+                }
+                return {
+                    "kind": "review_case",
+                    "id": int(cid),
+                    "case_version": int(cver),
+                    "status": status,
+                    "telegram_message_id": int(tg_id) if tg_id is not None else None,
+                    "published_at": _iso(pub_at),
+                    "clean_text": clean_text or "",
+                    "evidence_quotes": [str(q) for q in ev_quotes if q],
+                    "model_name": model_name,
+                    "prompt_version": prompt_ver,
+                    "confidence": n.get("confidence"),
+                    "fields": fields,
+                    "matching_candidates": matching_candidates,
+                }
+
+            cur.execute(
+                """
+                SELECT e.event_id, e.status, e.event_type, e.event_subtype, e.weapon_raw,
+                       e.context_tags, e.region, l.department, e.city, e.neighborhood, e.locality,
+                       e.location_precision, l.latitude, l.longitude,
+                       e.event_date, e.event_time, e.temporal_precision, e.factual_summary,
+                       ei.death_count, ei.injured_count, ei.kidnapped_count, ei.missing_count,
+                       ei.displaced_count, ei.arrested_count, ei.rescued_count
+                FROM core.events e
+                LEFT JOIN core.locations l ON l.location_id = e.location_id
+                LEFT JOIN core.event_impacts ei ON ei.event_id = e.event_id AND ei.revision_id = e.current_revision_id
+                WHERE e.event_id = %s
+                """,
+                (item_id,),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise KeyError(f"Événement introuvable : {item_id}")
+            (
+                ev_id, status, etype, esub, weapon, ctags, reg, dept, city, nb, loc_txt,
+                lprec, lat, lon, edate, etime, tprec, summary, *impacts,
+            ) = row
+            cur.execute(
+                """
+                SELECT sm.message_id, sm.published_at, sm.clean_text, ec.extraction_json,
+                       er.model_id, er.prompt_version
+                FROM core.event_mentions em
+                JOIN raw.source_messages sm ON sm.source_message_id = em.source_message_id
+                LEFT JOIN staging.event_candidates ec ON ec.candidate_id = em.candidate_id
+                LEFT JOIN staging.extraction_runs er ON er.extraction_run_id = ec.extraction_run_id
+                WHERE em.event_id = %s
+                ORDER BY sm.published_at ASC NULLS LAST, em.mention_id ASC
+                LIMIT 1
+                """,
+                (item_id,),
+            )
+            mrow = cur.fetchone()
+            tg_id, pub_at, clean_text, raw_cand, model_name, prompt_ver = mrow if mrow else (None, None, "", None, None, None)
+            ev_quotes = (raw_cand or {}).get("evidence_quotes") or []
+            if isinstance(ev_quotes, str):
+                ev_quotes = [ev_quotes]
+            fields = {
+                "event_type": etype or "OTHER_PUBLIC_SAFETY",
+                "event_subtype": esub or "",
+                "weapon_raw": weapon or "",
+                "context_tags": list(ctags or []),
+                "region": reg or "",
+                "department": dept or "",
+                "city": city or "",
+                "neighborhood": nb or "",
+                "locality": loc_txt or "",
+                "location_precision": lprec or "UNKNOWN",
+                "latitude": float(lat) if lat is not None else None,
+                "longitude": float(lon) if lon is not None else None,
+                "event_date": _iso(edate) or "",
+                "event_time": _iso(etime)[:5] if etime else "",
+                "temporal_precision": tprec or "UNKNOWN",
+                **{k: v for k, v in zip(IMPACT_FIELDS, impacts)},
+                "factual_summary": summary or "",
+            }
+            return {
+                "kind": "event",
+                "id": int(ev_id),
+                "status": status,
+                "telegram_message_id": int(tg_id) if tg_id is not None else None,
+                "published_at": _iso(pub_at),
+                "clean_text": clean_text or "",
+                "evidence_quotes": [str(q) for q in ev_quotes if q],
+                "model_name": model_name,
+                "prompt_version": prompt_ver,
+                "confidence": (raw_cand or {}).get("confidence"),
+                "fields": fields,
+                "matching_candidates": [c for c in matching_candidates if c["event_id"] != int(ev_id)],
+            }
+
+    def _validate_fields(self, fields: dict[str, Any]) -> dict[str, Any]:
+        etype = str(fields.get("event_type") or "").strip()
+        allowed_subtypes = self.taxonomy["event_types"].get(etype)
+        if allowed_subtypes is None:
+            raise ValueError(f"Catégorie inconnue : {etype!r}")
+        esub = str(fields.get("event_subtype") or "").strip() or None
+        if esub is not None and esub not in allowed_subtypes:
+            raise ValueError(f"Sous-catégorie {esub!r} incompatible avec {etype!r}")
+        allowed_tags = set(self.taxonomy["context_tags"])
+        tags = [str(t).strip() for t in (fields.get("context_tags") or []) if str(t).strip() in allowed_tags]
+        edate_str = str(fields.get("event_date") or "").strip()
+        edate = date.fromisoformat(edate_str) if edate_str else None
+        etime_str = str(fields.get("event_time") or "").strip()
+        etime = time.fromisoformat(etime_str) if etime_str else None
+        tprec = str(fields.get("temporal_precision") or "UNKNOWN").strip() or "UNKNOWN"
+        impacts = {k: parse_nullable_int(fields.get(k)) for k in IMPACT_FIELDS}
+        loc = normalize_event_location(
+            {
+                "country_raw": "Cameroun",
+                "region_raw": str(fields.get("region") or "").strip() or None,
+                "city_raw": str(fields.get("city") or "").strip() or None,
+                "district_raw": None,
+                "neighborhood_raw": str(fields.get("neighborhood") or "").strip() or None,
+                "locality_raw": str(fields.get("locality") or "").strip() or None,
+            },
+            geo_ref=self.geo_ref,
+        )
+        dept = loc.department or (str(fields.get("department") or "").strip() or None)
+        summary = str(fields.get("factual_summary") or "").strip()
+        if not summary:
+            raise ValueError("Le résumé factuel public ne peut pas être vide.")
+        return {
+            "event_type": etype,
+            "event_subtype": esub,
+            "weapon_raw": str(fields.get("weapon_raw") or "").strip() or None,
+            "context_tags": tags,
+            "event_date": edate,
+            "event_time": etime,
+            "temporal_precision": tprec,
+            "impacts": impacts,
+            "loc": loc,
+            "department": dept,
+            "factual_summary": summary,
+        }
+
+    def _upsert_location(self, cur: psycopg.Cursor, loc: Any, department: str | None) -> int:
+        loc_key = _location_key(loc)
+        cur.execute(
+            """
+            INSERT INTO core.locations (
+                location_key, country, region, department, city, district,
+                neighborhood, locality, location_precision, geo_ref_version,
+                latitude, longitude, geom
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                CASE WHEN %s::double precision IS NOT NULL AND %s::double precision IS NOT NULL
+                     THEN ST_SetSRID(ST_MakePoint(%s::double precision, %s::double precision), 4326)
+                     ELSE NULL END
+            )
+            ON CONFLICT (location_key) DO UPDATE SET
+                department = COALESCE(EXCLUDED.department, core.locations.department),
+                latitude = EXCLUDED.latitude,
+                longitude = EXCLUDED.longitude,
+                geom = EXCLUDED.geom
+            RETURNING location_id
+            """,
+            (
+                loc_key, loc.country, loc.region, department, loc.city, loc.district,
+                loc.neighborhood, loc.locality, loc.location_precision, loc.geo_ref_version,
+                loc.latitude, loc.longitude,
+                loc.longitude, loc.latitude, loc.longitude, loc.latitude,
+            ),
+        )
+        return int(cur.fetchone()[0])
+
+    def save_item(self, kind: str, item_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        cleaned = self._validate_fields(payload.get("fields") or {})
+        decision = str(payload.get("decision") or ("UPDATE_EVENT" if kind == "event" else "CREATE_EVENT")).strip()
+        reason = str(payload.get("reason") or "Fact-checking via dashboard admin").strip()
+        operator = self.settings.operator_id or "diiblo"
+
+        if kind == "review_case":
+            from telegram_data.review import ReviewRepository
+            repo = ReviewRepository(self.settings)
+            expected_ver = int(payload.get("case_version") or 1)
+            target_ev = int(payload["target_event_id"]) if payload.get("target_event_id") else None
+            action = "LINK_EXISTING" if decision == "LINK_EXISTING" and target_ev else "CREATE_EVENT"
+            res = repo.decide_case(
+                review_case_id=item_id,
+                action=action,
+                operator_id=operator,
+                reason=reason,
+                expected_case_version=expected_ver,
+                target_event_id=target_ev,
+            )
+            event_id = int(res["event_id"])
+        else:
+            event_id = int(item_id)
+
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                loc_id = self._upsert_location(cur, cleaned["loc"], cleaned["department"])
+                cur.execute(
+                    """
+                    UPDATE core.events
+                    SET event_type = %s,
+                        event_subtype = %s,
+                        weapon_raw = %s,
+                        context_tags = %s,
+                        event_date = %s,
+                        event_time = %s,
+                        temporal_precision = %s,
+                        location_id = %s,
+                        country = %s,
+                        region = %s,
+                        city = %s,
+                        neighborhood = %s,
+                        locality = %s,
+                        location_precision = %s,
+                        factual_summary = %s,
+                        status = 'ACTIVE',
+                        updated_at = NOW()
+                    WHERE event_id = %s
+                    """,
+                    (
+                        cleaned["event_type"], cleaned["event_subtype"], cleaned["weapon_raw"],
+                        cleaned["context_tags"], cleaned["event_date"], cleaned["event_time"],
+                        cleaned["temporal_precision"], loc_id,
+                        cleaned["loc"].country, cleaned["loc"].region, cleaned["loc"].city,
+                        cleaned["loc"].neighborhood, cleaned["loc"].locality,
+                        cleaned["loc"].location_precision, cleaned["factual_summary"], event_id,
+                    ),
+                )
+                imp = cleaned["impacts"]
+                cur.execute(
+                    """
+                    UPDATE core.event_impacts
+                    SET death_count = %s,
+                        injured_count = %s,
+                        kidnapped_count = %s,
+                        missing_count = %s,
+                        displaced_count = %s,
+                        arrested_count = %s,
+                        rescued_count = %s
+                    WHERE event_id = %s
+                      AND revision_id = (SELECT current_revision_id FROM core.events WHERE event_id = %s)
+                    """,
+                    (
+                        imp["death_count"], imp["injured_count"], imp["kidnapped_count"],
+                        imp["missing_count"], imp["displaced_count"], imp["arrested_count"],
+                        imp["rescued_count"], event_id, event_id,
+                    ),
+                )
+                counts = self.get_counts(cur)
+            conn.commit()
+        return {"status": "OK", "event_id": event_id, "counts": counts}
+
+    def reject_item(self, kind: str, item_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        reason = str(payload.get("reason") or "Rejeté / faux positif via dashboard admin").strip()
+        operator = self.settings.operator_id or "diiblo"
+        if kind == "review_case":
+            from telegram_data.review import ReviewRepository
+            repo = ReviewRepository(self.settings)
+            expected_ver = int(payload.get("case_version") or 1)
+            repo.decide_case(
+                review_case_id=item_id,
+                action="REJECT_CANDIDATE",
+                operator_id=operator,
+                reason=reason,
+                expected_case_version=expected_ver,
+            )
+            with self._connect() as conn, conn.cursor() as cur:
+                counts = self.get_counts(cur)
+            return {"status": "OK", "counts": counts}
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute("UPDATE core.events SET status = 'ARCHIVED', updated_at = NOW() WHERE event_id = %s", (item_id,))
+                counts = self.get_counts(cur)
+            conn.commit()
+        return {"status": "OK", "counts": counts}
+
+    def publish_web_snapshot(self) -> dict[str, Any]:
+        report = AnalyticsRepository(self.settings).export_all(self.export_dir)
+        rec = report["reconciliation"]
+        return {
+            "status": "OK",
+            "active_events_count": rec["active_events_count"],
+            "geolocated_events_count": rec["geolocated_events_count"],
+            "reconciliation_delta": rec["reconciliation_delta"],
+        }
+
+
+def make_admin_handler(store: AdminStore, static_dir: Path) -> type[BaseHTTPRequestHandler]:
+    resolved_static = static_dir.resolve()
+
+    class AdminHandler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            return
+
+        def _send_json(self, payload: dict[str, Any], status: int = HTTPStatus.OK) -> None:
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _read_json(self) -> dict[str, Any]:
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > 2_000_000:
+                raise ValueError("Corps de requête trop volumineux.")
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            return json.loads(raw.decode("utf-8"))
+
+        def do_GET(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            path = parsed.path
+            try:
+                if path == "/healthz":
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.end_headers()
+                    self.wfile.write(b"ok\n")
+                    return
+                if path == "/api/meta":
+                    self._send_json(store.get_meta())
+                    return
+                if path == "/api/items":
+                    qs = parse_qs(parsed.query)
+                    tab = (qs.get("tab") or ["pending"])[0]
+                    q = (qs.get("q") or [""])[0]
+                    limit = int((qs.get("limit") or ["100"])[0])
+                    self._send_json(store.list_items(tab=tab, query=q, limit=limit))
+                    return
+                parts = [p for p in path.split("/") if p]
+                if len(parts) == 4 and parts[0] == "api" and parts[1] == "items" and parts[2] in {"review_case", "event"}:
+                    self._send_json(store.get_item(parts[2], int(parts[3])))
+                    return
+            except KeyError as err:
+                self._send_json({"status": "ERROR", "error": str(err)}, HTTPStatus.NOT_FOUND)
+                return
+            except (ValueError, psycopg.Error) as err:
+                self._send_json({"status": "ERROR", "error": str(err)}, HTTPStatus.BAD_REQUEST)
+                return
+
+            # Fichiers statiques SPA
+            rel = path.lstrip("/") or "index.html"
+            candidate = (resolved_static / rel).resolve()
+            if not str(candidate).startswith(str(resolved_static)) or not candidate.is_file():
+                candidate = resolved_static / "index.html"
+            if not candidate.is_file():
+                self._send_json({"status": "ERROR", "error": "Frontend admin non compilé."}, HTTPStatus.NOT_FOUND)
+                return
+            data = candidate.read_bytes()
+            ctype = mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-cache" if candidate.name == "index.html" else "public, max-age=31536000, immutable")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_POST(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            parts = [p for p in parsed.path.split("/") if p]
+            try:
+                body = self._read_json()
+                if parsed.path == "/api/publish":
+                    self._send_json(store.publish_web_snapshot())
+                    return
+                if len(parts) == 5 and parts[0] == "api" and parts[1] == "items" and parts[2] in {"review_case", "event"}:
+                    item_id = int(parts[3])
+                    if parts[4] == "save":
+                        self._send_json(store.save_item(parts[2], item_id, body))
+                        return
+                    if parts[4] == "reject":
+                        self._send_json(store.reject_item(parts[2], item_id, body))
+                        return
+                self._send_json({"status": "ERROR", "error": "Route inconnue."}, HTTPStatus.NOT_FOUND)
+            except KeyError as err:
+                self._send_json({"status": "ERROR", "error": str(err)}, HTTPStatus.NOT_FOUND)
+            except (ValueError, json.JSONDecodeError, psycopg.Error) as err:
+                self._send_json({"status": "ERROR", "error": str(err)}, HTTPStatus.BAD_REQUEST)
+
+    return AdminHandler
+
+
+def run_admin_server(
+    settings: Settings,
+    *,
+    host: str = "0.0.0.0",
+    port: int = 8081,
+    static_dir: Path = Path("/app/admin_dist"),
+    export_dir: Path = Path("/app/data/output/web"),
+) -> None:
+    store = AdminStore(settings, export_dir=export_dir)
+    server = ThreadingHTTPServer((host, port), make_admin_handler(store, static_dir))
+    print(f"Admin Fact-Checking actif sur http://{host}:{port}", flush=True)
+    server.serve_forever()

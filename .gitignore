@@ -26,6 +26,8 @@ build/
 dist/
 web/node_modules/
 web/dist/
+admin-web/node_modules/
+admin-web/dist/
 .ipynb_checkpoints/
 
 # Les notebooks personnels peuvent contenir des résultats privés.
