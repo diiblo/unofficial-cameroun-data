@@ -62,6 +62,8 @@ export function CameroonMap({
 
   const pointsFc = useMemo(() => eventsToGeoJson(events), [events]);
   const regionOnlyCount = events.length - pointsFc.features.length;
+  const latestDataRef = useRef({ regionStats, pointsFc });
+  latestDataRef.current = { regionStats, pointsFc };
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -91,7 +93,7 @@ export function CameroonMap({
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
 
     map.on("load", () => {
-      map.addSource("cm-regions", { type: "geojson", data: regionStats.fc });
+      map.addSource("cm-regions", { type: "geojson", data: latestDataRef.current.regionStats.fc });
       map.addLayer({
         id: "cm-regions-fill",
         type: "fill",
@@ -122,7 +124,7 @@ export function CameroonMap({
 
       map.addSource("cm-events", {
         type: "geojson",
-        data: pointsFc,
+        data: latestDataRef.current.pointsFc,
         cluster: true,
         clusterMaxZoom: 9,
         clusterRadius: 36,
