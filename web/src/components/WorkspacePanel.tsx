@@ -280,7 +280,16 @@ function CompareMode({ allEvents, comparison, theme, onComparisonChange }: Works
         ))}
       </div>
 
-      <div className="multi-select" ref={dropdownRef}>
+      <div
+        className="multi-select"
+        ref={dropdownRef}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && menuOpen) {
+            event.preventDefault();
+            setMenuOpen(false);
+          }
+        }}
+      >
         <button
           type="button"
           className={`multi-select-trigger ${menuOpen ? "open" : ""}`}
@@ -311,13 +320,14 @@ function CompareMode({ allEvents, comparison, theme, onComparisonChange }: Works
               {topAvailable.length >= 2 && (
                 <button
                   type="button"
+                  className="multi-select-action-primary"
                   onClick={() => onComparisonChange({ ...comparison, keys: topAvailable })}
                 >
                   Top {topAvailable.length} présents
                 </button>
               )}
               {validKeys.length > 0 && (
-                <button type="button" onClick={() => onComparisonChange({ ...comparison, keys: [] })}>
+                <button className="multi-select-action-clear" type="button" onClick={() => onComparisonChange({ ...comparison, keys: [] })}>
                   Vider
                 </button>
               )}
