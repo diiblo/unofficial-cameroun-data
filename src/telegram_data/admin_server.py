@@ -136,32 +136,73 @@ class AdminStore:
             },
         }
 
-    def list_items(self, *, tab: str = "pending", query: str = "", limit: int = 100) -> dict[str, Any]:
+    def list_items(
+        self,
+        *,
+        tab: str = "pending",
+        query: str = "",
+        region: str = "",
+        event_type: str = "",
+        geo_issue: bool = False,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> dict[str, Any]:
         safe_limit = max(1, min(int(limit), 200))
+        safe_offset = max(0, int(offset))
         q = query.strip().lower()
         like = f"%{q}%"
+        reg_filter = region.strip()
+        type_filter = event_type.strip()
         items: list[dict[str, Any]] = []
+        total = 0
         with self._connect() as conn, conn.cursor() as cur:
             if tab == "pending":
+                where_sql = """
+                    WHERE rc.status = 'OPEN'
+                      AND (%s = '' OR lower(coalesce(ec.normalized_json::text, ec.extraction_json::text, '')) LIKE %s)
+                      AND (%s = '' OR coalesce(ec.normalized_json->'location'->>'region', ec.normalized_json->>'region', ec.extraction_json->>'region', '') = %s)
+                      AND (%s = '' OR coalesce(ec.normalized_json->>'event_type', ec.extraction_json->>'event_type', '') = %s)
+                      AND (
+                            NOT %s
+                            OR coalesce(ec.normalized_json->'location'->>'location_precision', ec.normalized_json->>'location_precision', 'UNKNOWN') NOT IN ('CITY', 'NEIGHBORHOOD', 'EXACT')
+                            OR coalesce(ec.normalized_json->'location'->>'city', ec.normalized_json->>'city', '') = ''
+                          )
+                """
+                params = (q, like, reg_filter, reg_filter, type_filter, type_filter, geo_issue)
                 cur.execute(
-                    """
+                    f"""
+                    SELECT count(*)
+                    FROM staging.review_cases rc
+                    JOIN staging.event_candidates ec ON ec.candidate_id = rc.candidate_id
+                    {where_sql}
+                    """,
+                    params,
+                )
+                total = int(cur.fetchone()[0])
+                cur.execute(
+                    f"""
                     SELECT rc.review_case_id, rc.status,
                            ec.normalized_json, ec.extraction_json,
                            sm.published_at
                     FROM staging.review_cases rc
                     JOIN staging.event_candidates ec ON ec.candidate_id = rc.candidate_id
                     JOIN raw.source_messages sm ON sm.source_message_id = ec.source_message_id
-                    WHERE rc.status = 'OPEN'
-                      AND (%s = '' OR lower(coalesce(ec.normalized_json::text, ec.extraction_json::text, '')) LIKE %s)
+                    {where_sql}
                     ORDER BY rc.review_case_id ASC
-                    LIMIT %s
+                    LIMIT %s OFFSET %s
                     """,
-                    (q, like, safe_limit),
+                    (*params, safe_limit, safe_offset),
                 )
                 for cid, status, norm, raw_cand, pub_at in cur.fetchall():
                     n = norm or raw_cand or {}
                     loc = n.get("location") or {}
                     imp = n.get("impacts") or {}
+                    prec = loc.get("location_precision") or n.get("location_precision") or "UNKNOWN"
+                    has_coords = (
+                        loc.get("latitude", n.get("latitude")) is not None
+                        and loc.get("longitude", n.get("longitude")) is not None
+                        and prec in {"CITY", "NEIGHBORHOOD", "EXACT"}
+                    )
                     items.append(
                         {
                             "kind": "review_case",
@@ -171,6 +212,8 @@ class AdminStore:
                             "event_subtype": n.get("event_subtype"),
                             "region": loc.get("region") or n.get("region"),
                             "city": loc.get("city") or n.get("city"),
+                            "location_precision": prec,
+                            "has_coords": has_coords,
                             "event_date": n.get("event_date"),
                             "published_at": _iso(pub_at),
                             "death_count": imp.get("death_count", n.get("death_count")),
@@ -179,26 +222,51 @@ class AdminStore:
                     )
             else:
                 ev_status = "ACTIVE" if tab == "published" else "ARCHIVED"
+                where_sql = """
+                    WHERE e.status = %s
+                      AND (%s = '' OR lower(coalesce(e.city,'') || ' ' || coalesce(e.region,'') || ' ' || coalesce(e.factual_summary,'') || ' ' || coalesce(e.event_type,'') || ' ' || coalesce(e.event_subtype,'') || ' ' || e.event_id::text) LIKE %s)
+                      AND (%s = '' OR coalesce(e.region, '') = %s)
+                      AND (%s = '' OR coalesce(e.event_type, '') = %s)
+                      AND (
+                            NOT %s
+                            OR e.location_precision NOT IN ('CITY', 'NEIGHBORHOOD', 'EXACT')
+                            OR l.latitude IS NULL
+                            OR l.longitude IS NULL
+                          )
+                """
+                params = (ev_status, q, like, reg_filter, reg_filter, type_filter, type_filter, geo_issue)
                 cur.execute(
-                    """
+                    f"""
+                    SELECT count(*)
+                    FROM core.events e
+                    LEFT JOIN core.locations l ON l.location_id = e.location_id
+                    {where_sql}
+                    """,
+                    params,
+                )
+                total = int(cur.fetchone()[0])
+                cur.execute(
+                    f"""
                     SELECT e.event_id, e.status, e.event_type, e.event_subtype,
-                           e.region, e.city, e.event_date, e.factual_summary,
+                           e.region, e.city, e.location_precision,
+                           (l.latitude IS NOT NULL AND l.longitude IS NOT NULL AND e.location_precision IN ('CITY', 'NEIGHBORHOOD', 'EXACT')) AS has_coords,
+                           e.event_date, e.factual_summary,
                            ei.death_count,
                            (SELECT min(sm.published_at)
                               FROM core.event_mentions em
                               JOIN raw.source_messages sm ON sm.source_message_id = em.source_message_id
                              WHERE em.event_id = e.event_id) AS published_at
                     FROM core.events e
+                    LEFT JOIN core.locations l ON l.location_id = e.location_id
                     LEFT JOIN core.event_impacts ei
                       ON ei.event_id = e.event_id AND ei.revision_id = e.current_revision_id
-                    WHERE e.status = %s
-                      AND (%s = '' OR lower(coalesce(e.city,'') || ' ' || coalesce(e.region,'') || ' ' || coalesce(e.factual_summary,'') || ' ' || coalesce(e.event_type,'') || ' ' || coalesce(e.event_subtype,'')) LIKE %s)
+                    {where_sql}
                     ORDER BY e.event_id DESC
-                    LIMIT %s
+                    LIMIT %s OFFSET %s
                     """,
-                    (ev_status, q, like, safe_limit),
+                    (*params, safe_limit, safe_offset),
                 )
-                for ev_id, status, etype, esub, reg, city, edate, summary, deaths, pub_at in cur.fetchall():
+                for ev_id, status, etype, esub, reg, city, prec, has_coords, edate, summary, deaths, pub_at in cur.fetchall():
                     items.append(
                         {
                             "kind": "event",
@@ -208,13 +276,20 @@ class AdminStore:
                             "event_subtype": esub,
                             "region": reg,
                             "city": city,
+                            "location_precision": prec,
+                            "has_coords": bool(has_coords),
                             "event_date": _iso(edate),
                             "published_at": _iso(pub_at),
                             "death_count": deaths,
                             "summary": summary or "",
                         }
                     )
-        return {"tab": tab, "items": items}
+        return {
+            "tab": tab,
+            "items": items,
+            "total": total,
+            "has_more": (safe_offset + len(items)) < total,
+        }
 
     def get_item(self, kind: str, item_id: int) -> dict[str, Any]:
         with self._connect() as conn, conn.cursor() as cur:
@@ -548,6 +623,19 @@ class AdminStore:
             conn.commit()
         return {"status": "OK", "counts": counts}
 
+    def restore_event(self, event_id: int) -> dict[str, Any]:
+        with self._connect() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE core.events SET status = 'ACTIVE', updated_at = NOW() WHERE event_id = %s RETURNING event_id",
+                    (event_id,),
+                )
+                if cur.fetchone() is None:
+                    raise KeyError(f"Événement introuvable : {event_id}")
+                counts = self.get_counts(cur)
+            conn.commit()
+        return {"status": "OK", "event_id": event_id, "counts": counts}
+
     def publish_web_snapshot(self) -> dict[str, Any]:
         report = AnalyticsRepository(self.settings).export_all(self.export_dir)
         rec = report["reconciliation"]
@@ -599,8 +687,22 @@ def make_admin_handler(store: AdminStore, static_dir: Path) -> type[BaseHTTPRequ
                     qs = parse_qs(parsed.query)
                     tab = (qs.get("tab") or ["pending"])[0]
                     q = (qs.get("q") or [""])[0]
-                    limit = int((qs.get("limit") or ["100"])[0])
-                    self._send_json(store.list_items(tab=tab, query=q, limit=limit))
+                    region = (qs.get("region") or [""])[0]
+                    event_type = (qs.get("event_type") or [""])[0]
+                    geo_issue = (qs.get("geo_issue") or ["0"])[0].lower() in {"1", "true", "yes"}
+                    limit = int((qs.get("limit") or ["50"])[0])
+                    offset = int((qs.get("offset") or ["0"])[0])
+                    self._send_json(
+                        store.list_items(
+                            tab=tab,
+                            query=q,
+                            region=region,
+                            event_type=event_type,
+                            geo_issue=geo_issue,
+                            limit=limit,
+                            offset=offset,
+                        )
+                    )
                     return
                 parts = [p for p in path.split("/") if p]
                 if len(parts) == 4 and parts[0] == "api" and parts[1] == "items" and parts[2] in {"review_case", "event"}:
@@ -645,6 +747,9 @@ def make_admin_handler(store: AdminStore, static_dir: Path) -> type[BaseHTTPRequ
                         return
                     if parts[4] == "reject":
                         self._send_json(store.reject_item(parts[2], item_id, body))
+                        return
+                    if parts[4] == "restore" and parts[2] == "event":
+                        self._send_json(store.restore_event(item_id))
                         return
                 self._send_json({"status": "ERROR", "error": "Route inconnue."}, HTTPStatus.NOT_FOUND)
             except KeyError as err:

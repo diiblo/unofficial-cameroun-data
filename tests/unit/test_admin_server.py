@@ -73,6 +73,60 @@ class AdminServerUnitTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_items_filters_and_restore_route_dispatch(self) -> None:
+        from urllib.request import Request
+
+        captured: dict[str, object] = {}
+
+        class FakeStore(AdminStore):
+            def list_items(self, **kwargs):  # type: ignore[override]
+                captured["list"] = kwargs
+                return {"tab": kwargs["tab"], "items": [], "total": 0, "has_more": False}
+
+            def restore_event(self, event_id: int):  # type: ignore[override]
+                captured["restore"] = event_id
+                return {"status": "OK", "event_id": event_id, "counts": {"pending": 0, "published": 1, "rejected": 0}}
+
+        handler = make_admin_handler(FakeStore(self.settings), Path("/tmp"))
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        port = server.server_address[1]
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urlopen(
+                f"http://127.0.0.1:{port}/api/items?tab=published&q=douala&region=Littoral&event_type=CRIME&geo_issue=1&limit=50&offset=50",
+                timeout=3,
+            ) as resp:
+                payload = json.loads(resp.read().decode())
+                self.assertEqual(payload["total"], 0)
+                self.assertFalse(payload["has_more"])
+            self.assertEqual(
+                captured["list"],
+                {
+                    "tab": "published",
+                    "query": "douala",
+                    "region": "Littoral",
+                    "event_type": "CRIME",
+                    "geo_issue": True,
+                    "limit": 50,
+                    "offset": 50,
+                },
+            )
+
+            req = Request(
+                f"http://127.0.0.1:{port}/api/items/event/42/restore",
+                data=b"{}",
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(req, timeout=3) as resp:
+                restored = json.loads(resp.read().decode())
+                self.assertEqual(restored["event_id"], 42)
+            self.assertEqual(captured["restore"], 42)
+        finally:
+            server.shutdown()
+            server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

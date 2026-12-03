@@ -1,3 +1,5 @@
+import type { EventFields } from "./types";
+
 export const TAXONOMY_LABELS: Record<string, string> = {
   ARMED_CONFLICT: "Conflit armé", CRIME: "Criminalité", ACCIDENT: "Accident",
   CIVIL_UNREST: "Troubles civils", DISASTER: "Catastrophe", HEALTH: "Santé",
@@ -32,4 +34,8 @@ export function formatDate(value: string | null): string {
   if (!value) return "Date non précisée";
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? value : new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: value.includes("T") ? "short" : undefined }).format(date);
+}
+
+export function isFieldsDirty(current: EventFields, original: EventFields): boolean {
+  return JSON.stringify(current) !== JSON.stringify(original);
 }

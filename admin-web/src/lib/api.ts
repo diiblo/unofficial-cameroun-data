@@ -1,4 +1,4 @@
-import type { Detail, EventFields, ItemsResponse, Meta, Tab } from "./types";
+import type { Detail, EventFields, ItemFilters, ItemsResponse, Meta, Tab } from "./types";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
@@ -7,10 +7,24 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 export const api = {
   meta: () => request<Meta>("/api/meta"),
-  items: (tab: Tab, q: string) => request<ItemsResponse>(`/api/items?tab=${tab}&q=${encodeURIComponent(q)}&limit=100`),
+  items: (tab: Tab, filters: ItemFilters) => request<ItemsResponse>(`/api/items?${buildItemsQuery(tab, filters)}`),
   detail: (kind: string, id: number) => request<Detail>(`/api/items/${kind}/${id}`),
   save: (detail: Detail, body: { decision: string; target_event_id?: number | null; reason?: string; fields: EventFields }) =>
     request<{ status: "OK"; event_id: number; counts: Meta["counts"] }>(`/api/items/${detail.kind}/${detail.id}/save`, { method: "POST", body: JSON.stringify({ case_version: detail.case_version, ...body }) }),
   reject: (detail: Detail, reason?: string) => request<{ status: "OK"; counts: Meta["counts"] }>(`/api/items/${detail.kind}/${detail.id}/reject`, { method: "POST", body: JSON.stringify({ case_version: detail.case_version, reason }) }),
+  restore: (id: number) => request<{ status: "OK"; event_id: number; counts: Meta["counts"] }>(`/api/items/event/${id}/restore`, { method: "POST", body: "{}" }),
   publish: () => request<{ status: "OK"; active_events_count: number; geolocated_events_count: number; reconciliation_delta: number }>("/api/publish", { method: "POST", body: "{}" }),
 };
+
+export function buildItemsQuery(tab: Tab, filters: ItemFilters): string {
+  const params = new URLSearchParams({
+    tab,
+    q: filters.q,
+    region: filters.region,
+    event_type: filters.eventType,
+    geo_issue: filters.geoIssue ? "1" : "0",
+    limit: String(filters.limit),
+    offset: String(filters.offset),
+  });
+  return params.toString();
+}

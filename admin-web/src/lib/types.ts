@@ -25,9 +25,10 @@ export interface Meta {
 export interface ListItem {
   kind: ItemKind; id: number; status: string; event_type: string | null; event_subtype: string | null;
   region: string | null; city: string | null; event_date: string | null; published_at: string | null;
-  death_count: number | null; summary: string;
+  death_count: number | null; summary: string; location_precision?: string | null; has_coords?: boolean;
 }
-export interface ItemsResponse { tab: Tab; items: ListItem[] }
+export interface ItemsResponse { tab: Tab; items: ListItem[]; total: number; has_more: boolean }
+export interface ItemFilters { q: string; region: string; eventType: string; geoIssue: boolean; limit: number; offset: number }
 export interface Detail {
   kind: ItemKind; id: number; case_version?: number; status: string; telegram_message_id: number | null;
   published_at: string | null; clean_text: string; evidence_quotes: string[]; model_name: string | null;
