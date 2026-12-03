@@ -42,6 +42,7 @@ export const PRECISION_LABELS: Record<string, string> = {
   EXACT: "Date & heure exactes",
   DAY: "Jour exact",
   APPROX: "Date approximative",
+  PUBLICATION_DATE: "Date de publication (repli)",
   UNKNOWN: "Non précisé",
   NEIGHBORHOOD: "Quartier",
   CITY: "Ville",
@@ -284,7 +285,7 @@ export function eventsToCsv(events: WebEvent[]): string {
   return lines.join("\n") + "\n";
 }
 
-export function eventsToGeoJson(events: WebEvent[]): GeoJSON.FeatureCollection {
+export function eventsToGeoJson(events: WebEvent[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: "FeatureCollection",
     features: events
@@ -318,4 +319,80 @@ export function eventsToGeoJson(events: WebEvent[]): GeoJSON.FeatureCollection {
         },
       })),
   };
+}
+
+const TELEGRAM_USERNAME_RE = /^[A-Za-z0-9_]{5,32}$/;
+
+export function normalizeTelegramUsername(raw: string): string | null {
+  const cleaned = raw
+    .trim()
+    .replace(/^https?:\/\/t\.me\//i, "")
+    .replace(/^@+/, "")
+    .split("/")[0]
+    .trim();
+  return TELEGRAM_USERNAME_RE.test(cleaned) ? cleaned : null;
+}
+
+export function buildTelegramUrl(username: string | null, messageId: number): string | null {
+  if (!username || !TELEGRAM_USERNAME_RE.test(username) || !Number.isInteger(messageId) || messageId <= 0) {
+    return null;
+  }
+  return `https://t.me/${username}/${messageId}`;
+}
+
+export function withPublicationDateFallback(
+  events: WebEvent[],
+  mentionsByEvent: Record<string, Array<{ published_at: string | null }>>,
+): WebEvent[] {
+  return events.map((ev) => {
+    if (ev.event_date) return ev;
+    const mentions = mentionsByEvent[String(ev.event_id)] ?? [];
+    const earliest = mentions
+      .map((m) => (m.published_at ? m.published_at.slice(0, 10) : null))
+      .filter((d): d is string => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d)))
+      .sort()[0];
+    if (!earliest) return ev;
+    return {
+      ...ev,
+      event_date: earliest,
+      temporal_precision: "PUBLICATION_DATE",
+    };
+  });
+}
+
+/**
+ * Produit les points pour l'affichage carte en séparant visuellement en couronne
+ * déterministe les événements partageant exactement les mêmes coordonnées (ex. centroïde de ville),
+ * sans jamais modifier les coordonnées des exports CSV/GeoJSON.
+ */
+export function eventsToMapGeoJson(events: WebEvent[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  const base = eventsToGeoJson(events);
+  const groups = new Map<string, number[]>();
+  base.features.forEach((feat, idx) => {
+    const [lon, lat] = feat.geometry.coordinates;
+    const key = `${lon.toFixed(5)},${lat.toFixed(5)}`;
+    const list = groups.get(key) ?? [];
+    list.push(idx);
+    groups.set(key, list);
+  });
+
+  const features = base.features.map((feat) => ({
+    ...feat,
+    geometry: { ...feat.geometry, coordinates: [...feat.geometry.coordinates] as [number, number] },
+  }));
+
+  for (const indices of groups.values()) {
+    if (indices.length <= 1) continue;
+    const radius = 0.014;
+    indices.forEach((featIdx, pos) => {
+      const angle = (2 * Math.PI * pos) / indices.length - Math.PI / 2;
+      const [lon, lat] = features[featIdx].geometry.coordinates;
+      features[featIdx].geometry.coordinates = [
+        Number((lon + radius * Math.cos(angle)).toFixed(6)),
+        Number((lat + radius * Math.sin(angle)).toFixed(6)),
+      ];
+    });
+  }
+
+  return { type: "FeatureCollection" as const, features };
 }

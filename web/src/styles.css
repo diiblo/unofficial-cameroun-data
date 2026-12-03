@@ -313,3 +313,50 @@ select, input, .input-with-icon { border: 1px solid var(--line); border-radius: 
   border-color: var(--teal);
   background: var(--teal);
 }
+
+/* Saisie du pseudo public Telegram dans EventDrawer */
+.telegram-handle-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+}
+.telegram-handle-box label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.telegram-handle-row {
+  display: flex;
+  gap: 6px;
+}
+.telegram-handle-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+}
+.telegram-handle-row button {
+  padding: 7px 10px;
+  border: 1px solid var(--teal);
+  border-radius: 8px;
+  background: var(--teal);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.telegram-handle-error {
+  margin: 0;
+  color: #f87171;
+  font-size: 11px;
+}

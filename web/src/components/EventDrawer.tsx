@@ -1,7 +1,16 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, MapPin, Calendar, ShieldAlert, X } from "lucide-react";
-import { EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, PRECISION_LABELS, formatNullableCount } from "../lib/analytics";
+import {
+  EVENT_TYPE_COLORS,
+  EVENT_TYPE_LABELS,
+  PRECISION_LABELS,
+  buildTelegramUrl,
+  formatNullableCount,
+  normalizeTelegramUsername,
+} from "../lib/analytics";
 import type { WebEvent, WebMention } from "../types";
+
+const TELEGRAM_HANDLE_STORAGE_KEY = "cameroon-dataviz-telegram-channel";
 
 interface EventDrawerProps {
   event: WebEvent | null;
@@ -16,6 +25,31 @@ export function EventDrawer({
   publicChannelConfigured,
   onClose,
 }: EventDrawerProps) {
+  const [savedHandle, setSavedHandle] = useState<string | null>(() =>
+    normalizeTelegramUsername(localStorage.getItem(TELEGRAM_HANDLE_STORAGE_KEY) ?? ""),
+  );
+  const [handleInput, setHandleInput] = useState<string>(() => savedHandle ?? "");
+  const [handleError, setHandleError] = useState<string>("");
+
+  const saveHandle = () => {
+    const trimmed = handleInput.trim();
+    if (!trimmed) {
+      localStorage.removeItem(TELEGRAM_HANDLE_STORAGE_KEY);
+      setSavedHandle(null);
+      setHandleError("");
+      return;
+    }
+    const normalized = normalizeTelegramUsername(trimmed);
+    if (!normalized) {
+      setHandleError("Pseudo invalide (5 à 32 caractères : lettres, chiffres ou _).");
+      return;
+    }
+    localStorage.setItem(TELEGRAM_HANDLE_STORAGE_KEY, normalized);
+    setSavedHandle(normalized);
+    setHandleInput(normalized);
+    setHandleError("");
+  };
+
   useEffect(() => {
     if (!event) return;
     const closeOnEscape = (keyboardEvent: KeyboardEvent) => {
@@ -111,34 +145,62 @@ export function EventDrawer({
 
         <div className="drawer-section">
           <h3>Sources & publications d’origine ({event.active_mention_count} mention(s))</h3>
+          {!publicChannelConfigured && (
+            <div className="telegram-handle-box">
+              <label htmlFor="tg-channel-input">Pseudo public de la chaîne Telegram</label>
+              <div className="telegram-handle-row">
+                <input
+                  id="tg-channel-input"
+                  type="text"
+                  value={handleInput}
+                  onChange={(e) => {
+                    setHandleInput(e.target.value);
+                    if (handleError) setHandleError("");
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") saveHandle();
+                  }}
+                  placeholder="@nom_de_la_chaine"
+                />
+                <button type="button" onClick={saveHandle}>
+                  {savedHandle ? "Mettre à jour" : "Activer les liens"}
+                </button>
+              </div>
+              {handleError && <p className="telegram-handle-error">{handleError}</p>}
+              {savedHandle && !handleError && (
+                <p className="meta-sub">Liens activés vers t.me/{savedHandle}/…</p>
+              )}
+            </div>
+          )}
           {mentions.length === 0 ? (
             <p className="hint-text">Aucune mention détaillée jointe dans ce snapshot.</p>
           ) : (
             <ul className="mentions-list">
-              {mentions.map((m) => (
-                <li key={m.mention_id} className="mention-row">
-                  <div>
-                    <div className="mention-id">Publication Telegram #{m.telegram_message_id}</div>
-                    <div className="meta-sub">
-                      {m.published_at ? m.published_at.slice(0, 16).replace("T", " ") + " UTC" : "Date de publication inconnue"}
+              {mentions.map((m) => {
+                const resolvedUrl = m.source_url ?? buildTelegramUrl(savedHandle, m.telegram_message_id);
+                return (
+                  <li key={m.mention_id} className="mention-row">
+                    <div>
+                      <div className="mention-id">Publication Telegram #{m.telegram_message_id}</div>
+                      <div className="meta-sub">
+                        {m.published_at ? m.published_at.slice(0, 16).replace("T", " ") + " UTC" : "Date de publication inconnue"}
+                      </div>
                     </div>
-                  </div>
-                  {m.source_url ? (
-                    <a
-                      href={m.source_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="source-link"
-                    >
-                      Voir sur Telegram <ExternalLink size={14} />
-                    </a>
-                  ) : (
-                    <span className="meta-sub">
-                      {publicChannelConfigured ? "Lien indisponible" : "Définir TELEGRAM_PUBLIC_CHANNEL_USERNAME"}
-                    </span>
-                  )}
-                </li>
-              ))}
+                    {resolvedUrl ? (
+                      <a
+                        href={resolvedUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="source-link"
+                      >
+                        Voir sur Telegram <ExternalLink size={14} />
+                      </a>
+                    ) : (
+                      <span className="meta-sub">Entrez le @pseudo ci-dessus</span>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           <div className="pii-notice">

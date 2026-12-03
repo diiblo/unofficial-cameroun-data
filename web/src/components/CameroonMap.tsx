@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import cameroonRegions from "../data/cameroon_regions.json";
-import { EVENT_TYPE_COLORS, METRIC_LABELS, aggregateByField, eventsToGeoJson } from "../lib/analytics";
+import { EVENT_TYPE_COLORS, METRIC_LABELS, aggregateByField, eventsToMapGeoJson } from "../lib/analytics";
 import type { ImpactMetric, Theme, WebEvent } from "../types";
 
 interface CameroonMapProps {
@@ -60,7 +60,7 @@ export function CameroonMap({
     return { fc: { type: "FeatureCollection" as const, features }, maxVal };
   }, [events, metric, selectedRegion, selectedRegions]);
 
-  const pointsFc = useMemo(() => eventsToGeoJson(events), [events]);
+  const pointsFc = useMemo(() => eventsToMapGeoJson(events), [events]);
   const regionOnlyCount = events.length - pointsFc.features.length;
   const latestDataRef = useRef({ regionStats, pointsFc });
   latestDataRef.current = { regionStats, pointsFc };

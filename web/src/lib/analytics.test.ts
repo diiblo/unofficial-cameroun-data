@@ -4,14 +4,18 @@ import {
   DEFAULT_FILTERS,
   aggregateByField,
   buildComparisonGroups,
+  buildTelegramUrl,
   eventsToCsv,
   eventsToGeoJson,
+  eventsToMapGeoJson,
   filterEvents,
   formatKnownTotal,
   formatNullableCount,
   monthlySeries,
+  normalizeTelegramUsername,
   regionRanking,
   sumKnown,
+  withPublicationDateFallback,
 } from "./analytics";
 import type { WebEvent } from "../types";
 
@@ -93,5 +97,36 @@ describe("web analytics helpers", () => {
     expect(groups).toHaveLength(2);
     expect(groups[0].events.every((event) => event.event_type === "CRIME")).toBe(true);
     expect(formatKnownTotal(groups[0].stats.missing_count)).toBe("Non précisé");
+  });
+
+  it("falls back to earliest mention published_at when event_date is null", () => {
+    const undated = { ...events[0], event_id: 999, event_date: null, temporal_precision: "UNKNOWN" };
+    const result = withPublicationDateFallback([undated], {
+      "999": [{ published_at: "2023-08-22T17:07:00Z" }, { published_at: "2023-08-20T09:00:00Z" }],
+    });
+    expect(result[0].event_date).toBe("2023-08-20");
+    expect(result[0].temporal_precision).toBe("PUBLICATION_DATE");
+  });
+
+  it("separates co-located map points deterministically without altering raw GeoJSON exports", () => {
+    const colocated = [1, 2, 3].map((id) => ({
+      ...events[0],
+      event_id: id,
+      location_precision: "CITY",
+      latitude: 3.848,
+      longitude: 11.5021,
+    }));
+    const raw = eventsToGeoJson(colocated);
+    const mapFc = eventsToMapGeoJson(colocated);
+    expect(raw.features.every((f) => f.geometry.coordinates[0] === 11.5021)).toBe(true);
+    const uniqueCoords = new Set(mapFc.features.map((f) => f.geometry.coordinates.join(",")));
+    expect(uniqueCoords.size).toBe(3);
+  });
+
+  it("normalizes Telegram usernames and builds public message URLs safely", () => {
+    expect(normalizeTelegramUsername("@Mon_Canal_237")).toBe("Mon_Canal_237");
+    expect(normalizeTelegramUsername("https://t.me/mon_canal/12")).toBe("mon_canal");
+    expect(normalizeTelegramUsername("bad!handle")).toBeNull();
+    expect(buildTelegramUrl("Mon_Canal_237", 32)).toBe("https://t.me/Mon_Canal_237/32");
   });
 });

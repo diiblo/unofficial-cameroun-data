@@ -5,7 +5,7 @@ import { CameroonMap } from "./components/CameroonMap";
 import { EventDrawer } from "./components/EventDrawer";
 import { MethodologyModal } from "./components/MethodologyModal";
 import { WorkspacePanel, type PanelMode } from "./components/WorkspacePanel";
-import { DEFAULT_FILTERS, METRIC_LABELS, eventsToCsv, eventsToGeoJson, filterComparisonEvents, filterEvents } from "./lib/analytics";
+import { DEFAULT_FILTERS, METRIC_LABELS, eventsToCsv, eventsToGeoJson, filterComparisonEvents, filterEvents, withPublicationDateFallback } from "./lib/analytics";
 import type { ComparisonSelection, ImpactMetric, Theme, WebEvent, WebSnapshot } from "./types";
 
 const THEME_STORAGE_KEY = "cameroon-dataviz-theme";
@@ -51,12 +51,16 @@ export function App() {
     return () => { active = false; };
   }, []);
 
-  const filteredEvents = useMemo(() => filterEvents(snapshot.events, filters), [snapshot.events, filters]);
+  const normalizedEvents = useMemo(
+    () => withPublicationDateFallback(snapshot.events, snapshot.mentions_by_event),
+    [snapshot.events, snapshot.mentions_by_event],
+  );
+  const filteredEvents = useMemo(() => filterEvents(normalizedEvents, filters), [normalizedEvents, filters]);
   const mapEvents = useMemo(
     () => panelMode === "compare" && comparison.keys.length > 0
-      ? filterComparisonEvents(snapshot.events, comparison.dimension, comparison.keys)
+      ? filterComparisonEvents(normalizedEvents, comparison.dimension, comparison.keys)
       : filteredEvents,
-    [comparison, filteredEvents, panelMode, snapshot.events],
+    [comparison, filteredEvents, panelMode, normalizedEvents],
   );
   const selectedRegions = panelMode === "compare" && comparison.dimension === "region" ? comparison.keys : [];
 
@@ -97,7 +101,7 @@ export function App() {
               <button type="button" onClick={() => triggerDownload("telegram_data.geojson", JSON.stringify(eventsToGeoJson(mapEvents), null, 2), "application/geo+json")}><Download size={13} /> GeoJSON</button>
             </div>
           </div>
-          <WorkspacePanel allEvents={snapshot.events} events={filteredEvents} filters={filters} mentionsByEvent={snapshot.mentions_by_event} mode={panelMode} comparison={comparison} theme={theme} onModeChange={setPanelMode} onComparisonChange={setComparison} onFiltersChange={setFilters} onSelectEvent={setSelectedEvent} />
+          <WorkspacePanel allEvents={normalizedEvents} events={filteredEvents} filters={filters} mentionsByEvent={snapshot.mentions_by_event} mode={panelMode} comparison={comparison} theme={theme} onModeChange={setPanelMode} onComparisonChange={setComparison} onFiltersChange={setFilters} onSelectEvent={setSelectedEvent} />
         </>}
       </aside>
 
