@@ -7,28 +7,76 @@
     "republique du cameroun": "Cameroun"
   },
   "regions": {
-    "Adamaoua": ["adamaoua", "l'adamaoua", "region de l'adamaoua"],
-    "Centre": ["centre", "region du centre"],
-    "Est": ["est", "l'est", "region de l'est"],
-    "Extrême-Nord": ["extreme-nord", "extrême-nord", "l'extreme-nord", "l'extrême-nord", "extreme nord", "extrême nord"],
-    "Littoral": ["littoral", "region du littoral"],
-    "Nord": ["nord", "region du nord"],
-    "Nord-Ouest": ["nord-ouest", "nord ouest", "north-west", "northwest"],
-    "Ouest": ["ouest", "l'ouest", "region de l'ouest"],
-    "Sud": ["sud", "region du sud"],
-    "Sud-Ouest": ["sud-ouest", "sud ouest", "south-west", "southwest"]
+    "Adamaoua": [
+      "adamaoua",
+      "l'adamaoua",
+      "region de l'adamaoua"
+    ],
+    "Centre": [
+      "centre",
+      "region du centre"
+    ],
+    "Est": [
+      "est",
+      "l'est",
+      "region de l'est"
+    ],
+    "Extrême-Nord": [
+      "extreme-nord",
+      "extrême-nord",
+      "l'extreme-nord",
+      "l'extrême-nord",
+      "extreme nord",
+      "extrême nord"
+    ],
+    "Littoral": [
+      "littoral",
+      "region du littoral"
+    ],
+    "Nord": [
+      "nord",
+      "region du nord"
+    ],
+    "Nord-Ouest": [
+      "nord-ouest",
+      "nord ouest",
+      "north-west",
+      "northwest"
+    ],
+    "Ouest": [
+      "ouest",
+      "l'ouest",
+      "region de l'ouest"
+    ],
+    "Sud": [
+      "sud",
+      "region du sud"
+    ],
+    "Sud-Ouest": [
+      "sud-ouest",
+      "sud ouest",
+      "south-west",
+      "southwest"
+    ]
   },
   "cities": {
     "Yaoundé": {
-      "aliases": ["yaounde", "yaoundé", "yde"],
+      "aliases": [
+        "yaounde",
+        "yaoundé",
+        "yde"
+      ],
       "country": "Cameroun",
       "region": "Centre",
       "department": "Mfoundi",
-      "latitude": 3.8480,
+      "latitude": 3.848,
       "longitude": 11.5021
     },
     "Douala": {
-      "aliases": ["douala", "dla"],
+      "aliases": [
+        "douala",
+        "dla"
+      ],
       "country": "Cameroun",
       "region": "Littoral",
       "department": "Wouri",
@@ -36,7 +84,9 @@
       "longitude": 9.7679
     },
     "Bafoussam": {
-      "aliases": ["bafoussam"],
+      "aliases": [
+        "bafoussam"
+      ],
       "country": "Cameroun",
       "region": "Ouest",
       "department": "Mifi",
@@ -44,15 +94,19 @@
       "longitude": 10.4176
     },
     "Maroua": {
-      "aliases": ["maroua"],
+      "aliases": [
+        "maroua"
+      ],
       "country": "Cameroun",
       "region": "Extrême-Nord",
       "department": "Diamaré",
-      "latitude": 10.5910,
+      "latitude": 10.591,
       "longitude": 14.3159
     },
     "Garoua": {
-      "aliases": ["garoua"],
+      "aliases": [
+        "garoua"
+      ],
       "country": "Cameroun",
       "region": "Nord",
       "department": "Bénoué",
@@ -60,23 +114,31 @@
       "longitude": 13.3977
     },
     "Bamenda": {
-      "aliases": ["bamenda"],
+      "aliases": [
+        "bamenda"
+      ],
       "country": "Cameroun",
       "region": "Nord-Ouest",
       "department": "Mezam",
       "latitude": 5.9597,
-      "longitude": 10.1460
+      "longitude": 10.146
     },
     "Buea": {
-      "aliases": ["buea", "buéa"],
+      "aliases": [
+        "buea",
+        "buéa"
+      ],
       "country": "Cameroun",
       "region": "Sud-Ouest",
       "department": "Fako",
       "latitude": 4.1527,
-      "longitude": 9.2410
+      "longitude": 9.241
     },
     "Limbe": {
-      "aliases": ["limbe", "limbé"],
+      "aliases": [
+        "limbe",
+        "limbé"
+      ],
       "country": "Cameroun",
       "region": "Sud-Ouest",
       "department": "Fako",
@@ -84,7 +146,9 @@
       "longitude": 9.2149
     },
     "Kribi": {
-      "aliases": ["kribi"],
+      "aliases": [
+        "kribi"
+      ],
       "country": "Cameroun",
       "region": "Sud",
       "department": "Océan",
@@ -92,7 +156,9 @@
       "longitude": 9.9077
     },
     "Bertoua": {
-      "aliases": ["bertoua"],
+      "aliases": [
+        "bertoua"
+      ],
       "country": "Cameroun",
       "region": "Est",
       "department": "Lom-et-Djérem",
@@ -100,7 +166,10 @@
       "longitude": 13.6846
     },
     "Ngaoundéré": {
-      "aliases": ["ngaoundere", "ngaoundéré"],
+      "aliases": [
+        "ngaoundere",
+        "ngaoundéré"
+      ],
       "country": "Cameroun",
       "region": "Adamaoua",
       "department": "Vina",
@@ -108,15 +177,19 @@
       "longitude": 13.5847
     },
     "Ebolowa": {
-      "aliases": ["ebolowa"],
+      "aliases": [
+        "ebolowa"
+      ],
       "country": "Cameroun",
       "region": "Sud",
       "department": "Mvila",
-      "latitude": 2.9000,
-      "longitude": 11.1500
+      "latitude": 2.9,
+      "longitude": 11.15
     },
     "Mokolo": {
-      "aliases": ["mokolo"],
+      "aliases": [
+        "mokolo"
+      ],
       "country": "Cameroun",
       "region": "Extrême-Nord",
       "department": "Mayo-Tsanaga",
@@ -124,7 +197,9 @@
       "longitude": 13.8023
     },
     "Mora": {
-      "aliases": ["mora"],
+      "aliases": [
+        "mora"
+      ],
       "country": "Cameroun",
       "region": "Extrême-Nord",
       "department": "Mayo-Sava",
@@ -132,50 +207,2164 @@
       "longitude": 14.1401
     },
     "Kousséri": {
-      "aliases": ["kousseri", "kousséri"],
+      "aliases": [
+        "kousseri",
+        "kousséri"
+      ],
       "country": "Cameroun",
       "region": "Extrême-Nord",
       "department": "Logone-et-Chari",
       "latitude": 12.0769,
       "longitude": 15.0306
+    },
+    "Kumba": {
+      "aliases": [
+        "kumba",
+        "kumboj"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 4.6363,
+      "longitude": 9.4469
+    },
+    "Nkongsamba": {
+      "aliases": [
+        "nkongsamba",
+        "nkongsomba",
+        "nks"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.9547,
+      "longitude": 9.9404
+    },
+    "Foumban": {
+      "aliases": [
+        "feng ban",
+        "fom",
+        "foumbam",
+        "foumban",
+        "fumban"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.7266,
+      "longitude": 10.8986
+    },
+    "Kumbo": {
+      "aliases": [
+        "kumbo"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 6.2,
+      "longitude": 10.6667
+    },
+    "Edéa": {
+      "aliases": [
+        "adya",
+        "ai dai a",
+        "edea",
+        "edeja",
+        "edéa",
+        "ehdea"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 3.8,
+      "longitude": 10.1333
+    },
+    "Dschang": {
+      "aliases": [
+        "chang",
+        "dchang",
+        "djang",
+        "dsc",
+        "dschang",
+        "dzhang",
+        "jan",
+        "jangu",
+        "jiang zhen",
+        "tchang"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.444,
+      "longitude": 10.0533
+    },
+    "Tiko": {
+      "aliases": [
+        "tiko",
+        "tkc"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 4.075,
+      "longitude": 9.36
+    },
+    "Mbalmayo": {
+      "aliases": [
+        "mbal'majo",
+        "mbalmajo",
+        "mbalmayo"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 3.5167,
+      "longitude": 11.5
+    },
+    "Guider": {
+      "aliases": [
+        "gider",
+        "guidder",
+        "guider"
+      ],
+      "country": "Cameroun",
+      "region": "Nord",
+      "latitude": 9.9333,
+      "longitude": 13.9467
+    },
+    "Sangmélima": {
+      "aliases": [
+        "sangmelima",
+        "sangmelina",
+        "sangmélima"
+      ],
+      "country": "Cameroun",
+      "region": "Sud",
+      "latitude": 2.9333,
+      "longitude": 11.9833
+    },
+    "Melong": {
+      "aliases": [
+        "melong"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 5.1218,
+      "longitude": 9.9614
+    },
+    "Foumbot": {
+      "aliases": [
+        "foumbat",
+        "foumbot"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.508,
+      "longitude": 10.6325
+    },
+    "Bafia": {
+      "aliases": [
+        "bafia",
+        "bafia ngitakuba"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.75,
+      "longitude": 11.2333
+    },
+    "Mbouda": {
+      "aliases": [
+        "mbouda"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.6261,
+      "longitude": 10.2542
+    },
+    "Mutengene": {
+      "aliases": [
+        "mutengene"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 4.0913,
+      "longitude": 9.3144
+    },
+    "Meïganga": {
+      "aliases": [
+        "meiganda",
+        "meiganga",
+        "mejgange",
+        "meïganga"
+      ],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "latitude": 6.5167,
+      "longitude": 14.3
+    },
+    "Yagoua": {
+      "aliases": [
+        "gxx",
+        "jagua",
+        "yagoua",
+        "yagua"
+      ],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "latitude": 10.3411,
+      "longitude": 15.2329
+    },
+    "Loum": {
+      "aliases": [
+        "loum",
+        "lum"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.7182,
+      "longitude": 9.7351
+    },
+    "Bafang": {
+      "aliases": [
+        "bafang"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.157,
+      "longitude": 10.1771
+    },
+    "Batouri": {
+      "aliases": [
+        "batouri",
+        "baturi",
+        "our"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 4.4333,
+      "longitude": 14.3667
+    },
+    "Banyo": {
+      "aliases": [
+        "banjo",
+        "banyo"
+      ],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "latitude": 6.75,
+      "longitude": 11.8167
+    },
+    "Garoua Boulaï": {
+      "aliases": [
+        "garoua boulai",
+        "garoua boulaï"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 5.8833,
+      "longitude": 14.55
+    },
+    "Obala": {
+      "aliases": [
+        "obala"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.1667,
+      "longitude": 11.5333
+    },
+    "Oku": {
+      "aliases": [
+        "oku"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 6.25,
+      "longitude": 10.4333
+    },
+    "Mbanga": {
+      "aliases": [
+        "m'bange",
+        "mbanga"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.5016,
+      "longitude": 9.5671
+    },
+    "Muyuka": {
+      "aliases": [
+        "mouyouka",
+        "muyuka"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 4.2898,
+      "longitude": 9.4103
+    },
+    "Bangangté": {
+      "aliases": [
+        "bangangte",
+        "bangangté",
+        "bangante"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.1408,
+      "longitude": 10.5253
+    },
+    "Fundong": {
+      "aliases": [
+        "fundong"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "department": "Boyo",
+      "latitude": 6.28,
+      "longitude": 10.283
+    },
+    "Fontem": {
+      "aliases": [
+        "fontem"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 5.4685,
+      "longitude": 9.8818
+    },
+    "Wum": {
+      "aliases": [
+        "wum"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 6.3833,
+      "longitude": 10.0667
+    },
+    "Manjo": {
+      "aliases": [
+        "manjo"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.8428,
+      "longitude": 9.8217
+    },
+    "Ngaoundal": {
+      "aliases": [
+        "ngaoundal"
+      ],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "latitude": 6.5,
+      "longitude": 13.2667
+    },
+    "Ndop": {
+      "aliases": [
+        "bamunka",
+        "ndop",
+        "ramunka"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 5.9884,
+      "longitude": 10.4386
+    },
+    "Tibati": {
+      "aliases": [
+        "tibati"
+      ],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "latitude": 6.465,
+      "longitude": 12.6284
+    },
+    "Tchéboa": {
+      "aliases": [
+        "cheboa",
+        "tcheboa",
+        "tchéboa",
+        "tscheboa"
+      ],
+      "country": "Cameroun",
+      "region": "Nord",
+      "latitude": 9.0287,
+      "longitude": 13.1848
+    },
+    "Pitoa": {
+      "aliases": [
+        "piloa",
+        "pitoa",
+        "pitowa"
+      ],
+      "country": "Cameroun",
+      "region": "Nord",
+      "latitude": 9.3839,
+      "longitude": 13.5023
+    },
+    "Lagdo": {
+      "aliases": [
+        "lagdo"
+      ],
+      "country": "Cameroun",
+      "region": "Nord",
+      "latitude": 9.0583,
+      "longitude": 13.6661
+    },
+    "Yokadouma": {
+      "aliases": [
+        "yokadouma",
+        "youkadouma"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 3.5167,
+      "longitude": 15.05
+    },
+    "Kaélé": {
+      "aliases": [
+        "kaele",
+        "kaélé",
+        "kle"
+      ],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "latitude": 10.1092,
+      "longitude": 14.4508
+    },
+    "Bogo": {
+      "aliases": [
+        "bogo"
+      ],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "latitude": 10.7336,
+      "longitude": 14.6093
+    },
+    "Bandjoun": {
+      "aliases": [
+        "ban zu en",
+        "bandjoun"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.3757,
+      "longitude": 10.4133
+    },
+    "Figuil": {
+      "aliases": [
+        "figil",
+        "figuil"
+      ],
+      "country": "Cameroun",
+      "region": "Nord",
+      "latitude": 9.7557,
+      "longitude": 13.9647
+    },
+    "Magba": {
+      "aliases": [
+        "magba"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.95,
+      "longitude": 11.2167
+    },
+    "Akonolinga": {
+      "aliases": [
+        "akomolinga",
+        "akonolinga"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 3.7667,
+      "longitude": 12.25
+    },
+    "Mbandjok": {
+      "aliases": [
+        "mbandjock",
+        "mbandjok"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.45,
+      "longitude": 11.9
+    },
+    "Makak": {
+      "aliases": [
+        "maka",
+        "makak",
+        "mom-nug's"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 3.55,
+      "longitude": 11.0333
+    },
+    "Touboro": {
+      "aliases": [
+        "touboro"
+      ],
+      "country": "Cameroun",
+      "region": "Nord",
+      "latitude": 7.7708,
+      "longitude": 15.3568
+    },
+    "Nanga Eboko": {
+      "aliases": [
+        "nanga eboko"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.6833,
+      "longitude": 12.3667
+    },
+    "Eséka": {
+      "aliases": [
+        "eseka",
+        "eséka"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 3.65,
+      "longitude": 10.7667
+    },
+    "Nkoteng": {
+      "aliases": [
+        "nkoteng"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.5167,
+      "longitude": 12.0333
+    },
+    "Bali": {
+      "aliases": [
+        "bali",
+        "blc"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 5.8874,
+      "longitude": 10.0118
+    },
+    "Blangwa": {
+      "aliases": [
+        "blangoua",
+        "blangwa"
+      ],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "latitude": 12.7752,
+      "longitude": 14.5533
+    },
+    "Njombé": {
+      "aliases": [
+        "njombe",
+        "njombo",
+        "njombé",
+        "nyombe"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.5806,
+      "longitude": 9.6647
+    },
+    "Kekem": {
+      "aliases": [
+        "kekem"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.1569,
+      "longitude": 10.02
+    },
+    "Nkambe": {
+      "aliases": [
+        "nkambe"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 6.6333,
+      "longitude": 10.6667
+    },
+    "Bafut": {
+      "aliases": [
+        "bafut"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 6.0833,
+      "longitude": 10.1
+    },
+    "Ambam": {
+      "aliases": [
+        "ambam"
+      ],
+      "country": "Cameroun",
+      "region": "Sud",
+      "latitude": 2.3833,
+      "longitude": 11.2833
+    },
+    "Souza Gare": {
+      "aliases": [
+        "souza",
+        "souza gare"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.2344,
+      "longitude": 9.6164
+    },
+    "Bamusso": {
+      "aliases": [
+        "bamuso",
+        "bamusso"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 4.4591,
+      "longitude": 8.9027
+    },
+    "Guidiguis": {
+      "aliases": [
+        "gidigig",
+        "gidigis",
+        "guidiguis"
+      ],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "latitude": 10.1337,
+      "longitude": 14.7075
+    },
+    "Maga": {
+      "aliases": [
+        "maga"
+      ],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "latitude": 10.8434,
+      "longitude": 14.9396
+    },
+    "Abong Mbang": {
+      "aliases": [
+        "abong mbang"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 3.9833,
+      "longitude": 13.1833
+    },
+    "Tombel": {
+      "aliases": [
+        "tombel"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 4.7466,
+      "longitude": 9.6705
+    },
+    "Bélabo": {
+      "aliases": [
+        "belabo",
+        "bélabo"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 4.9333,
+      "longitude": 13.3
+    },
+    "Okoa": {
+      "aliases": [
+        "okoa",
+        "scho",
+        "soa"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 3.9833,
+      "longitude": 11.6
+    },
+    "Ekondo Titi": {
+      "aliases": [
+        "ekondo titi",
+        "ekoundon titi",
+        "ekundu-titi"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 4.603,
+      "longitude": 9.0404
+    },
+    "Tcholliré": {
+      "aliases": [
+        "cholire",
+        "chollire",
+        "djolere",
+        "jolere",
+        "tcholere",
+        "tcholire",
+        "tchollire",
+        "tcholliré",
+        "tscholere"
+      ],
+      "country": "Cameroun",
+      "region": "Nord",
+      "latitude": 8.4022,
+      "longitude": 14.1698
+    },
+    "Lolodorf": {
+      "aliases": [
+        "lelodorf",
+        "lolodorf",
+        "lolodrof"
+      ],
+      "country": "Cameroun",
+      "region": "Sud",
+      "latitude": 3.2333,
+      "longitude": 10.7333
+    },
+    "Penja": {
+      "aliases": [
+        "penja"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.6391,
+      "longitude": 9.6799
+    },
+    "Mamfe": {
+      "aliases": [
+        "mamfe",
+        "mmf"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 5.7513,
+      "longitude": 9.3137
+    },
+    "Dizangué": {
+      "aliases": [
+        "dizangue",
+        "dizangué",
+        "dizanque"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 3.7667,
+      "longitude": 9.9833
+    },
+    "Tonga": {
+      "aliases": [
+        "lagosdorf",
+        "tonga",
+        "tonga's"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 4.9667,
+      "longitude": 10.7
+    },
+    "Bazou": {
+      "aliases": [
+        "bazou"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.06,
+      "longitude": 10.4675
+    },
+    "Mundemba": {
+      "aliases": [
+        "mundemba",
+        "mundenba",
+        "ndian"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 4.9479,
+      "longitude": 8.8724
+    },
+    "Bétaré Oya": {
+      "aliases": [
+        "betare",
+        "betare oya",
+        "betaye-oya",
+        "bétaré oya"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 5.6,
+      "longitude": 14.0833
+    },
+    "Rey Bouba": {
+      "aliases": [
+        "rei buba",
+        "rei-bouba",
+        "rey bouba"
+      ],
+      "country": "Cameroun",
+      "region": "Nord",
+      "latitude": 8.6724,
+      "longitude": 14.1786
+    },
+    "Oshie": {
+      "aliases": [
+        "oshie"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 6.1273,
+      "longitude": 9.8681
+    },
+    "Mindif": {
+      "aliases": [
+        "mendif",
+        "mindif"
+      ],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "latitude": 10.3981,
+      "longitude": 14.4363
+    },
+    "Babanki": {
+      "aliases": [
+        "babanki",
+        "big babanki"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 6.1167,
+      "longitude": 10.25
+    },
+    "Mbengwi": {
+      "aliases": [
+        "mbengwi"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 6.0167,
+      "longitude": 10.0
+    },
+    "Akom II": {
+      "aliases": [
+        "akom",
+        "akom ii"
+      ],
+      "country": "Cameroun",
+      "region": "Sud",
+      "latitude": 2.7833,
+      "longitude": 10.5667
+    },
+    "Batibo": {
+      "aliases": [
+        "batibo"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 5.8358,
+      "longitude": 9.8553
+    },
+    "Belo": {
+      "aliases": [
+        "bello",
+        "belo"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "department": "Boyo",
+      "latitude": 6.175,
+      "longitude": 10.346
+    },
+    "Olamzé": {
+      "aliases": [
+        "olamze",
+        "olamzé"
+      ],
+      "country": "Cameroun",
+      "region": "Sud",
+      "latitude": 2.2167,
+      "longitude": 11.0833
+    },
+    "Dimako": {
+      "aliases": [
+        "dimako"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 4.3833,
+      "longitude": 13.5667
+    },
+    "Ndikiniméki": {
+      "aliases": [
+        "ndikinemeki",
+        "ndikinimeki",
+        "ndikiniméki"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.7667,
+      "longitude": 10.8333
+    },
+    "Njinikom": {
+      "aliases": [
+        "njinikom",
+        "njnikom"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 6.2333,
+      "longitude": 10.2833
+    },
+    "Bonabéri": {
+      "aliases": [
+        "bonabeerie",
+        "bonaberi",
+        "bonabéri",
+        "boniberi",
+        "bouaberi"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.0714,
+      "longitude": 9.6818
+    },
+    "Kontcha": {
+      "aliases": [
+        "koncha",
+        "kontcha",
+        "kontscha"
+      ],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "latitude": 7.9667,
+      "longitude": 12.2333
+    },
+    "Bansoa": {
+      "aliases": [
+        "bansoa"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.4484,
+      "longitude": 10.3135
+    },
+    "Ngou": {
+      "aliases": [
+        "bangou",
+        "banjou",
+        "ngou"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.1969,
+      "longitude": 10.3859
+    },
+    "Yabassi": {
+      "aliases": [
+        "jabassi",
+        "yabasi",
+        "yabassi",
+        "yabazi"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.457,
+      "longitude": 9.9682
+    },
+    "Bekondo": {
+      "aliases": [
+        "bekondo",
+        "boa bekondo"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 4.6819,
+      "longitude": 9.3214
+    },
+    "Makary": {
+      "aliases": [
+        "mafate",
+        "mafete",
+        "makari",
+        "makary"
+      ],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "latitude": 12.5754,
+      "longitude": 14.4548
+    },
+    "Bélel": {
+      "aliases": [
+        "belel",
+        "bélel"
+      ],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "latitude": 7.05,
+      "longitude": 14.4333
+    },
+    "Bamendjou": {
+      "aliases": [
+        "bamendjou"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.3899,
+      "longitude": 10.3301
+    },
+    "Ngambé": {
+      "aliases": [
+        "babimbi",
+        "ngambe",
+        "ngambé",
+        "nganbe"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "department": "Sanaga-Maritime",
+      "latitude": 4.2334,
+      "longitude": 10.6153
+    },
+    "Ntui": {
+      "aliases": [
+        "n'dui",
+        "ntui",
+        "ntwi"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.45,
+      "longitude": 11.6333
+    },
+    "Mme-Bafumen": {
+      "aliases": [
+        "mme",
+        "mme bafumen",
+        "mme-bafumen"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 6.3333,
+      "longitude": 10.2333
+    },
+    "Bana": {
+      "aliases": [
+        "bana"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.1466,
+      "longitude": 10.2754
+    },
+    "Bankim": {
+      "aliases": [
+        "bamkim",
+        "bamkin",
+        "bankim",
+        "bankin",
+        "kimi",
+        "nga's"
+      ],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "latitude": 6.083,
+      "longitude": 11.4905
+    },
+    "Poli": {
+      "aliases": [
+        "poli"
+      ],
+      "country": "Cameroun",
+      "region": "Nord",
+      "latitude": 8.4756,
+      "longitude": 13.241
+    },
+    "Saa": {
+      "aliases": [
+        "saa"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.3667,
+      "longitude": 11.45
+    },
+    "Doumé": {
+      "aliases": [
+        "doume",
+        "doumé",
+        "dume",
+        "dume-station"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 4.2333,
+      "longitude": 13.45
+    },
+    "Ndom": {
+      "aliases": [
+        "ndom"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.4978,
+      "longitude": 9.5628
+    },
+    "Nguti": {
+      "aliases": [
+        "nguti"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 5.3299,
+      "longitude": 9.4185
+    },
+    "Okola": {
+      "aliases": [
+        "okola"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.0167,
+      "longitude": 11.3833
+    },
+    "Jakiri": {
+      "aliases": [
+        "jakiri"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "latitude": 6.1,
+      "longitude": 10.65
+    },
+    "Yoko": {
+      "aliases": [
+        "joko",
+        "yoko"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 5.5333,
+      "longitude": 12.3167
+    },
+    "Ndelele": {
+      "aliases": [
+        "alte fakt delele",
+        "delele",
+        "ndelele",
+        "vieux-delele"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 4.0407,
+      "longitude": 14.925
+    },
+    "Minta": {
+      "aliases": [
+        "minta"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.5833,
+      "longitude": 12.8
+    },
+    "Djohong": {
+      "aliases": [
+        "djohong",
+        "doumba"
+      ],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "latitude": 6.8333,
+      "longitude": 14.7
+    },
+    "Dibombari": {
+      "aliases": [
+        "dibombari"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.1787,
+      "longitude": 9.6561
+    },
+    "Tignère": {
+      "aliases": [
+        "tignere",
+        "tignère",
+        "tingere",
+        "tinguere"
+      ],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "latitude": 7.3667,
+      "longitude": 12.65
+    },
+    "Ngomedzap": {
+      "aliases": [
+        "ngomedzap"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 3.25,
+      "longitude": 11.2
+    },
+    "Akono": {
+      "aliases": [
+        "akono"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 3.5,
+      "longitude": 11.3333
+    },
+    "Essé": {
+      "aliases": [
+        "esse",
+        "essé"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.1,
+      "longitude": 11.9
+    },
+    "Koza": {
+      "aliases": [
+        "koza"
+      ],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "latitude": 10.8685,
+      "longitude": 13.882
+    },
+    "Mbankomo": {
+      "aliases": [
+        "mbankomo"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 3.7833,
+      "longitude": 11.3833
+    },
+    "Ngoro": {
+      "aliases": [
+        "janjo",
+        "ngoro",
+        "ngorro"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.95,
+      "longitude": 11.3833
+    },
+    "Diang": {
+      "aliases": [
+        "diang"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 4.25,
+      "longitude": 10.0167
+    },
+    "Somié": {
+      "aliases": [
+        "ndeba",
+        "somie",
+        "somié",
+        "tchokmon"
+      ],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "latitude": 6.4584,
+      "longitude": 11.433
+    },
+    "Mvangué": {
+      "aliases": [
+        "mvangue",
+        "mvangué"
+      ],
+      "country": "Cameroun",
+      "region": "Sud",
+      "latitude": 2.9667,
+      "longitude": 11.5167
+    },
+    "Ombésa": {
+      "aliases": [
+        "ombesa",
+        "ombessa",
+        "ombésa"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.6,
+      "longitude": 11.25
+    },
+    "Mouanko": {
+      "aliases": [
+        "mouangko",
+        "mouanko",
+        "muankoo"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 3.6397,
+      "longitude": 9.7769
+    },
+    "Évodoula": {
+      "aliases": [
+        "evodoula",
+        "évodoula"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "department": "Lékié",
+      "latitude": 4.093,
+      "longitude": 11.198
+    },
+    "Mbang": {
+      "aliases": [
+        "mbang"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 4.5833,
+      "longitude": 13.3333
+    },
+    "Mofako Balue": {
+      "aliases": [
+        "mafako",
+        "mofako",
+        "mofako balue"
+      ],
+      "country": "Cameroun",
+      "region": "Sud-Ouest",
+      "latitude": 4.8541,
+      "longitude": 9.2546
+    },
+    "Maan": {
+      "aliases": [
+        "maan"
+      ],
+      "country": "Cameroun",
+      "region": "Sud",
+      "latitude": 2.35,
+      "longitude": 10.6167
+    },
+    "Abong Doum": {
+      "aliases": [
+        "abong doum"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 3.9833,
+      "longitude": 13.15
+    },
+    "Baham": {
+      "aliases": [
+        "baham"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.3301,
+      "longitude": 10.3706
+    },
+    "Batcham": {
+      "aliases": [
+        "batcham"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.5452,
+      "longitude": 10.2249
+    },
+    "Campo": {
+      "aliases": [
+        "campo",
+        "campo aka",
+        "kampo"
+      ],
+      "country": "Cameroun",
+      "region": "Sud",
+      "latitude": 2.3779,
+      "longitude": 9.8279
+    },
+    "Djoum": {
+      "aliases": [
+        "djoum",
+        "edu-nkono's",
+        "njum"
+      ],
+      "country": "Cameroun",
+      "region": "Sud",
+      "latitude": 2.6667,
+      "longitude": 12.6667
+    },
+    "Galim": {
+      "aliases": [
+        "galim",
+        "golim"
+      ],
+      "country": "Cameroun",
+      "region": "Adamaoua",
+      "latitude": 7.1,
+      "longitude": 12.4833
+    },
+    "Kye Ossi": {
+      "aliases": [
+        "kye ossi"
+      ],
+      "country": "Cameroun",
+      "region": "Sud",
+      "latitude": 2.1738,
+      "longitude": 11.337
+    },
+    "Lomié": {
+      "aliases": [
+        "lomie",
+        "lomié"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 3.1667,
+      "longitude": 13.6167
+    },
+    "Mfou": {
+      "aliases": [
+        "mfou"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 3.9667,
+      "longitude": 11.9333
+    },
+    "Mindourou": {
+      "aliases": [
+        "mindourou"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 4.1214,
+      "longitude": 14.5742
+    },
+    "Monatélé": {
+      "aliases": [
+        "monatele",
+        "monatélé"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "latitude": 4.2667,
+      "longitude": 11.2
+    },
+    "Ngoumou": {
+      "aliases": [
+        "ngoumou"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "latitude": 4.2,
+      "longitude": 12.9167
+    },
+    "Pouma": {
+      "aliases": [
+        "pouma"
+      ],
+      "country": "Cameroun",
+      "region": "Littoral",
+      "latitude": 3.85,
+      "longitude": 10.5167
+    },
+    "Santchou": {
+      "aliases": [
+        "santchou"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "latitude": 5.2794,
+      "longitude": 9.9787
+    },
+    "Waza": {
+      "aliases": [
+        "waza",
+        "waza lareski"
+      ],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "latitude": 11.3988,
+      "longitude": 14.5707
+    },
+    "Zoétélé": {
+      "aliases": [
+        "zoatele",
+        "zoetele",
+        "zoétélé"
+      ],
+      "country": "Cameroun",
+      "region": "Sud",
+      "latitude": 3.25,
+      "longitude": 11.8833
     }
   },
   "neighborhoods": {
     "Santa Barbara": {
-      "aliases": ["santa barbara"],
+      "aliases": [
+        "santa barbara"
+      ],
       "city": "Yaoundé",
       "latitude": 3.8925,
       "longitude": 11.5314
     },
     "Bastos": {
-      "aliases": ["bastos"],
+      "aliases": [
+        "bastos"
+      ],
       "city": "Yaoundé",
       "latitude": 3.8889,
       "longitude": 11.5117
     },
     "Biyem-Assi": {
-      "aliases": ["biyem-assi", "biyem assi"],
+      "aliases": [
+        "biyem-assi",
+        "biyem assi"
+      ],
       "city": "Yaoundé",
       "latitude": 3.8347,
       "longitude": 11.4842
     },
     "Makepe Missoke": {
-      "aliases": ["makepe missoke", "makepe missokè", "makepe"],
+      "aliases": [
+        "makepe missoke",
+        "makepe missokè",
+        "makepe"
+      ],
       "city": "Douala",
       "latitude": 4.0694,
       "longitude": 9.7547
     },
     "Bonabéri": {
-      "aliases": ["bonaberi", "bonabéri"],
+      "aliases": [
+        "bonaberi",
+        "bonabéri"
+      ],
       "city": "Douala",
       "latitude": 4.0769,
       "longitude": 9.6808
     },
     "Akwa": {
-      "aliases": ["akwa"],
+      "aliases": [
+        "akwa"
+      ],
       "city": "Douala",
       "latitude": 4.0531,
       "longitude": 9.7042
+    },
+    "Nlongkak": {
+      "aliases": [
+        "nlongkak"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8833,
+      "longitude": 11.5167
+    },
+    "Mvan": {
+      "aliases": [
+        "mvan"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8167,
+      "longitude": 11.5167
+    },
+    "Nsam": {
+      "aliases": [
+        "nsam"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8333,
+      "longitude": 11.5167
+    },
+    "Briqueterie": {
+      "aliases": [
+        "briqueterie",
+        "la briqueterie"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8764,
+      "longitude": 11.5117
+    },
+    "Tsinga": {
+      "aliases": [
+        "tsinga"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8894,
+      "longitude": 11.4986
+    },
+    "Mvog-Mbi": {
+      "aliases": [
+        "mvog mbi",
+        "mvog-mbi"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8542,
+      "longitude": 11.5228
+    },
+    "Mvog-Ada": {
+      "aliases": [
+        "mvog ada",
+        "mvog-ada"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8689,
+      "longitude": 11.5311
+    },
+    "Essos": {
+      "aliases": [
+        "essos"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8736,
+      "longitude": 11.5431
+    },
+    "Kondengui": {
+      "aliases": [
+        "kondengui"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8586,
+      "longitude": 11.5439
+    },
+    "Odza": {
+      "aliases": [
+        "odza"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8025,
+      "longitude": 11.5419
+    },
+    "Ekounou": {
+      "aliases": [
+        "ekounou"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8414,
+      "longitude": 11.5397
+    },
+    "Emombo": {
+      "aliases": [
+        "emombo"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8542,
+      "longitude": 11.5533
+    },
+    "Emana": {
+      "aliases": [
+        "emana"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.9289,
+      "longitude": 11.5172
+    },
+    "Etoudi": {
+      "aliases": [
+        "etoudi"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.9139,
+      "longitude": 11.5194
+    },
+    "Olembé": {
+      "aliases": [
+        "olembe",
+        "olembé"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.9508,
+      "longitude": 11.5408
+    },
+    "Messassi": {
+      "aliases": [
+        "messassi"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.9389,
+      "longitude": 11.5228
+    },
+    "Mendong": {
+      "aliases": [
+        "mendong"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8364,
+      "longitude": 11.4664
+    },
+    "Simbock": {
+      "aliases": [
+        "simbock"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8139,
+      "longitude": 11.4714
+    },
+    "Nkolbisson": {
+      "aliases": [
+        "nkolbisson"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8711,
+      "longitude": 11.4567
+    },
+    "Oyom-Abang": {
+      "aliases": [
+        "oyom abang",
+        "oyom-abang"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8833,
+      "longitude": 11.4733
+    },
+    "Ngousso": {
+      "aliases": [
+        "ngousso"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8981,
+      "longitude": 11.5439
+    },
+    "Mimboman": {
+      "aliases": [
+        "mimboman"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8778,
+      "longitude": 11.5639
+    },
+    "Nkoldongo": {
+      "aliases": [
+        "nkoldongo"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8617,
+      "longitude": 11.5378
+    },
+    "Damas": {
+      "aliases": [
+        "damas"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8286,
+      "longitude": 11.4981
+    },
+    "Obili": {
+      "aliases": [
+        "obili"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8544,
+      "longitude": 11.4917
+    },
+    "Ngoa-Ekellé": {
+      "aliases": [
+        "ngoa ekelle",
+        "ngoa-ekelle",
+        "ngoa-ekellé"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8569,
+      "longitude": 11.5008
+    },
+    "Elig-Essono": {
+      "aliases": [
+        "elig essono",
+        "elig-essono"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8781,
+      "longitude": 11.5208
+    },
+    "Elig-Edzoa": {
+      "aliases": [
+        "elig edzoa",
+        "elig-edzoa"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8869,
+      "longitude": 11.5278
+    },
+    "Cité Verte": {
+      "aliases": [
+        "cite verte",
+        "cité verte"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8806,
+      "longitude": 11.4944
+    },
+    "Messa": {
+      "aliases": [
+        "messa"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8722,
+      "longitude": 11.5028
+    },
+    "Ahala": {
+      "aliases": [
+        "ahala"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8022,
+      "longitude": 11.4989
+    },
+    "Etoug-Ebé": {
+      "aliases": [
+        "etoug ebe",
+        "etoug-ebe",
+        "etoug-ebé"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8511,
+      "longitude": 11.4744
+    },
+    "Omnisports": {
+      "aliases": [
+        "mfandena",
+        "omnisports"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8856,
+      "longitude": 11.5394
+    },
+    "Bonanjo": {
+      "aliases": [
+        "bonanjo"
+      ],
+      "city": "Douala",
+      "latitude": 4.0439,
+      "longitude": 9.6878
+    },
+    "Bonapriso": {
+      "aliases": [
+        "bonapriso"
+      ],
+      "city": "Douala",
+      "latitude": 4.0278,
+      "longitude": 9.6972
+    },
+    "Deïdo": {
+      "aliases": [
+        "deido",
+        "deïdo"
+      ],
+      "city": "Douala",
+      "latitude": 4.0642,
+      "longitude": 9.7086
+    },
+    "New-Bell": {
+      "aliases": [
+        "new bell",
+        "new-bell",
+        "newbell"
+      ],
+      "city": "Douala",
+      "latitude": 4.0369,
+      "longitude": 9.7114
+    },
+    "Bépanda": {
+      "aliases": [
+        "bepanda",
+        "bépanda"
+      ],
+      "city": "Douala",
+      "latitude": 4.0594,
+      "longitude": 9.7267
+    },
+    "Ndokoti": {
+      "aliases": [
+        "ndokoti",
+        "ndokotti"
+      ],
+      "city": "Douala",
+      "latitude": 4.0456,
+      "longitude": 9.7444
+    },
+    "Logbaba": {
+      "aliases": [
+        "logbaba"
+      ],
+      "city": "Douala",
+      "latitude": 4.0389,
+      "longitude": 9.7603
+    },
+    "Logpom": {
+      "aliases": [
+        "logpom"
+      ],
+      "city": "Douala",
+      "latitude": 4.0869,
+      "longitude": 9.7586
+    },
+    "Kotto": {
+      "aliases": [
+        "kotto"
+      ],
+      "city": "Douala",
+      "latitude": 4.0972,
+      "longitude": 9.7494
+    },
+    "Bonamoussadi": {
+      "aliases": [
+        "bonamoussadi"
+      ],
+      "city": "Douala",
+      "latitude": 4.0889,
+      "longitude": 9.7367
+    },
+    "Ndogbong": {
+      "aliases": [
+        "ndogbong"
+      ],
+      "city": "Douala",
+      "latitude": 4.0558,
+      "longitude": 9.7519
+    },
+    "Ndogpassi": {
+      "aliases": [
+        "ndogpassi"
+      ],
+      "city": "Douala",
+      "latitude": 4.0178,
+      "longitude": 9.7694
+    },
+    "Nyalla": {
+      "aliases": [
+        "nyalla"
+      ],
+      "city": "Douala",
+      "latitude": 4.0222,
+      "longitude": 9.7822
+    },
+    "Yassa": {
+      "aliases": [
+        "yassa"
+      ],
+      "city": "Douala",
+      "latitude": 3.9986,
+      "longitude": 9.8117
+    },
+    "Bali": {
+      "aliases": [
+        "bali",
+        "bali douala"
+      ],
+      "city": "Douala",
+      "latitude": 4.0392,
+      "longitude": 9.6992
+    },
+    "Koumassi": {
+      "aliases": [
+        "koumassi"
+      ],
+      "city": "Douala",
+      "latitude": 4.0417,
+      "longitude": 9.7044
+    },
+    "Cité des Palmiers": {
+      "aliases": [
+        "cite des palmiers",
+        "cité des palmiers"
+      ],
+      "city": "Douala",
+      "latitude": 4.0494,
+      "longitude": 9.7669
+    },
+    "Cité SIC": {
+      "aliases": [
+        "cite sic",
+        "cité sic"
+      ],
+      "city": "Douala",
+      "latitude": 4.0528,
+      "longitude": 9.7358
+    },
+    "Bassa": {
+      "aliases": [
+        "bassa",
+        "zone industrielle bassa"
+      ],
+      "city": "Douala",
+      "latitude": 4.0333,
+      "longitude": 9.7436
+    },
+    "Mabanda": {
+      "aliases": [
+        "mabanda"
+      ],
+      "city": "Douala",
+      "latitude": 4.0819,
+      "longitude": 9.6606
+    },
+    "Sodiko": {
+      "aliases": [
+        "sodiko"
+      ],
+      "city": "Douala",
+      "latitude": 4.0883,
+      "longitude": 9.6714
+    },
+    "Mboppi": {
+      "aliases": [
+        "mboppi"
+      ],
+      "city": "Douala",
+      "latitude": 4.0489,
+      "longitude": 9.7131
+    },
+    "Bessengué": {
+      "aliases": [
+        "bessengue",
+        "bessengué"
+      ],
+      "city": "Douala",
+      "latitude": 4.0558,
+      "longitude": 9.7081
+    },
+    "PK8": {
+      "aliases": [
+        "pk 8",
+        "pk8"
+      ],
+      "city": "Douala",
+      "latitude": 4.0569,
+      "longitude": 9.7625
+    },
+    "PK10": {
+      "aliases": [
+        "pk 10",
+        "pk10"
+      ],
+      "city": "Douala",
+      "latitude": 4.0681,
+      "longitude": 9.775
+    },
+    "PK12": {
+      "aliases": [
+        "pk 12",
+        "pk12"
+      ],
+      "city": "Douala",
+      "latitude": 4.0806,
+      "longitude": 9.7897
+    },
+    "PK14": {
+      "aliases": [
+        "pk 14",
+        "pk14"
+      ],
+      "city": "Douala",
+      "latitude": 4.0931,
+      "longitude": 9.8056
+    },
+    "Nkwen": {
+      "aliases": [
+        "nkwen"
+      ],
+      "city": "Bamenda",
+      "latitude": 5.9733,
+      "longitude": 10.1717
+    },
+    "Mankon": {
+      "aliases": [
+        "mankon"
+      ],
+      "city": "Bamenda",
+      "latitude": 5.9614,
+      "longitude": 10.1408
+    },
+    "Mile 4 Nkwen": {
+      "aliases": [
+        "mile 4",
+        "mile 4 nkwen"
+      ],
+      "city": "Bamenda",
+      "latitude": 5.9844,
+      "longitude": 10.1842
+    },
+    "Molyko": {
+      "aliases": [
+        "molyko"
+      ],
+      "city": "Buea",
+      "latitude": 4.1558,
+      "longitude": 9.2931
+    },
+    "Muea": {
+      "aliases": [
+        "muea"
+      ],
+      "city": "Buea",
+      "latitude": 4.1722,
+      "longitude": 9.3106
+    },
+    "Tamdja": {
+      "aliases": [
+        "tamdja"
+      ],
+      "city": "Bafoussam",
+      "latitude": 5.4756,
+      "longitude": 10.4208
+    },
+    "Djeleng": {
+      "aliases": [
+        "djeleng"
+      ],
+      "city": "Bafoussam",
+      "latitude": 5.4833,
+      "longitude": 10.4167
+    },
+    "Domayo": {
+      "aliases": [
+        "domayo"
+      ],
+      "city": "Maroua",
+      "latitude": 10.5858,
+      "longitude": 14.3247
+    },
+    "Pitoaré": {
+      "aliases": [
+        "pitoare",
+        "pitoaré"
+      ],
+      "city": "Maroua",
+      "latitude": 10.6019,
+      "longitude": 14.3214
+    },
+    "Roumdé Adjia": {
+      "aliases": [
+        "roumde adjia",
+        "roumdé adjia"
+      ],
+      "city": "Garoua",
+      "latitude": 9.3194,
+      "longitude": 13.3892
+    },
+    "Yelwa": {
+      "aliases": [
+        "yelwa"
+      ],
+      "city": "Garoua",
+      "latitude": 9.3067,
+      "longitude": 13.3944
+    },
+    "Mokolo Elobi": {
+      "aliases": [
+        "mokolo bertoua",
+        "mokolo elobi"
+      ],
+      "city": "Bertoua",
+      "latitude": 4.5811,
+      "longitude": 13.6819
+    },
+    "Kano": {
+      "aliases": [
+        "kano",
+        "kano bertoua"
+      ],
+      "city": "Bertoua",
+      "latitude": 4.5733,
+      "longitude": 13.6911
     }
-  }
+  },
+  "source": "GeoNames CM.txt (CC BY 4.0) + curated Cameroon neighborhoods"
 }

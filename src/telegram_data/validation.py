@@ -370,6 +370,17 @@ def normalize_event_location(
         elif folded_city in neighborhood_lookup and not neighborhood_raw:
             neighborhood_raw = city_raw
             city_raw = None
+        elif "," in city_raw:
+            # Ex. "Yaoundé, Santa Barbara" ou "Bamegong, Bamboutos" : sépare ville et quartier/département
+            for part in (p.strip() for p in city_raw.split(",") if p.strip()):
+                f_part = _fold_key(part)
+                if resolved_city is None and f_part in city_lookup:
+                    resolved_city, city_meta = city_lookup[f_part]
+                elif not neighborhood_raw and f_part in neighborhood_lookup:
+                    neighborhood_raw = part
+            if resolved_city is None and not neighborhood_raw:
+                resolved_city = city_raw.strip()
+                flags.append("UNREGISTERED_CITY")
         else:
             resolved_city = city_raw.strip()
             flags.append("UNREGISTERED_CITY")

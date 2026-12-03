@@ -110,6 +110,18 @@ class ValidationUnitTests(unittest.TestCase):
         self.assertEqual(res_unknown.locality, "Carrefour Nord")
         self.assertIsNone(res_unknown.latitude)
 
+        # 6. Référentiel enrichi GeoNames Cameroun + séparation composite "Ville, Quartier"
+        res_comp = validation.normalize_event_location({**base_loc, "city_raw": "Yaoundé, Santa Barbara"})
+        self.assertEqual((res_comp.region, res_comp.city, res_comp.neighborhood, res_comp.location_precision),
+                         ("Centre", "Yaoundé", "Santa Barbara", "NEIGHBORHOOD"))
+        self.assertIsNotNone(res_comp.latitude)
+
+        for raw_city, exp_reg in (("Foumbot", "Ouest"), ("Dimako", "Est"), ("Donenkeng", "Centre"), ("Bamegong, Bamboutos", "Ouest")):
+            r = validation.normalize_event_location({**base_loc, "city_raw": raw_city})
+            self.assertEqual(r.region, exp_reg, msg=raw_city)
+            self.assertEqual(r.location_precision, "CITY", msg=raw_city)
+            self.assertIsNotNone(r.latitude, msg=raw_city)
+
     def test_validate_and_normalize_candidate_routes_auto_review_and_rejected(self):
         pub = datetime(2026, 1, 10, 12, 0, 0, tzinfo=timezone.utc)
         text = "Un grave accident de la route à Yaoundé ce matin a fait 2 morts et plusieurs blessés, environ 10 déplacés."
