@@ -253,7 +253,7 @@ export function CameroonMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map) return;
     const regionSrc = map.getSource("cm-regions") as maplibregl.GeoJSONSource | undefined;
     if (regionSrc) regionSrc.setData(regionStats.fc);
     const eventSrc = map.getSource("cm-events") as maplibregl.GeoJSONSource | undefined;
