@@ -51,6 +51,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .map-canvas { min-height: 0; border-radius: 0; }
 .maplibregl-map, .maplibregl-canvas { border-radius: 0 !important; }
 .maplibregl-ctrl-top-right { top: 82px; right: auto; left: 18px; }
+.maplibregl-ctrl-top-left { top: auto; bottom: 18px; left: auto; right: 18px; }
 .maplibregl-ctrl-group { overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-solid); box-shadow: var(--shadow); }
 .maplibregl-ctrl-group button { background-color: var(--surface-solid); }
 
@@ -62,10 +63,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 .demo-chip, .demo-notice { color: var(--orange); background: var(--orange-soft); border: 1px solid color-mix(in srgb, var(--orange) 35%, transparent); }
 .demo-chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 7px; border-radius: 999px; font-size: 9px; font-weight: 800; text-transform: uppercase; }
 .demo-notice { position: fixed; z-index: 19; left: 18px; bottom: 148px; padding: 5px 9px; border-radius: 999px; font-size: 9px; backdrop-filter: blur(12px); }
-.header-icon-button, .methodology-button, .icon-btn { min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); color: var(--ink); }
+.header-icon-button, .methodology-button, .share-button, .icon-btn { min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); color: var(--ink); }
 .header-icon-button { width: 34px; padding: 0; }
-.methodology-button { padding: 0 9px; font-size: 10px; }
-.header-icon-button:hover, .methodology-button:hover, .icon-btn:hover { border-color: var(--teal); color: var(--teal-bright); }
+.methodology-button, .share-button { padding: 0 9px; font-size: 10px; }
+.snapshot-freshness { color: var(--muted); font-size: 9px; white-space: nowrap; }
+.header-icon-button:hover, .methodology-button:hover, .share-button:hover, .icon-btn:hover { border-color: var(--teal); color: var(--teal-bright); }
 
 .control-card { position: fixed; z-index: 25; top: 18px; right: 18px; bottom: 18px; display: flex; flex-direction: column; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); backdrop-filter: blur(24px) saturate(130%); transition: width .25s ease, border-radius .25s ease; }
 .control-card.open { width: min(410px, calc(100vw - 36px)); overflow: hidden; border-radius: 22px; }
@@ -94,6 +96,10 @@ select, input, .input-with-icon { border: 1px solid var(--line); border-radius: 
 .eyebrow { color: var(--teal-bright); font-size: 8px; font-weight: 850; letter-spacing: .11em; text-transform: uppercase; }
 .section-heading h2 { margin: 1px 0 0; font-size: 16px; letter-spacing: -.02em; }
 .text-button { display: inline-flex; align-items: center; gap: 4px; padding: 5px; border: 0; background: transparent; color: var(--teal-bright); font-size: 10px; font-weight: 700; }
+.filter-toggle { width: 100%; min-height: 35px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-soft); color: var(--ink); font-size: 10px; font-weight: 750; }
+.filter-toggle svg { transition: transform .18s ease; }
+.filter-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.filter-panel { display: flex; flex-direction: column; gap: 7px; }
 .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .filter-grid label { display: flex; flex-direction: column; gap: 3px; }
 .filter-grid select, .filter-grid input { width: 100%; min-width: 0; height: 35px; padding: 0 8px; font-size: 10px; }
@@ -141,6 +147,7 @@ select, input, .input-with-icon { border: 1px solid var(--line); border-radius: 
 
 .sort-select { height: 30px; padding: 0 7px; font-size: 9px; }
 .event-list { display: flex; flex-direction: column; gap: 7px; }
+.load-more-button { width: 100%; min-height: 38px; border: 1px solid var(--teal); border-radius: 10px; background: var(--teal-soft); color: var(--teal-bright); font-size: 10px; font-weight: 750; }
 .event-card { padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-solid); transition: border-color .15s, transform .15s; }
 .event-card:hover { border-color: var(--teal); transform: translateY(-1px); }
 .event-card-top, .event-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
@@ -158,6 +165,11 @@ select, input, .input-with-icon { border: 1px solid var(--line); border-radius: 
 :root[data-theme="dark"] .legend-zero { background: #18293a; } :root[data-theme="dark"] .legend-low { background: #164e63; } :root[data-theme="dark"] .legend-medium { background: #0e7490; } :root[data-theme="dark"] .legend-high { background: #22d3ee; }
 :root[data-theme="light"] .legend-zero { background: #e2e8ee; } :root[data-theme="light"] .legend-low { background: #a7d8d1; } :root[data-theme="light"] .legend-medium { background: #49aaa0; } :root[data-theme="light"] .legend-high { background: #075e59; }
 .legend-uncovered { background: repeating-linear-gradient(135deg, var(--surface-soft) 0 3px, var(--muted) 3px 5px); }
+.legend-symbols { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 6px; color: var(--muted); }
+.legend-symbols span { display: inline-flex; align-items: center; gap: 5px; }
+.legend-dot { width: 10px; height: 10px; display: inline-block; border: 1.5px solid #fff; border-radius: 50%; }
+.legend-cluster { width: 14px; height: 14px; background: #ef7f1a; }
+.legend-event { background: var(--teal); }
 .legend-note { margin-top: 5px; color: var(--muted); font-size: 8px; }
 .map-tooltip { color: #172033; font-size: 11px; }
 
@@ -197,7 +209,7 @@ select, input, .input-with-icon { border: 1px solid var(--line); border-radius: 
 
 @media (max-width: 760px) {
   .floating-header { top: 10px; left: 10px; max-width: calc(100vw - 20px); }
-  .brand p, .methodology-button span { display: none; }
+  .brand p, .methodology-button span, .snapshot-freshness, .share-button span { display: none; }
   .demo-notice { display: none; }
   .control-card { top: 76px; right: 10px; bottom: 10px; }
   .control-card.open { width: calc(100vw - 20px); }

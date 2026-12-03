@@ -131,6 +131,14 @@ class ValidationUnitTests(unittest.TestCase):
         self.assertEqual(res_axis.location_precision, "UNRESOLVED_LOCALITY")
         self.assertIn("ROAD_CORRIDOR_AXIS", res_axis.flags)
 
+        # 8. Hygiène : nom de canal "N'Zui Manto" ignoré, "Région de l’Extrême-Nord" & "Mbankolo" normalisés
+        res_chan = validation.normalize_event_location({**base_loc, "city_raw": "N’Zui Manto"})
+        self.assertIsNone(res_chan.city)
+        res_en = validation.normalize_event_location({**base_loc, "region_raw": "Région de l’Extrême-Nord"})
+        self.assertEqual(res_en.region, "Extrême-Nord")
+        res_mb = validation.normalize_event_location({**base_loc, "city_raw": "MBANKOLO"})
+        self.assertEqual((res_mb.region, res_mb.city, res_mb.neighborhood), ("Centre", "Yaoundé", "Mbankolo"))
+
     def test_validate_and_normalize_candidate_routes_auto_review_and_rejected(self):
         pub = datetime(2026, 1, 10, 12, 0, 0, tzinfo=timezone.utc)
         text = "Un grave accident de la route à Yaoundé ce matin a fait 2 morts et plusieurs blessés, environ 10 déplacés."

@@ -82,6 +82,26 @@ describe("web analytics helpers", () => {
     expect(csv.split("\n")[1]).toContain(",NEIGHBORHOOD,,1,");
   });
 
+  it("returns ten specified cities even when unspecified cities rank in the source data", () => {
+    const cityEvents: WebEvent[] = [
+      ...Array.from({ length: 20 }, (_, index) => ({
+        ...events[0],
+        event_id: 10_000 + index,
+        city: null,
+      })),
+      ...Array.from({ length: 10 }, (_, index) => ({
+        ...events[0],
+        event_id: 20_000 + index,
+        city: `Ville ${index + 1}`,
+      })),
+    ];
+
+    const topCities = aggregateByField(cityEvents, "city", "events", 10);
+
+    expect(topCities).toHaveLength(10);
+    expect(topCities.every(({ name }) => name !== "Non précisé" && name.length > 0)).toBe(true);
+  });
+
   it("builds an unrestricted comparison for three cities", () => {
     const cities = ["Douala", "Yaoundé", "Bamenda"];
     const groups = buildComparisonGroups(events, "city", cities);

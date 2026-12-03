@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, BookOpen, Download, MapPinned, Moon, PanelRightClose, PanelRightOpen, Sun } from "lucide-react";
+import { AlertTriangle, BookOpen, Check, Download, Link, MapPinned, Moon, PanelRightClose, PanelRightOpen, Sun } from "lucide-react";
 import demoSnapshot from "./data/demo_snapshot.json";
 import { CameroonMap } from "./components/CameroonMap";
 import { EventDrawer } from "./components/EventDrawer";
@@ -12,6 +12,45 @@ const THEME_STORAGE_KEY = "cameroon-dataviz-theme";
 const PANEL_WIDTH_STORAGE_KEY = "cameroon-dataviz-panel-width";
 const MIN_PANEL_WIDTH = 340;
 const MAX_PANEL_WIDTH = 680;
+const SHAREABLE_FILTER_KEYS = ["region", "city", "eventType", "eventSubtype", "contextTag"] as const;
+const IMPACT_METRICS = new Set<ImpactMetric>(["events", "death_count", "injured_count", "kidnapped_count", "missing_count", "displaced_count", "arrested_count", "rescued_count"]);
+
+function initialFilters() {
+  const params = new URLSearchParams(window.location.search);
+  const metric = params.get("metric");
+  return {
+    ...DEFAULT_FILTERS,
+    region: params.get("region") ?? "",
+    city: params.get("city") ?? "",
+    eventType: params.get("eventType") ?? "",
+    eventSubtype: params.get("eventSubtype") ?? "",
+    contextTag: params.get("contextTag") ?? "",
+    fatalOnly: params.get("fatalOnly") === "true",
+    metric: metric && IMPACT_METRICS.has(metric as ImpactMetric) ? metric as ImpactMetric : DEFAULT_FILTERS.metric,
+  };
+}
+
+function formatSnapshotFreshness(exportedAt: string, count: number): string {
+  const date = new Date(exportedAt);
+  const formatted = Number.isNaN(date.getTime()) ? null : new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit" }).format(date);
+  return `${formatted ? `MAJ ${formatted} · ` : ""}${count} faits`;
+}
+
+async function copyText(value: string): Promise<void> {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  const copied = document.execCommand("copy");
+  textarea.remove();
+  if (!copied) throw new Error("Copie indisponible");
+}
 
 function initialPanelWidth(): number {
   const raw = Number(localStorage.getItem(PANEL_WIDTH_STORAGE_KEY));
@@ -42,7 +81,7 @@ const EMPTY_LOADING_SNAPSHOT: WebSnapshot = {
 
 export function App() {
   const [snapshot, setSnapshot] = useState<WebSnapshot>(EMPTY_LOADING_SNAPSHOT);
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState(initialFilters);
   const [panelMode, setPanelMode] = useState<PanelMode>("analysis");
   const [comparison, setComparison] = useState<ComparisonSelection>({ dimension: "city", keys: [] });
   const [selectedEvent, setSelectedEvent] = useState<WebEvent | null>(null);
@@ -50,6 +89,25 @@ export function App() {
   const [panelOpen, setPanelOpen] = useState(true);
   const [panelWidth, setPanelWidth] = useState<number>(initialPanelWidth);
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const share = async () => {
+    const url = new URL(window.location.href);
+    url.search = "";
+    for (const key of SHAREABLE_FILTER_KEYS) {
+      if (filters[key]) url.searchParams.set(key, filters[key]);
+    }
+    if (filters.fatalOnly) url.searchParams.set("fatalOnly", "true");
+    if (filters.metric !== DEFAULT_FILTERS.metric) url.searchParams.set("metric", filters.metric);
+    window.history.replaceState(null, "", url);
+    try {
+      await copyText(url.toString());
+      setLinkCopied(true);
+      window.setTimeout(() => setLinkCopied(false), 1800);
+    } catch {
+      setLinkCopied(false);
+    }
+  };
 
   const startResize = (startEvent: React.PointerEvent<HTMLDivElement>) => {
     startEvent.preventDefault();
@@ -132,6 +190,8 @@ export function App() {
       <header className="floating-header" aria-label="En-tête de l’observatoire">
         <div className="brand"><span className="brand-mark"><MapPinned size={18} /></span><div><h1>Cameroon DataViz</h1><p>Observatoire national</p></div></div>
         {snapshot.is_demo && <span className="demo-chip" title="Données synthétiques"><AlertTriangle size={13} /> Démo</span>}
+        <span className="snapshot-freshness">{formatSnapshotFreshness(snapshot.exported_at, normalizedEvents.length)}</span>
+        <button type="button" className="share-button" onClick={() => void share()}>{linkCopied ? <Check size={13} /> : <Link size={13} />}<span>{linkCopied ? "Lien copié" : "Partager"}</span></button>
         <button type="button" className="header-icon-button" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le mode jour" : "Activer le mode nuit"} title={theme === "dark" ? "Mode Jour" : "Mode Nuit"}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
         <button type="button" className="methodology-button" onClick={() => setMethodologyOpen(true)}><BookOpen size={14} /><span>Méthodologie</span></button>
       </header>

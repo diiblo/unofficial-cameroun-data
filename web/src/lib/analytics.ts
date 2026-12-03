@@ -228,6 +228,7 @@ export function aggregateByField(
   return [...map.entries()]
     .map(([name, stats]) => ({ name, ...stats }))
     .sort((a, b) => b.value - a.value || b.eventCount - a.eventCount || a.name.localeCompare(b.name))
+    .filter(({ name }) => name !== "Non précisé")
     .slice(0, limit);
 }
 

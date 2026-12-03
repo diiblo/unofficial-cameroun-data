@@ -329,6 +329,18 @@ def normalize_event_location(
     neighborhood_raw = raw_location.get("neighborhood_raw")
     locality_raw = raw_location.get("locality_raw")
 
+    # Exclure les noms de canaux/acteurs ou le nom du pays s'ils fuient dans city_raw ou region_raw
+    non_location_tokens = {"n'zui manto", "nzui manto", "ambazoniens", "ambazonien", "cameroun", "cameroon"}
+    if city_raw and _fold_key(city_raw) in non_location_tokens:
+        city_raw = None
+    if region_raw and _fold_key(region_raw) in non_location_tokens:
+        if _fold_key(region_raw) in {"cameroun", "cameroon"} and not country_raw:
+            country_raw = "Cameroun"
+        region_raw = None
+    if region_raw and _fold_key(region_raw) in neighborhood_lookup and not neighborhood_raw:
+        neighborhood_raw = region_raw
+        region_raw = None
+
     # Si le LLM a recopié le nom de la ville dans country_raw ou region_raw, ne pas le traiter comme pays/région contradictoire
     if country_raw and _fold_key(country_raw) in city_lookup and not city_raw:
         city_raw = country_raw

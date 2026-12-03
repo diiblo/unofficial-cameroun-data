@@ -55,6 +55,33 @@ const DIMENSION_LABELS: Record<ComparisonDimension, string> = {
 const SERIES_COLORS = ["#f59e0b", "#38bdf8", "#a78bfa", "#34d399", "#fb7185", "#facc15"];
 type ClearableFilter = "region" | "city" | "eventType" | "eventSubtype" | "contextTag" | "dateFrom" | "dateTo" | "search" | "fatalOnly";
 
+function activeFilterEntries(filters: FilterState): Array<[ClearableFilter, string]> {
+  return [
+    filters.region && ["region", `Région · ${filters.region}`],
+    filters.city && ["city", `Ville · ${filters.city}`],
+    filters.eventType && ["eventType", EVENT_TYPE_LABELS[filters.eventType] ?? filters.eventType],
+    filters.eventSubtype && ["eventSubtype", EVENT_SUBTYPE_LABELS[filters.eventSubtype] ?? filters.eventSubtype],
+    filters.contextTag && ["contextTag", CONTEXT_TAG_LABELS[filters.contextTag] ?? filters.contextTag],
+    filters.dateFrom && ["dateFrom", `Depuis ${filters.dateFrom}`],
+    filters.dateTo && ["dateTo", `Jusqu’au ${filters.dateTo}`],
+    filters.search && ["search", `“${filters.search}”`],
+    filters.fatalOnly && ["fatalOnly", "Avec décès signalés"],
+  ].filter(Boolean) as Array<[ClearableFilter, string]>;
+}
+
+function clearActiveFilter(filters: FilterState, key: ClearableFilter): FilterState {
+  if (key === "region") return { ...filters, region: "", city: "" };
+  if (key === "eventType") return { ...filters, eventType: "", eventSubtype: "" };
+  if (key === "fatalOnly") return { ...filters, fatalOnly: false };
+  return { ...filters, [key]: "" };
+}
+
+function ActiveFilterPills({ filters, onFiltersChange }: Pick<WorkspacePanelProps, "filters" | "onFiltersChange">) {
+  const entries = activeFilterEntries(filters);
+  if (entries.length === 0) return null;
+  return <div className="active-pills" aria-label="Filtres actifs">{entries.map(([key, label]) => <button key={key} type="button" onClick={() => onFiltersChange(clearActiveFilter(filters, key))}>{label}<X size={11} /></button>)}</div>;
+}
+
 function displayComparisonKey(key: string, dimension: ComparisonDimension): string {
   if (dimension === "event_type") return EVENT_TYPE_LABELS[key] ?? key;
   if (dimension === "event_subtype") return EVENT_SUBTYPE_LABELS[key] ?? key;
@@ -103,6 +130,8 @@ export function WorkspacePanel(props: WorkspacePanelProps) {
 }
 
 function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: WorkspacePanelProps) {
+  const activeFilters = activeFilterEntries(filters);
+  const [filtersOpen, setFiltersOpen] = useState(activeFilters.length > 0);
   const regions = useMemo(() => [...new Set(allEvents.map((event) => event.region).filter((value): value is string => Boolean(value)))].sort(), [allEvents]);
   const cities = useMemo(
     () => [...new Set(allEvents.filter((event) => !filters.region || event.region === filters.region).map((event) => event.city).filter((value): value is string => Boolean(value)))].sort(),
@@ -133,19 +162,7 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
   const kidnapped = sumKnown(events, "kidnapped_count");
   const missing = sumKnown(events, "missing_count");
   const update = (patch: Partial<FilterState>) => onFiltersChange({ ...filters, ...patch });
-  const activeFilters = [
-    filters.region && ["region", `Région · ${filters.region}`],
-    filters.city && ["city", `Ville · ${filters.city}`],
-    filters.eventType && ["eventType", EVENT_TYPE_LABELS[filters.eventType] ?? filters.eventType],
-    filters.eventSubtype && ["eventSubtype", EVENT_SUBTYPE_LABELS[filters.eventSubtype] ?? filters.eventSubtype],
-    filters.contextTag && ["contextTag", CONTEXT_TAG_LABELS[filters.contextTag] ?? filters.contextTag],
-    filters.dateFrom && ["dateFrom", `Depuis ${filters.dateFrom}`],
-    filters.dateTo && ["dateTo", `Jusqu’au ${filters.dateTo}`],
-    filters.search && ["search", `“${filters.search}”`],
-    filters.fatalOnly && ["fatalOnly", "Avec décès signalés"],
-  ].filter(Boolean) as Array<[ClearableFilter, string]>;
-
-  const topCities = aggregateByField(events, "city", filters.metric, 10).filter((item) => item.name !== "Non précisé");
+  const topCities = aggregateByField(events, "city", filters.metric, 10);
   const byType = aggregateByField(events, "event_type", filters.metric, 8);
   const bySubtype = aggregateByField(events, "event_subtype", filters.metric, 10).filter((item) => item.name !== "Non précisé");
   const trend = monthlySeries(events, filters.metric);
@@ -168,8 +185,9 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
     series: [{ type: "bar", data: topCities.map((item) => ({ value: item.value, itemStyle: { color: filters.city === item.name ? "#ef7f1a" : "#0b7a75", borderRadius: [0, 5, 5, 0] } })) }],
   };
   const typesOption: EChartsCoreOption = {
-    tooltip: { trigger: "item", ...tooltip },
-    series: [{ type: "pie", radius: ["48%", "76%"], label: { color: chartText, fontSize: 10 }, data: byType.map((item) => ({ name: EVENT_TYPE_LABELS[item.name] ?? item.name, value: item.value, eventType: item.name, itemStyle: { color: EVENT_TYPE_COLORS[item.name] ?? "#64748b" } })) }],
+    tooltip: { trigger: "item", formatter: "{b}<br/><b>{c}</b> ({d}%)", ...tooltip },
+    legend: { type: "scroll", bottom: 0, left: 8, right: 8, textStyle: { color: chartText, fontSize: 9 } },
+    series: [{ type: "pie", radius: ["42%", "68%"], center: ["50%", "42%"], label: { show: false }, data: byType.map((item) => ({ name: EVENT_TYPE_LABELS[item.name] ?? item.name, value: item.value, eventType: item.name, itemStyle: { color: EVENT_TYPE_COLORS[item.name] ?? "#64748b" } })) }],
   };
   const subtypesOption: EChartsCoreOption = {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, ...tooltip },
@@ -193,17 +211,11 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
     ],
   };
 
-  const clearFilter = (key: ClearableFilter) => {
-    if (key === "region") update({ region: "", city: "" });
-    else if (key === "eventType") update({ eventType: "", eventSubtype: "" });
-    else if (key === "fatalOnly") update({ fatalOnly: false });
-    else update({ [key]: "" });
-  };
-
   return (
     <div className="mode-stack">
       <div className="section-heading"><div><span className="eyebrow">Vue filtrée</span><h2>{events.length} événements</h2></div><button type="button" className="text-button" onClick={() => onFiltersChange({ ...DEFAULT_FILTERS, metric: filters.metric })}><RotateCcw size={13} /> Réinitialiser</button></div>
-      <div className="filter-grid">
+      <button type="button" className="filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}><span>Filtres · {activeFilters.length} actif{activeFilters.length === 1 ? "" : "s"}</span><ChevronDown size={15} /></button>
+      {filtersOpen && <div className="filter-panel"><div className="filter-grid">
         <label><span>Du</span><input type="date" value={filters.dateFrom} onChange={(event) => update({ dateFrom: event.target.value })} /></label>
         <label><span>Au</span><input type="date" value={filters.dateTo} onChange={(event) => update({ dateTo: event.target.value })} /></label>
         <label><span>Région</span><select value={filters.region} onChange={(event) => update({ region: event.target.value, city: "" })}><option value="">Toutes</option>{regions.map((region) => <option key={region}>{region}</option>)}</select></label>
@@ -215,8 +227,8 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
         )}
         <label className="filter-wide"><span>Recherche</span><div className="input-with-icon"><Search size={14} /><input value={filters.search} onChange={(event) => update({ search: event.target.value })} placeholder="Ville, quartier, mot-clé…" /></div></label>
       </div>
-      <button type="button" className={`fatal-filter ${filters.fatalOnly ? "active" : ""}`} aria-pressed={filters.fatalOnly} onClick={() => update({ fatalOnly: !filters.fatalOnly })}><Skull size={14} /> Avec décès signalés uniquement</button>
-      {activeFilters.length > 0 && <div className="active-pills">{activeFilters.map(([key, label]) => <button key={key} type="button" onClick={() => clearFilter(key)}>{label}<X size={11} /></button>)}</div>}
+      <button type="button" className={`fatal-filter ${filters.fatalOnly ? "active" : ""}`} aria-pressed={filters.fatalOnly} onClick={() => update({ fatalOnly: !filters.fatalOnly })}><Skull size={14} /> Avec décès signalés uniquement</button></div>}
+      <ActiveFilterPills filters={filters} onFiltersChange={onFiltersChange} />
       <div className="compact-kpis">
         <Kpi label="Événements" value={String(events.length)} />
         <Kpi label="Décès" value={formatKnownTotal(deaths)} />
@@ -493,14 +505,19 @@ function CompareMode({ allEvents, comparison, theme, onComparisonChange }: Works
   );
 }
 
-function EventsMode({ events, mentionsByEvent, onSelectEvent }: WorkspacePanelProps) {
+function EventsMode({ events, filters, mentionsByEvent, onFiltersChange, onSelectEvent }: WorkspacePanelProps) {
   const [query, setQuery] = useState("");
   const [sortOrder, setSortOrder] = useState<"recent" | "oldest" | "deaths">("recent");
+  const [pageSize, setPageSize] = useState(30);
   const visible = [...events].filter((event) => [event.factual_summary, event.city, event.region, EVENT_TYPE_LABELS[event.event_type]].filter(Boolean).join(" ").toLowerCase().includes(query.trim().toLowerCase())).sort((left, right) => sortOrder === "deaths" ? (right.death_count ?? -1) - (left.death_count ?? -1) : sortOrder === "oldest" ? (left.event_date ?? "9999").localeCompare(right.event_date ?? "9999") : (right.event_date ?? "").localeCompare(left.event_date ?? "") || right.event_id - left.event_id);
-  return <div className="mode-stack"><div className="section-heading"><div><span className="eyebrow">Faits sourcés</span><h2>{visible.length} événements</h2></div><select className="sort-select" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} aria-label="Trier les événements"><option value="recent">Plus récents</option><option value="oldest">Plus anciens</option><option value="deaths">Décès signalés</option></select></div><div className="input-with-icon event-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher dans les résultats…" /></div><div className="event-list">{visible.length === 0 ? <EmptyState /> : visible.map((event) => {
+  useEffect(() => {
+    setPageSize(30);
+  }, [filters, query, sortOrder]);
+  const shown = visible.slice(0, pageSize);
+  return <div className="mode-stack"><div className="section-heading"><div><span className="eyebrow">Faits sourcés</span><h2>{visible.length} événements</h2></div><select className="sort-select" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} aria-label="Trier les événements"><option value="recent">Plus récents</option><option value="oldest">Plus anciens</option><option value="deaths">Décès signalés</option></select></div><ActiveFilterPills filters={filters} onFiltersChange={onFiltersChange} /><div className="input-with-icon event-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher dans les résultats…" /></div><div className="event-list">{visible.length === 0 ? <EmptyState /> : shown.map((event) => {
     const source = (mentionsByEvent[String(event.event_id)] ?? []).find((mention) => mention.source_url)?.source_url;
-    return <article key={event.event_id} className="event-card" tabIndex={0} role="button" onClick={() => onSelectEvent(event)} onKeyDown={(keyboardEvent) => { if (keyboardEvent.key === "Enter" || keyboardEvent.key === " ") { keyboardEvent.preventDefault(); onSelectEvent(event); } }}><div className="event-card-top"><span className="event-category" style={{ color: EVENT_TYPE_COLORS[event.event_type] ?? "#64748b" }}>{EVENT_TYPE_LABELS[event.event_type] ?? event.event_type}</span><span className="event-date"><CalendarDays size={12} />{event.event_date ?? "Date non précisée"}</span></div><p>{event.factual_summary}</p><div className="event-card-meta"><span>{[event.city, event.region].filter(Boolean).join(", ") || "Lieu non précisé"}</span><span>{formatNullableCount(event.death_count)} décès · {formatNullableCount(event.injured_count)} blessés</span>{source && <a href={source} target="_blank" rel="noopener noreferrer" onClick={(clickEvent) => clickEvent.stopPropagation()}>Telegram <ExternalLink size={11} /></a>}</div></article>;
-  })}</div></div>;
+    return <article key={event.event_id} className="event-card" tabIndex={0} role="button" onClick={() => onSelectEvent(event)} onKeyDown={(keyboardEvent) => { if (keyboardEvent.key === "Enter" || keyboardEvent.key === " ") { keyboardEvent.preventDefault(); onSelectEvent(event); } }}><div className="event-card-top"><span className="event-category" style={{ color: EVENT_TYPE_COLORS[event.event_type] ?? "#64748b" }}>{EVENT_TYPE_LABELS[event.event_type] ?? event.event_type}</span><span className="event-date"><CalendarDays size={12} />{event.event_date ?? "Date non précisée"}</span></div><p>{event.factual_summary}</p><div className="event-card-meta"><span>{[event.city, event.region].filter(Boolean).join(", ") || "Lieu non précisé"}</span><span>{formatNullableCount(event.death_count)} décès · {formatNullableCount(event.injured_count)} {event.injured_count === 1 ? "blessé" : "blessés"}</span>{source && <a href={source} target="_blank" rel="noopener noreferrer" onClick={(clickEvent) => clickEvent.stopPropagation()}>Telegram <ExternalLink size={11} /></a>}</div></article>;
+  })}</div>{shown.length < visible.length && <button type="button" className="load-more-button" onClick={() => setPageSize((size) => size + 30)}>Afficher 30 suivants (affichés : {shown.length} / {visible.length})</button>}</div>;
 }
 
 function Kpi({ label, value }: { label: string; value: string }) {

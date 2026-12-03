@@ -91,8 +91,10 @@ export function CameroonMap({
       },
       minZoom: 4.3,
       maxZoom: 12,
+      attributionControl: false,
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-left");
 
     map.on("load", () => {
       map.addSource("cm-regions", { type: "geojson", data: latestDataRef.current.regionStats.fc });
@@ -198,6 +200,18 @@ export function CameroonMap({
         map.getCanvas().style.cursor = "";
         popup.remove();
       });
+      map.on("mousemove", "cm-clusters", (e) => {
+        const pointCount = Number(e.features?.[0]?.properties?.point_count ?? 0);
+        map.getCanvas().style.cursor = "pointer";
+        popup
+          .setLngLat(e.lngLat)
+          .setHTML(`<div class="map-tooltip"><strong>Agrégat local</strong><div><b>${pointCount}</b> événements · cliquer pour zoomer</div></div>`)
+          .addTo(map);
+      });
+      map.on("mouseleave", "cm-clusters", () => {
+        map.getCanvas().style.cursor = "";
+        popup.remove();
+      });
       map.on("click", "cm-points", (e) => {
         const feat = e.features?.[0];
         const evId = Number(feat?.properties?.event_id);
@@ -275,6 +289,10 @@ export function CameroonMap({
           <div className="legend-class"><i className="legend-swatch legend-medium" /><span>Intermédiaire</span></div>
           <div className="legend-class"><i className="legend-swatch legend-high" /><span>Élevé · max. {regionStats.maxVal}</span></div>
           <div className="legend-class"><i className="legend-swatch legend-uncovered" /><span>Non couvert</span></div>
+        </div>
+        <div className="legend-symbols" aria-label="Symboles ponctuels de la carte">
+          <span><i className="legend-dot legend-cluster" />Agrégat (cluster)</span>
+          <span><i className="legend-dot legend-event" />Fait géolocalisé</span>
         </div>
         <div className="legend-note legend-region-note">
           <strong>{pointsFc.features.length}</strong> point(s) affiché(s), uniquement avec une précision Ville/Quartier.

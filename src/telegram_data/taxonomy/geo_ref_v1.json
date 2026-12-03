@@ -9,54 +9,77 @@
   "regions": {
     "Adamaoua": [
       "adamaoua",
+      "adamawa",
+      "adamawa region",
       "l'adamaoua",
       "region de l'adamaoua"
     ],
     "Centre": [
+      "center region",
       "centre",
+      "centre region",
       "region du centre"
     ],
     "Est": [
+      "east region",
       "est",
       "l'est",
-      "region de l'est"
+      "region de l'est",
+      "region de l'est cameroun",
+      "region de l'est-cameroun"
     ],
     "Extrême-Nord": [
+      "extreme nord",
       "extreme-nord",
+      "extrême nord",
       "extrême-nord",
+      "far north",
+      "far north region",
       "l'extreme-nord",
       "l'extrême-nord",
-      "extreme nord",
-      "extrême nord"
+      "region de l'extreme nord",
+      "region de l'extreme-nord"
     ],
     "Littoral": [
       "littoral",
+      "littoral region",
       "region du littoral"
     ],
     "Nord": [
       "nord",
-      "region du nord"
+      "north region",
+      "region du nord",
+      "region du nord cameroun"
     ],
     "Nord-Ouest": [
-      "nord-ouest",
       "nord ouest",
+      "nord-ouest",
+      "north west region",
       "north-west",
-      "northwest"
+      "north-west region",
+      "northwest",
+      "northwest region"
     ],
     "Ouest": [
-      "ouest",
       "l'ouest",
-      "region de l'ouest"
+      "ouest",
+      "region de l'ouest",
+      "region du noun",
+      "west region"
     ],
     "Sud": [
-      "sud",
-      "region du sud"
+      "region du sud",
+      "south region",
+      "sud"
     ],
     "Sud-Ouest": [
-      "sud-ouest",
-      "sud ouest",
+      "south west region",
       "south-west",
-      "southwest"
+      "south-west region",
+      "southwest",
+      "southwest region",
+      "sud ouest",
+      "sud-ouest"
     ]
   },
   "cities": {
@@ -64,7 +87,15 @@
       "aliases": [
         "yaounde",
         "yaoundé",
-        "yde"
+        "yde",
+        "yde 1",
+        "yde 2",
+        "yde 3",
+        "yde 4",
+        "yde 5",
+        "yde 6",
+        "yde 7",
+        "ydé 1"
       ],
       "country": "Cameroun",
       "region": "Centre",
@@ -1716,6 +1747,114 @@
       "department": "Bamboutos",
       "latitude": 5.6333,
       "longitude": 10.25
+    },
+    "Abong-Mbang": {
+      "aliases": [
+        "abong-mbang",
+        "abong mbang",
+        "ambong-mbang",
+        "ambong mbang"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "department": "Haut-Nyong",
+      "latitude": 3.9833,
+      "longitude": 13.1833
+    },
+    "Garoua-Boulaï": {
+      "aliases": [
+        "garoua-boulai",
+        "garoua boulai",
+        "garoua-boulaï"
+      ],
+      "country": "Cameroun",
+      "region": "Est",
+      "department": "Lom-et-Djérem",
+      "latitude": 5.8833,
+      "longitude": 14.55
+    },
+    "Guzang": {
+      "aliases": [
+        "guzang"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "department": "Momo",
+      "latitude": 5.8333,
+      "longitude": 9.9167
+    },
+    "Bagam": {
+      "aliases": [
+        "bagam"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "department": "Bamboutos",
+      "latitude": 5.6667,
+      "longitude": 10.2167
+    },
+    "Leboudi": {
+      "aliases": [
+        "leboudi"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "department": "Lékié",
+      "latitude": 3.9667,
+      "longitude": 11.45
+    },
+    "Balikumbat": {
+      "aliases": [
+        "balikumbat"
+      ],
+      "country": "Cameroun",
+      "region": "Nord-Ouest",
+      "department": "Ngo-Ketunjia",
+      "latitude": 5.9,
+      "longitude": 10.35
+    },
+    "Bandjock": {
+      "aliases": [
+        "bandjock",
+        "banjock"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "department": "Haute-Sanaga",
+      "latitude": 4.45,
+      "longitude": 11.9
+    },
+    "Bamenyam": {
+      "aliases": [
+        "bamenyam"
+      ],
+      "country": "Cameroun",
+      "region": "Ouest",
+      "department": "Bamboutos",
+      "latitude": 5.7167,
+      "longitude": 10.1667
+    },
+    "Effock": {
+      "aliases": [
+        "effock",
+        "efok"
+      ],
+      "country": "Cameroun",
+      "region": "Centre",
+      "department": "Lékié",
+      "latitude": 4.1333,
+      "longitude": 11.5333
+    },
+    "Tokombéré": {
+      "aliases": [
+        "tokombere",
+        "tokombéré"
+      ],
+      "country": "Cameroun",
+      "region": "Extrême-Nord",
+      "department": "Mayo-Sava",
+      "latitude": 10.8667,
+      "longitude": 14.15
     }
   },
   "neighborhoods": {
@@ -2392,6 +2531,23 @@
       "city": "Bertoua",
       "latitude": 4.5733,
       "longitude": 13.6911
+    },
+    "Mbankolo": {
+      "aliases": [
+        "mbankolo"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.8992,
+      "longitude": 11.4778
+    },
+    "Akwa-Nord": {
+      "aliases": [
+        "akwa-nord",
+        "akwa nord"
+      ],
+      "city": "Douala",
+      "latitude": 4.0725,
+      "longitude": 9.7239
     }
   },
   "source": "GeoNames CM.txt (CC BY 4.0) + curated Cameroon neighborhoods"
