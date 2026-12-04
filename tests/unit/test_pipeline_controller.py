@@ -195,6 +195,46 @@ class PipelineControllerUnitTests(unittest.TestCase):
         self.assertEqual(self.controller._published, 1)
         fake_export.export_all.assert_called_once()
 
+    def test_auto_publish_filter_and_stage_job_error_resilience(self) -> None:
+        from unittest.mock import MagicMock, patch
+        import threading
+        import telegram_data.pipeline_controller as pc
+        from telegram_data.jobs import JobError
+
+        self.assertTrue(pc._is_auto_publishable_match("NEW_EVENT", {"neighbors": []}))
+        self.assertFalse(pc._is_auto_publishable_match("SAME_EVENT", {"neighbors": []}))
+        self.assertFalse(pc._is_auto_publishable_match("UPDATE_PROPOSED", {"neighbors": []}))
+        self.assertTrue(
+            pc._is_auto_publishable_match("REVIEW_REQUIRED", {"neighbors": [{"cosine_similarity": 0.72}]})
+        )
+        self.assertFalse(
+            pc._is_auto_publishable_match("REVIEW_REQUIRED", {"neighbors": [{"cosine_similarity": 0.91}]})
+        )
+        self.assertFalse(
+            pc._is_auto_publishable_match("REVIEW_REQUIRED", {"neighbors": [{"cosine_distance": 0.10}]})
+        )
+
+        # Un JobError sur EMBED est journalisé en ERROR sans faire planter le worker en state=ERROR
+        self.controller.batch_size = 25
+        self.controller.auto_publish = False
+        self.controller.run_id = "runerr1"
+        self.controller._started_mono = 0.0
+        with patch.object(pc, "check_backfill_prerequisites", return_value={"full_backfill_authorized": True}), \
+             patch.object(pc, "JobQueue", return_value=MagicMock()), \
+             patch.object(pc, "OllamaExtractionProvider"), \
+             patch.object(pc, "OllamaEmbeddingProvider"), \
+             patch.object(pc, "EmbeddingRepository"), \
+             patch.object(pc, "process_next_extract_job", side_effect=[{"job_id": 5, "status": "SUCCEEDED", "candidate_ids": [1]}, None]), \
+             patch.object(pc, "process_next_validate_job", side_effect=[{"status": "SUCCEEDED"}, None]), \
+             patch.object(pc, "process_next_embed_job", side_effect=JobError("lease expired")), \
+             patch.object(pc, "process_next_match_job", return_value=None):
+            self.controller._run_loop("runerr1", threading.Event())
+
+        self.assertEqual(self.controller.state, "COMPLETED")
+        embed_errs = self.controller.get_logs(level="ERROR", stage="EMBED")["logs"]
+        self.assertEqual(len(embed_errs), 1)
+        self.assertTrue(embed_errs[0]["retryable"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -410,6 +410,26 @@ def normalize_event_location(
         elif district_raw and _fold_key(district_raw) in city_lookup:
             city_raw = district_raw
             district_raw = None
+        elif locality_raw and re.search(r"[-–—]|\s+[àa]\s+", locality_raw, flags=re.IGNORECASE):
+            # Permet de résoudre un axe routier ("Axe Bafoussam–Dschang") ou "<lieu> à <ville>" saisi dans locality_raw
+            stripped_loc = re.sub(r"^(?:axe|route)\s+", "", locality_raw.strip(), flags=re.IGNORECASE)
+            if re.search(r"[-–—]", stripped_loc):
+                parts = [p.strip() for p in re.split(r"\s*[-–—]\s*", stripped_loc) if p.strip()]
+                matched = [city_lookup[_fold_key(p)] for p in parts if _fold_key(p) in city_lookup]
+                if len(parts) == 2 and len(matched) == 2 and matched[0][0] != matched[1][0]:
+                    c1, m1 = matched[0]
+                    c2, m2 = matched[1]
+                    locality_raw = f"Axe {c1}–{c2}"
+                    if resolved_region is None and m1["region"] == m2["region"]:
+                        resolved_region = m1["region"]
+                    if resolved_country is None:
+                        resolved_country = m1["country"]
+                    flags.append("ROAD_CORRIDOR_AXIS")
+            elif re.search(r"\s+[àa]\s+", locality_raw, flags=re.IGNORECASE):
+                left, right = re.split(r"\s+[àa]\s+", locality_raw.strip(), maxsplit=1, flags=re.IGNORECASE)
+                if _fold_key(right) in city_lookup or _fold_key(left) in city_lookup:
+                    city_raw = locality_raw
+                    locality_raw = None
 
     resolved_city: str | None = None
     resolved_department: str | None = None
@@ -432,9 +452,29 @@ def normalize_event_location(
             if resolved_city is None and not neighborhood_raw:
                 resolved_city = city_raw.strip()
                 flags.append("UNREGISTERED_CITY")
-        elif "-" in city_raw and not any(k == folded_city for k in city_lookup):
-            # Ex. "Yaoundé-Bertoua" : axe routier entre deux villes connues -> jamais stocké comme une ville
-            dash_parts = [p.strip() for p in city_raw.split("-") if p.strip()]
+        elif re.search(r"\s+[àa]\s+", city_raw, flags=re.IGNORECASE):
+            # Ex. "Nyalla à Douala" : sépare quartier/lieu et ville
+            left, right = re.split(r"\s+[àa]\s+", city_raw.strip(), maxsplit=1, flags=re.IGNORECASE)
+            f_left, f_right = _fold_key(left), _fold_key(right)
+            if f_right in city_lookup:
+                resolved_city, city_meta = city_lookup[f_right]
+                if not neighborhood_raw and f_left in neighborhood_lookup:
+                    neighborhood_raw = left
+                elif not locality_raw and f_left not in non_location_tokens:
+                    locality_raw = left
+            elif f_left in city_lookup:
+                resolved_city, city_meta = city_lookup[f_left]
+                if not neighborhood_raw and f_right in neighborhood_lookup:
+                    neighborhood_raw = right
+                elif not locality_raw and f_right not in non_location_tokens:
+                    locality_raw = right
+            else:
+                resolved_city = city_raw.strip()
+                flags.append("UNREGISTERED_CITY")
+        elif re.search(r"[-–—]", city_raw) and not any(k == folded_city for k in city_lookup):
+            # Ex. "Yaoundé-Bertoua" ou "Axe Bafoussam–Dschang" : axe routier entre deux villes connues -> jamais stocké comme une ville
+            stripped_axis = re.sub(r"^(?:axe|route)\s+", "", city_raw.strip(), flags=re.IGNORECASE)
+            dash_parts = [p.strip() for p in re.split(r"\s*[-–—]\s*", stripped_axis) if p.strip()]
             matched_cities = [city_lookup[_fold_key(p)] for p in dash_parts if _fold_key(p) in city_lookup]
             if len(dash_parts) == 2 and len(matched_cities) == 2 and matched_cities[0][0] != matched_cities[1][0]:
                 c1, m1 = matched_cities[0]
@@ -450,8 +490,23 @@ def normalize_event_location(
                 resolved_city = city_raw.strip()
                 flags.append("UNREGISTERED_CITY")
         else:
-            resolved_city = city_raw.strip()
-            flags.append("UNREGISTERED_CITY")
+            # Fallback "<Ville> <Quartier/Localité>" (ex. "Yaoundé Nkozoa")
+            tokens = city_raw.strip().split()
+            for k in range(len(tokens) - 1, 0, -1):
+                prefix = " ".join(tokens[:k])
+                f_prefix = _fold_key(prefix)
+                if f_prefix in city_lookup:
+                    resolved_city, city_meta = city_lookup[f_prefix]
+                    suffix = " ".join(tokens[k:])
+                    f_suffix = _fold_key(suffix)
+                    if not neighborhood_raw and f_suffix in neighborhood_lookup:
+                        neighborhood_raw = suffix
+                    elif not locality_raw and f_suffix not in non_location_tokens:
+                        locality_raw = suffix
+                    break
+            if resolved_city is None:
+                resolved_city = city_raw.strip()
+                flags.append("UNREGISTERED_CITY")
 
     resolved_neighborhood: str | None = None
     nb_meta: dict | None = None
@@ -509,6 +564,8 @@ def normalize_event_location(
         longitude = float(city_meta["longitude"])
         srid = 4326
         precision = "CITY"
+    elif "ROAD_CORRIDOR_AXIS" in flags and resolved_region is not None and "UNREGISTERED_REGION" not in flags:
+        precision = "REGION"
     elif any((resolved_city, resolved_neighborhood, resolved_locality, resolved_district)):
         precision = "UNRESOLVED_LOCALITY"
     elif resolved_region is not None and "UNREGISTERED_REGION" not in flags:

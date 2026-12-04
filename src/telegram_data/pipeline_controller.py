@@ -83,6 +83,24 @@ def _probe_http(url: str, timeout: float = 1.5) -> bool:
         return False
 
 
+def _is_auto_publishable_match(decision: str | None, proposal_json: Any) -> bool:
+    if decision == "NEW_EVENT":
+        return True
+    if decision != "REVIEW_REQUIRED":
+        return False
+    neighbors = proposal_json.get("neighbors") if isinstance(proposal_json, dict) else None
+    if isinstance(neighbors, list):
+        for n in neighbors:
+            if not isinstance(n, dict):
+                continue
+            sim = n.get("cosine_similarity")
+            if sim is None and n.get("cosine_distance") is not None:
+                sim = 1.0 - float(n["cosine_distance"])
+            if sim is not None and float(sim) >= 0.88:
+                return False
+    return True
+
+
 class PipelineController:
     """Pilote un lot borné ou continu avec pause/reprise propre et journal structuré."""
 
@@ -517,10 +535,34 @@ class PipelineController:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT review_case_id, case_version
-                FROM staging.review_cases
-                WHERE status = 'OPEN' AND stage_origin = 'MATCH'
-                ORDER BY review_case_id ASC
+                SELECT rc.review_case_id, rc.case_version, md.decision, md.proposal_json
+                FROM staging.review_cases rc
+                JOIN LATERAL (
+                    SELECT d.decision, d.proposal_json
+                    FROM audit.match_decisions d
+                    WHERE d.candidate_id = rc.candidate_id
+                      AND d.processing_run_id = rc.processing_run_id
+                    ORDER BY d.match_decision_id DESC
+                    LIMIT 1
+                ) md ON true
+                WHERE rc.status = 'OPEN'
+                  AND rc.stage_origin = 'MATCH'
+                  AND (
+                    md.decision = 'NEW_EVENT'
+                    OR (
+                      md.decision = 'REVIEW_REQUIRED'
+                      AND NOT EXISTS (
+                        SELECT 1
+                        FROM jsonb_array_elements(coalesce(md.proposal_json->'neighbors', '[]'::jsonb)) n
+                        WHERE coalesce(
+                          (n->>'cosine_similarity')::double precision,
+                          1.0 - (n->>'cosine_distance')::double precision,
+                          0.0
+                        ) >= 0.88
+                      )
+                    )
+                  )
+                ORDER BY rc.review_case_id ASC
                 LIMIT 100
                 """
             )
@@ -530,7 +572,9 @@ class PipelineController:
         repo = ReviewRepository(self.settings)
         operator = self.settings.operator_id or "diiblo"
         applied = 0
-        for cid, ver in ready:
+        for cid, ver, md_decision, proposal_json in ready:
+            if not _is_auto_publishable_match(md_decision, proposal_json):
+                continue
             try:
                 res = repo.decide(
                     int(cid),
@@ -725,7 +769,19 @@ class PipelineController:
                     for _ in range(max(10, cand_count * 2)):
                         if stop_event.is_set():
                             break
-                        if step_fn() is None:
+                        try:
+                            step_res = step_fn()
+                        except JobError as job_err:
+                            dur = round(time.monotonic() - ts, 2)
+                            self._log(
+                                "ERROR",
+                                stg,
+                                f"job=#{job_id} code=JOB_LEASE_OR_QUEUE_ERROR latency={dur}s detail={str(job_err)[:100]} retryable=true",
+                                job_id=job_id,
+                                retryable=True,
+                            )
+                            break
+                        if step_res is None:
                             break
                         ran += 1
                     if ran > 0:

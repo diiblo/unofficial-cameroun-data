@@ -175,8 +175,8 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange, onRe
     tooltip: { trigger: "axis", ...tooltip },
     grid: { left: 38, right: 12, top: 16, bottom: 28 },
     xAxis: { type: "category", data: trend.months, axisLabel: { color: chartText, fontSize: 9 }, axisLine: { lineStyle: { color: chartGrid } } },
-    yAxis: { type: "value", axisLabel: { color: chartText, fontSize: 9 }, splitLine: { lineStyle: { color: chartGrid } } },
-    series: [{ type: "line", data: trend.totals, smooth: true, symbolSize: 6, lineStyle: { color: "#22b8b0", width: 3 }, itemStyle: { color: "#f59e0b" }, areaStyle: { color: theme === "dark" ? "rgba(34,184,176,.12)" : "rgba(14,145,137,.12)" } }],
+    yAxis: { type: "value", min: 0, minInterval: 1, axisLabel: { color: chartText, fontSize: 9 }, splitLine: { lineStyle: { color: chartGrid } } },
+    series: [{ type: "line", data: trend.totals, smooth: 0.2, smoothMonotone: "x", symbolSize: 6, lineStyle: { color: "#22b8b0", width: 3 }, itemStyle: { color: "#f59e0b" }, areaStyle: { color: theme === "dark" ? "rgba(34,184,176,.12)" : "rgba(14,145,137,.12)" } }],
   };
   const citiesOption: EChartsCoreOption = {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, ...tooltip },
@@ -313,12 +313,19 @@ function CompareMode({ allEvents, comparison, theme, onComparisonChange }: Works
       .map(([k]) => k);
   }, [allEvents, comparison.dimension]);
 
+  const compareGrid = theme === "dark" ? "#26384d" : "#e5e9e7";
   const chartOption: EChartsCoreOption = {
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "shadow" },
+      backgroundColor: theme === "dark" ? "#101d2d" : "#ffffff",
+      borderColor: compareGrid,
+      textStyle: { color: theme === "dark" ? "#eef6ff" : "#172033" },
+    },
     legend: { type: "scroll", bottom: 0, textStyle: { color: theme === "dark" ? "#9fb0c4" : "#52636a", fontSize: 10 } },
     grid: { left: 42, right: 10, top: 16, bottom: 58 },
     xAxis: { type: "category", data: COMPARISON_METRICS.map(compactMetricLabel), axisLabel: { color: theme === "dark" ? "#9fb0c4" : "#52636a", fontSize: 10, rotate: 18 } },
-    yAxis: { type: "value", axisLabel: { color: theme === "dark" ? "#9fb0c4" : "#78909f" }, splitLine: { lineStyle: { color: theme === "dark" ? "#26384d" : "#e5e9e7" } } },
+    yAxis: { type: "value", minInterval: 1, axisLabel: { color: theme === "dark" ? "#9fb0c4" : "#78909f" }, splitLine: { lineStyle: { color: compareGrid } } },
     series: groups.map((group, index) => ({
       name: displayComparisonKey(group.key, comparison.dimension),
       type: "bar",

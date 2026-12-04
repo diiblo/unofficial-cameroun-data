@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, ExternalLink, LockKeyhole, MapPin, Moon, RefreshCw, Search, ShieldCheck, Sun, X } from "lucide-react";
 import { api } from "./lib/api";
 import { PipelinePanel } from "./components/PipelinePanel";
@@ -34,6 +34,8 @@ export default function App() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailRetry, setDetailRetry] = useState(0);
   const [dirty, setDirty] = useState(false);
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -71,7 +73,7 @@ export default function App() {
       api.items(tab, { q: query, region, eventType, geoIssue, limit: PAGE_SIZE, offset: 0 }).then((response) => {
         if (!active) return;
         setItems(response.items); setTotal(response.total); setHasMore(response.has_more);
-        setSelected((current) => response.items.find((item) => sameItem(current, item)) ?? response.items[0] ?? null);
+        setSelected((current) => dirtyRef.current && current ? current : response.items.find((item) => sameItem(current, item)) ?? response.items[0] ?? null);
       }).catch((e: Error) => setError(e.message)).finally(() => { if (active) setLoading(false); });
     }, 220);
     return () => { active = false; window.clearTimeout(timer); };
@@ -98,7 +100,7 @@ export default function App() {
   const selectTab = (next: Tab) => { if (next !== tab && confirmDiscard()) { setDirty(false); setTab(next); } };
   useEffect(() => {
     const navigate = (event: KeyboardEvent) => {
-      if (!event.altKey || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+      if (tab === "pipeline" || !event.altKey || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
       event.preventDefault();
       const currentIndex = selected ? items.findIndex((item) => sameItem(selected, item)) : -1;
       const nextIndex = event.key === "ArrowDown" ? Math.min(currentIndex + 1, items.length - 1) : Math.max(currentIndex - 1, 0);
@@ -106,7 +108,7 @@ export default function App() {
     };
     window.addEventListener("keydown", navigate);
     return () => window.removeEventListener("keydown", navigate);
-  }, [dirty, items, selected]);
+  }, [dirty, items, selected, tab]);
 
   const updateCounts = (counts: Meta["counts"]) => setMeta((current) => current ? { ...current, counts } : current);
   const removeAndAdvance = (removed: Detail) => {
@@ -146,7 +148,7 @@ export default function App() {
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><ShieldCheck size={18}/></div><div><h1>Cameroon DataViz · Admin Fact-Checking</h1><span className="privacy"><LockKeyhole size={10}/> Privé · 127.0.0.1:8081</span></div></div>
       <nav className="tabs" aria-label="Navigation administration">{(["pending", "published", "rejected", "pipeline"] as Tab[]).map((value) => {
-        const pipelineActive = value === "pipeline" && pipelineStatus && ["RUNNING", "PAUSED"].includes(pipelineStatus.state);
+        const pipelineActive = value === "pipeline" && pipelineStatus && ["RUNNING", "PAUSED", "STOPPING"].includes(pipelineStatus.state);
         const label = value === "pending" ? "À vérifier" : value === "published" ? "Publiés" : value === "rejected" ? "Rejetés" : "Pipeline IA";
         const queueCount = value === "pipeline" ? null : meta?.counts[value];
         return <button key={value} className={`${tab === value ? "active" : ""} ${value === "pipeline" ? "pipeline-tab" : ""}`} onClick={() => selectTab(value)}>{pipelineActive && <i/>}{label} {value === "pipeline" ? pipelineActive && <b>{pipelineStatus.batch.percent}%</b> : <b>{queueCount ?? "—"}</b>}</button>;

@@ -262,6 +262,8 @@
       "aliases": [
         "nkongsamba",
         "nkongsomba",
+        "nkonsamba",
+        "nkonssamba",
         "nks"
       ],
       "country": "Cameroun",
@@ -2548,6 +2550,14 @@
       "city": "Douala",
       "latitude": 4.0725,
       "longitude": 9.7239
+    },
+    "Nkozoa": {
+      "aliases": [
+        "nkozoa"
+      ],
+      "city": "Yaoundé",
+      "latitude": 3.9633,
+      "longitude": 11.5311
     }
   },
   "source": "GeoNames CM.txt (CC BY 4.0) + curated Cameroon neighborhoods"

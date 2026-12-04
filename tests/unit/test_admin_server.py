@@ -169,7 +169,7 @@ class AdminServerUnitTests(unittest.TestCase):
         )
         self.assertEqual(_location_key(loc, cleaned["department"]), expected_key)
 
-    def test_save_item_link_existing_and_revision_trail_and_reject_uses_decide(self) -> None:
+    def test_save_item_link_existing_does_not_overwrite_and_create_writes_revision_trail(self) -> None:
         from unittest.mock import patch
 
         executed: list[tuple[str, tuple]] = []
@@ -227,7 +227,12 @@ class AdminServerUnitTests(unittest.TestCase):
         with patch.object(store, "_connect", return_value=FakeConn()), patch(
             "telegram_data.review.ReviewRepository", FakeReviewRepo
         ):
-            res = store.save_item(
+            # 1. LINK_EXISTING sans target_event_id -> ValueError (jamais de fallback silencieux)
+            with self.assertRaises(ValueError):
+                store.save_item("review_case", 15, {"case_version": 2, "decision": "LINK_EXISTING"})
+
+            # 2. LINK_EXISTING valide -> appelle repo.decide et retourne SANS écraser l'événement cible
+            res_link = store.save_item(
                 "review_case",
                 15,
                 {
@@ -239,6 +244,28 @@ class AdminServerUnitTests(unittest.TestCase):
                         "event_type": "CRIME",
                         "event_subtype": "THEFT",
                         "city": "Yaoundé",
+                        "death_count": 99,
+                        "factual_summary": "Ne doit pas écraser la cible.",
+                    },
+                },
+            )
+            self.assertEqual(res_link["event_id"], 7)
+            self.assertNotIn("revision_no", res_link)
+            self.assertFalse(any("INSERT INTO core.event_revisions" in sql for sql, _ in executed))
+            self.assertFalse(any("UPDATE core.events" in sql for sql, _ in executed))
+
+            # 3. CREATE_EVENT -> crée l'événement puis journalise la révision admin
+            res_create = store.save_item(
+                "review_case",
+                17,
+                {
+                    "case_version": 1,
+                    "decision": "CREATE_EVENT",
+                    "reason": "Création admin",
+                    "fields": {
+                        "event_type": "CRIME",
+                        "event_subtype": "THEFT",
+                        "city": "Yaoundé",
                         "death_count": 2,
                         "factual_summary": "Fait mis à jour.",
                     },
@@ -246,16 +273,18 @@ class AdminServerUnitTests(unittest.TestCase):
             )
             store.reject_item("review_case", 16, {"case_version": 4, "reason": "Hors sujet"})
 
-        self.assertEqual(res["event_id"], 7)
-        self.assertEqual(res["revision_no"], 4)
+        self.assertEqual(res_create["event_id"], 7)
+        self.assertEqual(res_create["revision_no"], 4)
         self.assertEqual(decide_calls[0][0], (15,))
         self.assertEqual(decide_calls[0][1]["action"], "LINK_EXISTING")
         self.assertEqual(decide_calls[0][1]["expected_version"], 2)
         self.assertEqual(decide_calls[0][1]["event_id"], 7)
         self.assertEqual(decide_calls[0][1]["expected_event_revision"], 3)
-        self.assertEqual(decide_calls[1][0], (16,))
-        self.assertEqual(decide_calls[1][1]["action"], "REJECT_CANDIDATE")
-        self.assertEqual(decide_calls[1][1]["expected_version"], 4)
+        self.assertEqual(decide_calls[1][0], (17,))
+        self.assertEqual(decide_calls[1][1]["action"], "CREATE_EVENT")
+        self.assertEqual(decide_calls[2][0], (16,))
+        self.assertEqual(decide_calls[2][1]["action"], "REJECT_CANDIDATE")
+        self.assertEqual(decide_calls[2][1]["expected_version"], 4)
 
         rev_inserts = [p for sql, p in executed if "INSERT INTO core.event_revisions" in sql]
         self.assertEqual(len(rev_inserts), 1)
@@ -264,6 +293,62 @@ class AdminServerUnitTests(unittest.TestCase):
         self.assertEqual(after_json["impact_sources"]["death_count"], "admin:diiblo")
         self.assertTrue(any("INSERT INTO audit.canonical_corrections" in sql for sql, _ in executed))
         self.assertTrue(any("INSERT INTO core.event_impacts" in sql for sql, _ in executed))
+
+    def test_reject_event_and_restore_event_guard_and_embeddings(self) -> None:
+        from unittest.mock import patch
+
+        executed: list[str] = []
+        return_row = True
+
+        class FakeCursor:
+            def __init__(self) -> None:
+                self._next: list[object] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, sql: str, params=None) -> None:
+                executed.append(sql.strip())
+                if "RETURNING event_id" in sql:
+                    self._next = [(42,) if return_row else None]
+                elif "SELECT count(*)" in sql:
+                    self._next = [(0,)]
+
+            def fetchone(self):
+                return self._next.pop(0) if self._next else (0,)
+
+        class FakeConn:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def cursor(self):
+                return FakeCursor()
+
+            def commit(self) -> None:
+                pass
+
+        store = AdminStore(self.settings)
+        with patch.object(store, "_connect", return_value=FakeConn()):
+            store.reject_item("event", 42, {})
+            self.assertTrue(any("UPDATE core.event_embeddings SET is_current = false" in s for s in executed))
+
+            executed.clear()
+            store.restore_event(42)
+            self.assertTrue(any("AND status = 'SPLIT_ARCHIVED' RETURNING event_id" in s for s in executed))
+            self.assertTrue(any("SET is_current = true" in s for s in executed))
+
+            # Un événement MERGED ou inexistant ne peut jamais être restauré
+            return_row = False
+            with self.assertRaises(KeyError):
+                store.restore_event(99)
+            with self.assertRaises(KeyError):
+                store.reject_item("event", 99, {})
 
 
 if __name__ == "__main__":

@@ -2,8 +2,12 @@ import { useEffect, useMemo, useRef } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import cameroonRegions from "../data/cameroon_regions.json";
-import { EVENT_TYPE_COLORS, METRIC_LABELS, aggregateByField, eventsToMapGeoJson } from "../lib/analytics";
+import { EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, METRIC_LABELS, aggregateByField, eventsToMapGeoJson, humanizeLabel } from "../lib/analytics";
 import type { ImpactMetric, Theme, WebEvent } from "../types";
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
 
 interface CameroonMapProps {
   events: WebEvent[];
@@ -181,10 +185,11 @@ export function CameroonMap({
       const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 });
 
       map.on("mousemove", "cm-regions-fill", (e) => {
+        if (map.queryRenderedFeatures(e.point, { layers: ["cm-points", "cm-clusters"] }).length > 0) return;
         const feat = e.features?.[0];
         if (!feat) return;
         map.getCanvas().style.cursor = "pointer";
-        const rName = String(feat.properties?.region ?? "");
+        const rName = escapeHtml(String(feat.properties?.region ?? ""));
         const val = Number(feat.properties?.metric_value ?? 0);
         const cnt = Number(feat.properties?.event_count ?? 0);
         const metricLine =
@@ -197,6 +202,27 @@ export function CameroonMap({
           .addTo(map);
       });
       map.on("mouseleave", "cm-regions-fill", () => {
+        map.getCanvas().style.cursor = "";
+        popup.remove();
+      });
+      map.on("mousemove", "cm-points", (e) => {
+        const props = e.features?.[0]?.properties;
+        if (!props) return;
+        map.getCanvas().style.cursor = "pointer";
+        const rawType = String(props.event_type ?? "");
+        const cat = escapeHtml(EVENT_TYPE_LABELS[rawType] ?? humanizeLabel(rawType));
+        const loc = escapeHtml([props.city, props.region].filter(Boolean).join(", ") || "Lieu non précisé");
+        const date = escapeHtml(String(props.event_date || "Date non précisée"));
+        const rawSummary = String(props.factual_summary ?? "").trim();
+        const summary = rawSummary.length > 90 ? `${rawSummary.slice(0, 89)}…` : rawSummary;
+        popup
+          .setLngLat(e.lngLat)
+          .setHTML(
+            `<div class="map-tooltip"><strong>${cat}</strong>${summary ? `<div>${escapeHtml(summary)}</div>` : ""}<div>${loc} · ${date}</div></div>`,
+          )
+          .addTo(map);
+      });
+      map.on("mouseleave", "cm-points", () => {
         map.getCanvas().style.cursor = "";
         popup.remove();
       });
@@ -288,11 +314,10 @@ export function CameroonMap({
           <div className="legend-class"><i className="legend-swatch legend-low" /><span>Faible</span></div>
           <div className="legend-class"><i className="legend-swatch legend-medium" /><span>Intermédiaire</span></div>
           <div className="legend-class"><i className="legend-swatch legend-high" /><span>Élevé · max. {regionStats.maxVal}</span></div>
-          <div className="legend-class"><i className="legend-swatch legend-uncovered" /><span>Non couvert</span></div>
         </div>
         <div className="legend-symbols" aria-label="Symboles ponctuels de la carte">
           <span><i className="legend-dot legend-cluster" />Agrégat (cluster)</span>
-          <span><i className="legend-dot legend-event" />Fait géolocalisé</span>
+          <span><i className="legend-dot legend-event" />Fait géolocalisé (couleur par catégorie)</span>
         </div>
         <div className="legend-note legend-region-note">
           <strong>{pointsFc.features.length}</strong> point(s) affiché(s), uniquement avec une précision Ville/Quartier.

@@ -539,7 +539,6 @@ class AdminStore:
         return int(cur.fetchone()[0])
 
     def save_item(self, kind: str, item_id: int, payload: dict[str, Any]) -> dict[str, Any]:
-        cleaned = self._validate_fields(payload.get("fields") or {})
         decision = str(payload.get("decision") or ("UPDATE_EVENT" if kind == "event" else "CREATE_EVENT")).strip()
         reason = str(payload.get("reason") or "Fact-checking via dashboard admin").strip()
         operator = self.settings.operator_id or "diiblo"
@@ -548,10 +547,11 @@ class AdminStore:
             from telegram_data.review import ReviewRepository
             repo = ReviewRepository(self.settings)
             expected_ver = int(payload.get("case_version") or 1)
-            target_ev = int(payload["target_event_id"]) if payload.get("target_event_id") else None
-            action = "LINK_EXISTING" if decision == "LINK_EXISTING" and target_ev else "CREATE_EVENT"
-            expected_event_revision: int | None = None
-            if action == "LINK_EXISTING":
+            raw_target = payload.get("target_event_id")
+            if decision == "LINK_EXISTING":
+                if raw_target is None or str(raw_target).strip() == "":
+                    raise ValueError("Événement cible requis pour LINK_EXISTING.")
+                target_ev = int(raw_target)
                 with self._connect() as conn, conn.cursor() as cur:
                     cur.execute(
                         "SELECT current_revision_no FROM core.events WHERE event_id = %s AND status = 'ACTIVE'",
@@ -561,17 +561,33 @@ class AdminStore:
                     if row is None or row[0] is None:
                         raise KeyError(f"Événement cible actif introuvable : {target_ev}")
                     expected_event_revision = int(row[0])
+                res = repo.decide(
+                    item_id,
+                    action="LINK_EXISTING",
+                    operator_id=operator,
+                    reason=reason,
+                    expected_version=expected_ver,
+                    event_id=target_ev,
+                    expected_event_revision=expected_event_revision,
+                )
+                event_id = int(res["event_id"])
+                with self._connect() as conn, conn.cursor() as cur:
+                    counts = self.get_counts(cur)
+                return {"status": "OK", "event_id": event_id, "counts": counts}
+
+            cleaned = self._validate_fields(payload.get("fields") or {})
             res = repo.decide(
                 item_id,
-                action=action,
+                action="CREATE_EVENT",
                 operator_id=operator,
                 reason=reason,
                 expected_version=expected_ver,
-                event_id=target_ev if action == "LINK_EXISTING" else None,
-                expected_event_revision=expected_event_revision,
+                event_id=None,
+                expected_event_revision=None,
             )
             event_id = int(res["event_id"])
         else:
+            cleaned = self._validate_fields(payload.get("fields") or {})
             event_id = int(item_id)
 
         with self._connect() as conn:
@@ -743,7 +759,16 @@ class AdminStore:
             return {"status": "OK", "counts": counts}
         with self._connect() as conn:
             with conn.cursor() as cur:
-                cur.execute("UPDATE core.events SET status = 'SPLIT_ARCHIVED', updated_at = NOW() WHERE event_id = %s", (item_id,))
+                cur.execute(
+                    "UPDATE core.events SET status = 'SPLIT_ARCHIVED', updated_at = NOW() WHERE event_id = %s RETURNING event_id",
+                    (item_id,),
+                )
+                if cur.fetchone() is None:
+                    raise KeyError(f"Événement introuvable : {item_id}")
+                cur.execute(
+                    "UPDATE core.event_embeddings SET is_current = false WHERE event_id = %s AND is_current = true",
+                    (item_id,),
+                )
                 counts = self.get_counts(cur)
             conn.commit()
         return {"status": "OK", "counts": counts}
@@ -752,11 +777,25 @@ class AdminStore:
         with self._connect() as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "UPDATE core.events SET status = 'ACTIVE', updated_at = NOW() WHERE event_id = %s RETURNING event_id",
+                    "UPDATE core.events SET status = 'ACTIVE', updated_at = NOW() WHERE event_id = %s AND status = 'SPLIT_ARCHIVED' RETURNING event_id",
                     (event_id,),
                 )
                 if cur.fetchone() is None:
-                    raise KeyError(f"Événement introuvable : {event_id}")
+                    raise KeyError(f"Événement archivé introuvable : {event_id}")
+                cur.execute(
+                    """
+                    UPDATE core.event_embeddings
+                    SET is_current = true
+                    WHERE event_embedding_id = (
+                        SELECT event_embedding_id
+                        FROM core.event_embeddings
+                        WHERE event_id = %s
+                        ORDER BY revision_no DESC, event_embedding_id DESC
+                        LIMIT 1
+                    )
+                    """,
+                    (event_id,),
+                )
                 counts = self.get_counts(cur)
             conn.commit()
         return {"status": "OK", "event_id": event_id, "counts": counts}
@@ -872,7 +911,7 @@ def make_admin_handler(
             # Fichiers statiques SPA
             rel = path.lstrip("/") or "index.html"
             candidate = (resolved_static / rel).resolve()
-            if not str(candidate).startswith(str(resolved_static)) or not candidate.is_file():
+            if not candidate.is_relative_to(resolved_static) or not candidate.is_file():
                 candidate = resolved_static / "index.html"
             if not candidate.is_file():
                 self._send_json({"status": "ERROR", "error": "Frontend admin non compilé."}, HTTPStatus.NOT_FOUND)

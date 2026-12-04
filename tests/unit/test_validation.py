@@ -161,6 +161,32 @@ class ValidationUnitTests(unittest.TestCase):
         res_dist_city = validation.normalize_event_location({**base_loc, "district_raw": "Bafoussam"})
         self.assertEqual((res_dist_city.city, res_dist_city.region, res_dist_city.location_precision), ("Bafoussam", "Ouest", "CITY"))
 
+        # 10. Pass-2 : "<quartier> à <ville>", "<Ville> <Quartier>", fautes de frappe Nkongsamba, et axe routier intra-région
+        res_nyalla = validation.normalize_event_location({**base_loc, "city_raw": "Nyalla à Douala"})
+        self.assertEqual(
+            (res_nyalla.region, res_nyalla.city, res_nyalla.neighborhood, res_nyalla.location_precision),
+            ("Littoral", "Douala", "Nyalla", "NEIGHBORHOOD"),
+        )
+        self.assertIsNotNone(res_nyalla.latitude)
+
+        res_nkozoa = validation.normalize_event_location({**base_loc, "city_raw": "Yaoundé Nkozoa"})
+        self.assertEqual(
+            (res_nkozoa.region, res_nkozoa.city, res_nkozoa.neighborhood, res_nkozoa.location_precision),
+            ("Centre", "Yaoundé", "Nkozoa", "NEIGHBORHOOD"),
+        )
+        self.assertAlmostEqual(res_nkozoa.latitude, 3.9633, places=4)
+        self.assertAlmostEqual(res_nkozoa.longitude, 11.5311, places=4)
+
+        res_nks = validation.normalize_event_location({**base_loc, "city_raw": "Nkonssamba"})
+        self.assertEqual((res_nks.region, res_nks.city, res_nks.location_precision), ("Littoral", "Nkongsamba", "CITY"))
+
+        res_corridor = validation.normalize_event_location({**base_loc, "city_raw": "Axe Bafoussam–Dschang"})
+        self.assertIsNone(res_corridor.city)
+        self.assertEqual(res_corridor.region, "Ouest")
+        self.assertEqual(res_corridor.locality, "Axe Bafoussam–Dschang")
+        self.assertEqual(res_corridor.location_precision, "REGION")
+        self.assertIn("ROAD_CORRIDOR_AXIS", res_corridor.flags)
+
     def test_validate_and_normalize_candidate_routes_auto_review_and_rejected(self):
         pub = datetime(2026, 1, 10, 12, 0, 0, tzinfo=timezone.utc)
         text = "Un grave accident de la route à Yaoundé ce matin a fait 2 morts et plusieurs blessés, environ 10 déplacés."

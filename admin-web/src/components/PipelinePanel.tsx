@@ -31,7 +31,7 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
 
   useEffect(() => {
     setLiveElapsed(status.elapsed_seconds);
-    if (status.state !== "RUNNING") return;
+    if (status.state !== "RUNNING" && status.state !== "STOPPING") return;
     let timer: number;
     const tick = () => { setLiveElapsed((prev) => prev + 1); timer = window.setTimeout(tick, 1000); };
     timer = window.setTimeout(tick, 1000);
