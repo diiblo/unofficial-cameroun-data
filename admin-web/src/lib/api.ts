@@ -1,4 +1,4 @@
-import type { Detail, EventFields, ItemFilters, ItemsResponse, Meta, Tab } from "./types";
+import type { Detail, EventFields, ItemFilters, ItemsResponse, Meta, PipelineAction, PipelineLogsResponse, PipelineStatus, Tab } from "./types";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
@@ -14,6 +14,13 @@ export const api = {
   reject: (detail: Detail, reason?: string) => request<{ status: "OK"; counts: Meta["counts"] }>(`/api/items/${detail.kind}/${detail.id}/reject`, { method: "POST", body: JSON.stringify({ case_version: detail.case_version, reason }) }),
   restore: (id: number) => request<{ status: "OK"; event_id: number; counts: Meta["counts"] }>(`/api/items/event/${id}/restore`, { method: "POST", body: "{}" }),
   publish: () => request<{ status: "OK"; active_events_count: number; geolocated_events_count: number; reconciliation_delta: number }>("/api/publish", { method: "POST", body: "{}" }),
+  pipelineStatus: () => request<PipelineStatus>("/api/pipeline/status"),
+  pipelineAction: (body: PipelineAction) => request<{ status: "OK"; pipeline: PipelineStatus }>("/api/pipeline/action", { method: "POST", body: JSON.stringify(body) }),
+  pipelineLogs: (filters: { level: string; stage: string; q: string; limit?: number }) => {
+    const params = new URLSearchParams({ level: filters.level, stage: filters.stage, q: filters.q, limit: String(filters.limit ?? 200) });
+    return request<PipelineLogsResponse>(`/api/pipeline/logs?${params}`);
+  },
+  clearPipelineLogs: () => request<{ status: "OK" }>("/api/pipeline/logs/clear", { method: "POST", body: "{}" }),
 };
 
 export function buildItemsQuery(tab: Tab, filters: ItemFilters): string {

@@ -1,0 +1,44 @@
+# Surcharge Compose locale pour que le dashboard Admin (:8081) puisse piloter
+# Ollama sur 127.0.0.1:11434 et contrôler la santé du portail public (:8080)
+# tout en restant strictement lié à 127.0.0.1 (jamais exposé sur le réseau).
+services:
+  admin:
+    network_mode: host
+    ports: !reset []
+    environment:
+      DATABASE_URL: ${ADMIN_DATABASE_URL:-${DATABASE_URL:-}}
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
+      TELEGRAM_DATA_OPERATOR_ID: ${TELEGRAM_DATA_OPERATOR_ID:-diiblo}
+      TELEGRAM_PUBLIC_CHANNEL_USERNAME: ${TELEGRAM_PUBLIC_CHANNEL_USERNAME:-}
+      TELEGRAM_DATA_ATTESTATION_PATH: /run/attestation.json
+      TELEGRAM_DATA_PIPELINE_LOG: /app/data/private/logs/pipeline.jsonl
+      TELEGRAM_DATA_WEB_HEALTH_URL: http://127.0.0.1:${TELEGRAM_DATA_WEB_PORT:-8080}/healthz
+    volumes:
+      - type: bind
+        source: ./data/output
+        target: /app/data/output
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ./data/private/logs
+        target: /app/data/private/logs
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ./data/private/gate10/attestation.json
+        target: /run/attestation.json
+        read_only: true
+        bind:
+          create_host_path: false
+    command:
+      [
+        "admin-serve",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "${TELEGRAM_DATA_ADMIN_PORT:-8081}",
+        "--static-dir",
+        "/app/admin_dist",
+        "--export-dir",
+        "/app/data/output/web",
+      ]

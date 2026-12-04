@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronRight, ExternalLink, LockKeyhole, MapPin, Moon, RefreshCw, Search, ShieldCheck, Sun, X } from "lucide-react";
 import { api } from "./lib/api";
+import { PipelinePanel } from "./components/PipelinePanel";
 import { contextLabel, formatDate, isFieldsDirty, parseNullableImpact, taxonomyLabel } from "./lib/helpers";
-import type { Detail, EventFields, ListItem, Meta, Tab } from "./lib/types";
+import type { Detail, EventFields, ListItem, Meta, PipelineStatus, Tab } from "./lib/types";
 
 type Theme = "dark" | "light";
 type Decision = "CREATE_EVENT" | "LINK_EXISTING" | "UPDATE_EVENT";
@@ -35,6 +36,7 @@ export default function App() {
   const [needsPublish, setNeedsPublish] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pipelineStatus, setPipelineStatus] = useState<PipelineStatus | null>(null);
 
   const notify = useCallback((message: string) => { setToast(message); window.setTimeout(() => setToast(null), 4200); }, []);
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("cameroon-admin-theme", theme); }, [theme]);
@@ -46,6 +48,14 @@ export default function App() {
   }, []);
   useEffect(() => {
     let active = true;
+    const refresh = () => api.pipelineStatus().then((next) => { if (active) setPipelineStatus(next); }).catch((e: Error) => { if (tab === "pipeline") setError(e.message); });
+    void refresh();
+    const timer = window.setInterval(refresh, tab === "pipeline" ? 2500 : 8000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [tab]);
+  useEffect(() => {
+    let active = true;
+    if (tab === "pipeline") { setLoading(false); return () => { active = false; }; }
     const timer = window.setTimeout(() => {
       setLoading(true);
       api.items(tab, { q: query, region, eventType, geoIssue, limit: PAGE_SIZE, offset: 0 }).then((response) => {
@@ -112,14 +122,19 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <div className="brand"><div className="brand-mark"><ShieldCheck size={18}/></div><div><h1>Cameroon DataViz · Admin Fact-Checking</h1><span className="privacy"><LockKeyhole size={10}/> Privé · 127.0.0.1:8081</span></div></div>
-      <nav className="tabs" aria-label="Files de validation">{(["pending", "published", "rejected"] as Tab[]).map((value) => <button key={value} className={tab === value ? "active" : ""} onClick={() => setTab(value)}>{value === "pending" ? "À vérifier" : value === "published" ? "Publiés" : "Rejetés"} <b>{meta?.counts[value] ?? "—"}</b></button>)}</nav>
+      <nav className="tabs" aria-label="Navigation administration">{(["pending", "published", "rejected", "pipeline"] as Tab[]).map((value) => {
+        const pipelineActive = value === "pipeline" && pipelineStatus && ["RUNNING", "PAUSED"].includes(pipelineStatus.state);
+        const label = value === "pending" ? "À vérifier" : value === "published" ? "Publiés" : value === "rejected" ? "Rejetés" : "Pipeline IA";
+        const queueCount = value === "pipeline" ? null : meta?.counts[value];
+        return <button key={value} className={`${tab === value ? "active" : ""} ${value === "pipeline" ? "pipeline-tab" : ""}`} onClick={() => setTab(value)}>{pipelineActive && <i/>}{label} {value === "pipeline" ? pipelineActive && <b>{pipelineStatus.batch.percent}%</b> : <b>{queueCount ?? "—"}</b>}</button>;
+      })}</nav>
       <div className="top-actions"><button className="icon-button" aria-label={`Activer le mode ${theme === "dark" ? "clair" : "sombre"}`} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button><span className="operator"><span/> {meta?.operator_id ?? "…"}</span><a className="public-map-link" href="http://127.0.0.1:8080" target="_blank" rel="noreferrer">Carte publique ↗</a><button className={`button primary publish ${needsPublish ? "needs-publish" : ""}`} disabled={busy} onClick={() => void publish()}><RefreshCw size={15} className={busy ? "spin" : ""}/> Republier sur la carte{needsPublish ? " •" : ""}</button></div>
     </header>
-    <main className="workspace">
+    {tab === "pipeline" ? pipelineStatus ? <PipelinePanel status={pipelineStatus} onStatus={setPipelineStatus} onError={setError}/> : <main className="pipeline-loading">Chargement du pipeline…</main> : <main className="workspace">
       <Queue items={items} selected={selected} query={query} region={region} eventType={eventType} geoIssue={geoIssue} meta={meta} total={total} hasMore={hasMore} loading={loading} loadingMore={loadingMore} hasActiveFilters={Boolean(query || region || eventType || geoIssue)} onQuery={setQuery} onRegion={setRegion} onEventType={setEventType} onGeoIssue={setGeoIssue} onReset={resetFilters} onLoadMore={loadMore} onSelect={setSelected}/>
       <Source detail={detail} meta={meta}/>
       <ReviewForm detail={detail} meta={meta} busy={busy} onBusy={setBusy} onError={setError} onNotify={notify} onCounts={updateCounts} onSaved={handleSaved} onRemove={(removed) => { setNeedsPublish(true); removeAndAdvance(removed); }}/>
-    </main>
+    </main>}
     {toast && <div className="toast success"><Check size={17}/>{toast}</div>}{error && <div className="toast error"><X size={17}/><span>{error}</span><button onClick={() => setError(null)}><X size={14}/></button></div>}
   </div>;
 }

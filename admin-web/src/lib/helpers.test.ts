@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildItemsQuery } from "./api";
-import { parseNullableImpact, taxonomyLabel } from "./helpers";
+import { formatDuration, parseNullableImpact, progressWidth, taxonomyLabel } from "./helpers";
 
 describe("parseNullableImpact", () => {
   it.each([["", null], ["0", 0], ["3", 3]])("convertit %j en %j", (input, expected) => {
@@ -21,5 +21,21 @@ describe("buildItemsQuery", () => {
     const params = new URLSearchParams(query);
 
     expect(Object.fromEntries(params)).toEqual({ tab: "published", q: "feu marché", region: "Littoral", event_type: "FIRE", geo_issue: "1", limit: "50", offset: "100" });
+  });
+});
+
+describe("pipeline helpers", () => {
+  it("formate proprement les durées", () => {
+    expect(formatDuration(0)).toBe("0s");
+    expect(formatDuration(125)).toBe("2m 5s");
+    expect(formatDuration(3661)).toBe("1h 1m 1s");
+    expect(formatDuration(null)).toBe("—");
+  });
+
+  it("calcule et borne les largeurs de progression", () => {
+    expect(progressWidth(25, 50)).toBe(50);
+    expect(progressWidth(80, 50)).toBe(100);
+    expect(progressWidth(-2, 50)).toBe(0);
+    expect(progressWidth(10, 0)).toBe(0);
   });
 });

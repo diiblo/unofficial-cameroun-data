@@ -20,6 +20,7 @@ import psycopg
 
 from telegram_data.analytics import AnalyticsRepository
 from telegram_data.extraction import load_taxonomy
+from telegram_data.pipeline_controller import PipelineController
 from telegram_data.settings import Settings
 from telegram_data.validation import load_geo_reference, normalize_event_location
 
@@ -647,8 +648,13 @@ class AdminStore:
         }
 
 
-def make_admin_handler(store: AdminStore, static_dir: Path) -> type[BaseHTTPRequestHandler]:
+def make_admin_handler(
+    store: AdminStore,
+    static_dir: Path,
+    pipeline: PipelineController | None = None,
+) -> type[BaseHTTPRequestHandler]:
     resolved_static = static_dir.resolve()
+    controller = pipeline or PipelineController(store.settings, export_dir=store.export_dir)
 
     class AdminHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
@@ -682,6 +688,30 @@ def make_admin_handler(store: AdminStore, static_dir: Path) -> type[BaseHTTPRequ
                     return
                 if path == "/api/meta":
                     self._send_json(store.get_meta())
+                    return
+                if path == "/api/pipeline/status":
+                    self._send_json(controller.get_status())
+                    return
+                if path == "/api/pipeline/logs":
+                    qs = parse_qs(parsed.query)
+                    self._send_json(
+                        controller.get_logs(
+                            level=(qs.get("level") or ["ALL"])[0],
+                            stage=(qs.get("stage") or ["ALL"])[0],
+                            query=(qs.get("q") or [""])[0],
+                            limit=int((qs.get("limit") or ["200"])[0]),
+                        )
+                    )
+                    return
+                if path == "/api/pipeline/logs/export":
+                    data = controller.export_logs_jsonl()
+                    self.send_response(HTTPStatus.OK)
+                    self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+                    self.send_header("Content-Disposition", 'attachment; filename="pipeline-logs.jsonl"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    self.wfile.write(data)
                     return
                 if path == "/api/items":
                     qs = parse_qs(parsed.query)
@@ -739,6 +769,12 @@ def make_admin_handler(store: AdminStore, static_dir: Path) -> type[BaseHTTPRequ
                 body = self._read_json()
                 if parsed.path == "/api/publish":
                     self._send_json(store.publish_web_snapshot())
+                    return
+                if parsed.path == "/api/pipeline/action":
+                    self._send_json(controller.handle_action(body))
+                    return
+                if parsed.path == "/api/pipeline/logs/clear":
+                    self._send_json(controller.clear_logs())
                     return
                 if len(parts) == 5 and parts[0] == "api" and parts[1] == "items" and parts[2] in {"review_case", "event"}:
                     item_id = int(parts[3])
