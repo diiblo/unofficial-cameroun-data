@@ -161,7 +161,7 @@ class PipelineController:
                 "text": text,
                 "retryable": retryable,
             }
-            self._logs.appendleft(entry)
+            self._logs.append(entry)
         try:
             self.log_file.parent.mkdir(parents=True, exist_ok=True)
             with self.log_file.open("a", encoding="utf-8") as fh:
@@ -201,7 +201,7 @@ class PipelineController:
                 or q in e["stage"].lower()
                 or (e["message_id"] is not None and q in f"#{e['message_id']}")
             )
-        ][:safe_limit]
+        ][-safe_limit:]
         return {
             "logs": filtered,
             "counts": counts,
@@ -210,7 +210,7 @@ class PipelineController:
 
     def export_logs_jsonl(self) -> bytes:
         with self._lock:
-            lines = [json.dumps(entry, ensure_ascii=False) for entry in reversed(self._logs)]
+            lines = [json.dumps(entry, ensure_ascii=False) for entry in self._logs]
         return ("\n".join(lines) + ("\n" if lines else "")).encode("utf-8")
 
     def clear_logs(self) -> dict[str, Any]:

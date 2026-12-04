@@ -52,6 +52,10 @@ class PipelineControllerUnitTests(unittest.TestCase):
         self.controller._log("OK", "MATCH", "msg=#2893 decision=CREATE_EVENT", message_id=2893)
         self.controller._log("ERROR", "OLLAMA", "msg=#2890 code=OLLAMA_TIMEOUT", message_id=2890, job_id=77, retryable=True)
 
+        all_logs = self.controller.get_logs()
+        self.assertEqual(all_logs["logs"][-1]["stage"], "OLLAMA")
+        self.assertEqual(all_logs["logs"][-2]["stage"], "MATCH")
+
         err_only = self.controller.get_logs(level="ERROR", stage="OLLAMA", query="2890")
         self.assertEqual(len(err_only["logs"]), 1)
         self.assertTrue(err_only["logs"][0]["retryable"])

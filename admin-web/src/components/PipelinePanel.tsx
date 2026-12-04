@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Clipboard, Download, Pause, Play, RefreshCw, RotateCcw, Search, Square } from "lucide-react";
+import { ArrowDown, Clipboard, Download, Pause, Play, RefreshCw, RotateCcw, Search, Square } from "lucide-react";
 import { api } from "../lib/api";
 import { formatDuration, progressWidth } from "../lib/helpers";
 import type { PipelineAction, PipelineLogLevel, PipelineLogsResponse, PipelineLogStage, PipelineStage, PipelineStatus } from "../lib/types";
@@ -36,7 +36,23 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
     const timer = window.setInterval(() => void loadLogs(), 2500);
     return () => window.clearInterval(timer);
   }, [loadLogs]);
-  useEffect(() => { if (autoScroll) viewport.current?.scrollTo({ top: viewport.current.scrollHeight, behavior: "smooth" }); }, [autoScroll, logs.logs]);
+  useEffect(() => {
+    const el = viewport.current;
+    if (autoScroll && el) el.scrollTop = el.scrollHeight;
+  }, [autoScroll, logs.logs]);
+
+  const handleLogScroll = () => {
+    const el = viewport.current;
+    if (!el) return;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 32;
+    if (!atBottom && autoScroll) setAutoScroll(false);
+    else if (atBottom && !autoScroll) setAutoScroll(true);
+  };
+  const jumpToLatest = () => {
+    setAutoScroll(true);
+    const el = viewport.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  };
 
   const act = async (body: PipelineAction) => {
     setActing(true);
@@ -56,22 +72,29 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
   const batchTotal = status.batch.target || Math.max(status.batch.processed + status.batch.remaining, 1);
   const started = status.started_at ? new Date(status.started_at).toLocaleTimeString("fr-FR") : "—";
   const running = status.state === "RUNNING";
+  const activeRun = ["RUNNING", "PAUSED", "STOPPING"].includes(status.state);
+  const canRestartNew = ["PAUSED", "COMPLETED", "ERROR"].includes(status.state);
+  const primaryButton = running
+    ? <button className="warning" disabled={acting} onClick={() => void act({ action: "pause" })}><Pause size={12}/> Mettre en pause</button>
+    : status.state === "PAUSED"
+      ? <button className="primary" disabled={acting} onClick={() => void act({ action: "continue" })}><Play size={12}/> Reprendre ({status.batch.processed}/{status.batch.target || "∞"})</button>
+      : status.state === "STOPPING"
+        ? <button disabled>Arrêt en cours…</button>
+        : <button className="primary" disabled={acting} onClick={() => void act({ action: "play" })}><Play size={12}/> Lancer ({status.batch_size || "Continu"})</button>;
   return <main className="pipeline-page">
     <section className="pipeline-card hero-card">
       <div className="pipeline-hero-head">
         <div><div className="pipeline-eyebrow">PILOTAGE TRAITEMENT IA</div><h2>Run #{status.run_id ?? "prêt"} — {status.model_id} · {status.prompt_version}</h2></div>
         <span className={`pipeline-status state-${status.state.toLowerCase()}`}><i/>{statusLabels[status.state]}{status.current_stage !== "IDLE" && ` · ${status.current_stage}`}</span>
         <div className="telemetry">{status.system.cpu_percent !== null && <span>CPU {status.system.cpu_percent}%</span>}{status.system.ram_used_gb !== null && status.system.ram_total_gb !== null && <span>RAM {status.system.ram_used_gb} / {status.system.ram_total_gb} Go</span>}</div>
-        <div className="batch-config"><label>TAILLE DU LOT</label><div>{[25, 50, 100, 250, 0].map((size) => <button key={size} className={status.batch_size === size ? "selected" : ""} disabled={acting} onClick={() => void act({ action: "config", batch_size: size })}>{size || "Continu"}</button>)}</div></div>
+        <div className="batch-config" title={activeRun ? "Modifiable à l'arrêt" : undefined}><label>TAILLE DU LOT</label><div>{[25, 50, 100, 250, 0].map((size) => <button key={size} className={status.batch_size === size ? "selected" : ""} disabled={acting || activeRun} onClick={() => void act({ action: "config", batch_size: size })}>{size || "Continu"}</button>)}</div></div>
         <label className="switch-field"><span>Auto-publication carte</span><button role="switch" aria-checked={status.auto_publish} className={status.auto_publish ? "on" : ""} disabled={acting} onClick={() => void act({ action: "config", auto_publish: !status.auto_publish })}><i/><b>{status.auto_publish ? "ON" : "OFF"}</b></button></label>
       </div>
       <div className="pipeline-controls">
-        <button disabled={acting || ["RUNNING", "PAUSED", "STOPPING"].includes(status.state)} onClick={() => void act({ action: "play" })}><Play size={12}/> Play</button>
-        <button className="warning" disabled={acting || status.state !== "RUNNING"} onClick={() => void act({ action: "pause" })}><Pause size={12}/> Pause</button>
-        <button disabled={acting || status.state !== "PAUSED"} onClick={() => void act({ action: "continue" })}><Play size={12}/> Continuer</button>
-        <button className="danger" disabled={acting || !["RUNNING", "PAUSED"].includes(status.state)} onClick={() => void act({ action: "stop" })}><Square size={11}/> Stop</button>
-        <button disabled={acting || status.state === "STOPPING"} onClick={() => void act({ action: "renew" })}><RotateCcw size={12}/> Renew</button>
-        {status.corpus.failed_jobs > 0 && <button className="danger" disabled={acting} onClick={() => void act({ action: "retry_failed" })}>Relancer {status.corpus.failed_jobs} échecs</button>}
+        {primaryButton}
+        {["RUNNING", "PAUSED"].includes(status.state) && <button className="danger" disabled={acting} onClick={() => void act({ action: "stop" })}><Square size={11}/> Arrêter</button>}
+        {canRestartNew && <button disabled={acting} onClick={() => void act({ action: "renew" })}><RotateCcw size={12}/> Nouveau lot</button>}
+        {status.corpus.failed_jobs > 0 && <button className="danger" disabled={acting || running || status.state === "STOPPING"} onClick={() => void act({ action: "retry_failed" })}><RefreshCw size={11}/> Relancer {status.corpus.failed_jobs} échecs</button>}
         <span className="timing">Démarré {started} · Écoulé {formatDuration(status.elapsed_seconds)} · Restant ~{formatDuration(status.eta_seconds)}</span>
       </div>
       <div className="progress-header"><span>Progression du lot : {status.batch.processed} / {status.batch.target || "∞"} messages traités</span><strong>{status.batch.percent.toLocaleString("fr-FR")} %</strong></div>
@@ -92,7 +115,10 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
       <section className="pipeline-card logs-card">
         <div className="logs-head"><div><div className="section-label">OBSERVABILITÉ & LOGS STRUCTURÉS</div><h2>Flux de logs en direct</h2></div><span className={`live-badge ${running ? "pulse" : ""}`}>● LIVE</span><button className={autoScroll ? "selected" : ""} onClick={() => setAutoScroll((value) => !value)}>Auto-scroll {autoScroll ? "ON" : "OFF"}</button><a href="/api/pipeline/logs/export" download><Download size={12}/> Exporter .jsonl</a><button onClick={() => void clearLogs()}>Effacer</button></div>
         <div className="log-filters"><div>{levels.map(([value, label]) => <button key={value} className={`${level === value ? "selected" : ""} level-${value.toLowerCase()}`} onClick={() => setLevel(value)}>{label} {logs.counts[value.toLowerCase() as keyof typeof logs.counts]}</button>)}</div><select aria-label="Filtrer les logs par étape" value={stage} onChange={(event) => setStage(event.target.value as typeof stage)}>{stages.map((value) => <option key={value} value={value}>{value === "ALL" ? "Étape · Toutes" : value}</option>)}</select><label><Search size={12}/><input aria-label="Rechercher dans les logs" placeholder="Filtrer #msg, ville, code erreur…" value={search} onChange={(event) => setSearch(event.target.value)}/></label></div>
-        <div className="log-viewport" ref={viewport}>{logs.logs.length === 0 && <div className="log-empty">Aucune ligne de log.</div>}{logs.logs.map((entry) => <div className={`log-row log-${entry.level.toLowerCase()}`} key={entry.id}><time dateTime={entry.iso}>{entry.ts}</time><b>{entry.level}</b><span>{entry.stage}</span><code>{entry.text}</code>{entry.level === "ERROR" && entry.retryable && (entry.job_id !== null || entry.message_id !== null) && <button onClick={() => void act({ action: "retry_job", ...(entry.job_id !== null ? { job_id: entry.job_id } : { message_id: entry.message_id! }) })}><RefreshCw size={10}/> Relancer</button>}</div>)}</div>
+        <div className="log-viewport-wrap">
+          <div className="log-viewport" ref={viewport} onScroll={handleLogScroll}>{logs.logs.length === 0 && <div className="log-empty">Aucune ligne de log.</div>}{logs.logs.map((entry) => <div className={`log-row log-${entry.level.toLowerCase()}`} key={entry.id}><time dateTime={entry.iso}>{entry.ts}</time><b>{entry.level}</b><span>{entry.stage}</span><code>{entry.text}</code>{entry.level === "ERROR" && entry.retryable && (entry.job_id !== null || entry.message_id !== null) && <button onClick={() => void act({ action: "retry_job", ...(entry.job_id !== null ? { job_id: entry.job_id } : { message_id: entry.message_id! }) })}><RefreshCw size={10}/> Relancer</button>}</div>)}</div>
+          {!autoScroll && logs.logs.length > 0 && <button className="jump-live" onClick={jumpToLatest}><ArrowDown size={11}/> Revenir en direct</button>}
+        </div>
         <footer>{logs.logs.length} lignes · {logs.retention_note}</footer>
       </section>
     </div>
