@@ -589,6 +589,16 @@ class ExtractionUnitTests(unittest.TestCase):
         self.assertIs(captured[0].get("think"), False)
         self.assertNotIn("think", captured[1])
 
+    def test_locate_quote_offsets_accent_dash_fallback_and_non_retryable_fabricated(self):
+        source = "Éboulement — 3 morts à l’Extrême-Nord (Cameroun)."
+        start, end = extraction.locate_quote_offsets(source, "Eboulement - 3 morts a l'Extreme Nord")
+        self.assertEqual(source[start:end], "Éboulement — 3 morts à l’Extrême-Nord")
+
+        with self.assertRaises(extraction.ExtractionError) as err:
+            extraction.locate_quote_offsets(source, "citation absente du texte")
+        self.assertEqual(err.exception.error_code, "FABRICATED_EVIDENCE_QUOTE")
+        self.assertFalse(err.exception.retryable)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -30,6 +30,10 @@ export default function App() {
   const [hasMore, setHasMore] = useState(false);
   const [selected, setSelected] = useState<ListItem | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detailRetry, setDetailRetry] = useState(0);
+  const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,11 +51,17 @@ export default function App() {
     }).catch((e: Error) => setError(e.message));
   }, []);
   useEffect(() => {
-    let active = true;
-    const refresh = () => api.pipelineStatus().then((next) => { if (active) setPipelineStatus(next); }).catch((e: Error) => { if (tab === "pipeline") setError(e.message); });
+    let cancelled = false;
+    let timer: number | undefined;
+    let controller: AbortController | undefined;
+    const refresh = async () => {
+      controller = new AbortController();
+      try { const next = await api.pipelineStatus(controller.signal); if (!cancelled) setPipelineStatus(next); }
+      catch (e) { if (!cancelled && tab === "pipeline") setError((e as Error).message); }
+      finally { if (!cancelled) timer = window.setTimeout(refresh, tab === "pipeline" ? 2500 : 8000); }
+    };
     void refresh();
-    const timer = window.setInterval(refresh, tab === "pipeline" ? 2500 : 8000);
-    return () => { active = false; window.clearInterval(timer); };
+    return () => { cancelled = true; controller?.abort(); if (timer) window.clearTimeout(timer); };
   }, [tab]);
   useEffect(() => {
     let active = true;
@@ -67,23 +77,36 @@ export default function App() {
     return () => { active = false; window.clearTimeout(timer); };
   }, [eventType, geoIssue, query, region, tab]);
   useEffect(() => {
-    let active = true;
-    if (!selected) { setDetail(null); return () => { active = false; }; }
-    setDetail(null);
-    api.detail(selected.kind, selected.id).then((next) => { if (active) setDetail(next); }).catch((e: Error) => setError(e.message));
-    return () => { active = false; };
-  }, [selected]);
+    const controller = new AbortController();
+    if (!selected) { setDetail(null); setDetailLoading(false); setDetailError(null); return () => controller.abort(); }
+    setDetail(null); setDetailLoading(true); setDetailError(null);
+    api.detail(selected.kind, selected.id, controller.signal)
+      .then(setDetail)
+      .catch((e: Error) => { if (!controller.signal.aborted) setDetailError(e.message); })
+      .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
+    return () => controller.abort();
+  }, [detailRetry, selected]);
+  useEffect(() => {
+    if (!dirty) return;
+    const preventUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", preventUnload);
+    return () => window.removeEventListener("beforeunload", preventUnload);
+  }, [dirty]);
+
+  const confirmDiscard = () => !dirty || window.confirm("Vous avez des modifications non enregistrées. Quitter cette fiche sans enregistrer ?");
+  const selectItem = (item: ListItem) => { if (!sameItem(selected, item) && confirmDiscard()) { setDirty(false); setSelected(item); } };
+  const selectTab = (next: Tab) => { if (next !== tab && confirmDiscard()) { setDirty(false); setTab(next); } };
   useEffect(() => {
     const navigate = (event: KeyboardEvent) => {
       if (!event.altKey || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
       event.preventDefault();
       const currentIndex = selected ? items.findIndex((item) => sameItem(selected, item)) : -1;
       const nextIndex = event.key === "ArrowDown" ? Math.min(currentIndex + 1, items.length - 1) : Math.max(currentIndex - 1, 0);
-      if (items[nextIndex]) setSelected(items[nextIndex]);
+      if (items[nextIndex]) selectItem(items[nextIndex]);
     };
     window.addEventListener("keydown", navigate);
     return () => window.removeEventListener("keydown", navigate);
-  }, [items, selected]);
+  }, [dirty, items, selected]);
 
   const updateCounts = (counts: Meta["counts"]) => setMeta((current) => current ? { ...current, counts } : current);
   const removeAndAdvance = (removed: Detail) => {
@@ -126,16 +149,16 @@ export default function App() {
         const pipelineActive = value === "pipeline" && pipelineStatus && ["RUNNING", "PAUSED"].includes(pipelineStatus.state);
         const label = value === "pending" ? "À vérifier" : value === "published" ? "Publiés" : value === "rejected" ? "Rejetés" : "Pipeline IA";
         const queueCount = value === "pipeline" ? null : meta?.counts[value];
-        return <button key={value} className={`${tab === value ? "active" : ""} ${value === "pipeline" ? "pipeline-tab" : ""}`} onClick={() => setTab(value)}>{pipelineActive && <i/>}{label} {value === "pipeline" ? pipelineActive && <b>{pipelineStatus.batch.percent}%</b> : <b>{queueCount ?? "—"}</b>}</button>;
+        return <button key={value} className={`${tab === value ? "active" : ""} ${value === "pipeline" ? "pipeline-tab" : ""}`} onClick={() => selectTab(value)}>{pipelineActive && <i/>}{label} {value === "pipeline" ? pipelineActive && <b>{pipelineStatus.batch.percent}%</b> : <b>{queueCount ?? "—"}</b>}</button>;
       })}</nav>
       <div className="top-actions"><button className="icon-button" aria-label={`Activer le mode ${theme === "dark" ? "clair" : "sombre"}`} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button><span className="operator"><span/> {meta?.operator_id ?? "…"}</span><a className="public-map-link" href="http://127.0.0.1:8080" target="_blank" rel="noreferrer">Carte publique ↗</a><button className={`button primary publish ${needsPublish ? "needs-publish" : ""}`} disabled={busy} onClick={() => void publish()}><RefreshCw size={15} className={busy ? "spin" : ""}/> Republier sur la carte{needsPublish ? " •" : ""}</button></div>
     </header>
     {tab === "pipeline" ? pipelineStatus ? <PipelinePanel status={pipelineStatus} onStatus={setPipelineStatus} onError={setError}/> : <main className="pipeline-loading">Chargement du pipeline…</main> : <main className="workspace">
-      <Queue items={items} selected={selected} query={query} region={region} eventType={eventType} geoIssue={geoIssue} meta={meta} total={total} hasMore={hasMore} loading={loading} loadingMore={loadingMore} hasActiveFilters={Boolean(query || region || eventType || geoIssue)} onQuery={setQuery} onRegion={setRegion} onEventType={setEventType} onGeoIssue={setGeoIssue} onReset={resetFilters} onLoadMore={loadMore} onSelect={setSelected}/>
-      <Source detail={detail} meta={meta}/>
-      <ReviewForm detail={detail} meta={meta} busy={busy} onBusy={setBusy} onError={setError} onNotify={notify} onCounts={updateCounts} onSaved={handleSaved} onRemove={(removed) => { setNeedsPublish(true); removeAndAdvance(removed); }}/>
+      <Queue items={items} selected={selected} query={query} region={region} eventType={eventType} geoIssue={geoIssue} meta={meta} total={total} hasMore={hasMore} loading={loading} loadingMore={loadingMore} hasActiveFilters={Boolean(query || region || eventType || geoIssue)} onQuery={setQuery} onRegion={setRegion} onEventType={setEventType} onGeoIssue={setGeoIssue} onReset={resetFilters} onLoadMore={loadMore} onSelect={selectItem}/>
+      <Source detail={detail} meta={meta} loading={detailLoading} error={detailError} onRetry={() => setDetailRetry((value) => value + 1)}/>
+      <ReviewForm detail={detail} meta={meta} loading={detailLoading} error={detailError} onRetry={() => setDetailRetry((value) => value + 1)} busy={busy} onDirtyChange={setDirty} onBusy={setBusy} onError={setError} onNotify={notify} onCounts={updateCounts} onSaved={handleSaved} onRemove={(removed) => { setNeedsPublish(true); removeAndAdvance(removed); }}/>
     </main>}
-    {toast && <div className="toast success"><Check size={17}/>{toast}</div>}{error && <div className="toast error"><X size={17}/><span>{error}</span><button onClick={() => setError(null)}><X size={14}/></button></div>}
+    {toast && <div role="status" aria-live="polite" className="toast success"><Check size={17}/>{toast}</div>}{error && <div role="status" aria-live="polite" className="toast error"><X size={17}/><span>{error}</span><button onClick={() => setError(null)}><X size={14}/></button></div>}
   </div>;
 }
 
@@ -161,16 +184,20 @@ function highlightedText(text: string, quotes: string[]) {
   return text.split(regex).map((part, index) => valid.some((q) => q.toLocaleLowerCase("fr") === part.toLocaleLowerCase("fr")) ? <mark key={index}>{part}</mark> : part);
 }
 
-function Source({ detail, meta }: { detail: Detail | null; meta: Meta | null }) {
-  if (!detail) return <section className="source"><div className="card skeleton">Sélectionnez un élément pour afficher la source.</div></section>;
+function DetailState({ loading, error, onRetry, empty }: { loading: boolean; error: string | null; onRetry: () => void; empty: string }) {
+  return <div className="card skeleton">{loading ? "Chargement de la fiche…" : error ? <><span>{error}</span><button type="button" onClick={onRetry}>Réessayer</button></> : empty}</div>;
+}
+
+function Source({ detail, meta, loading, error, onRetry }: { detail: Detail | null; meta: Meta | null; loading: boolean; error: string | null; onRetry: () => void }) {
+  if (!detail) return <section className="source"><DetailState loading={loading} error={error} onRetry={onRetry} empty="Sélectionnez un élément pour afficher la source."/></section>;
   const handle = meta ? telegramHandle(meta) : "";
   const telegramUrl = handle && detail.telegram_message_id ? `https://t.me/${handle}/${detail.telegram_message_id}` : null;
   return <section className="source"><article className="card"><div className="card-head"><div><span className="eyebrow">SOURCE ORIGINALE</span><h2>Message Telegram #{detail.telegram_message_id ?? "—"}</h2><p>{formatDate(detail.published_at)}</p></div>{telegramUrl && <a className="source-link" href={telegramUrl} target="_blank" rel="noreferrer">Voir sur Telegram <ExternalLink size={13}/></a>}</div><div className="message-text">{highlightedText(detail.clean_text, detail.evidence_quotes)}</div></article><article className="card evidence"><div className="card-head"><div><span className="eyebrow">ÉLÉMENTS PROBANTS</span><h2>Citations extraites par Qwen 2.5</h2></div>{detail.confidence !== null && <span className="confidence">Confiance {Math.round(detail.confidence * 100)}%</span>}</div><div className="model-row">{detail.model_name && <span>{detail.model_name}</span>}{detail.prompt_version && <span>{detail.prompt_version}</span>}</div>{detail.evidence_quotes.length ? detail.evidence_quotes.map((quote, index) => <blockquote key={index}>« {quote} »</blockquote>) : <p className="muted">Aucune citation extraite.</p>}</article></section>;
 }
 
-interface ReviewFormProps { detail: Detail | null; meta: Meta | null; busy: boolean; onBusy: (value: boolean) => void; onError: (value: string) => void; onNotify: (value: string) => void; onCounts: (value: Meta["counts"]) => void; onSaved: (detail: Detail, fields: EventFields) => void; onRemove: (detail: Detail) => void; }
+interface ReviewFormProps { detail: Detail | null; meta: Meta | null; loading: boolean; error: string | null; onRetry: () => void; busy: boolean; onDirtyChange: (value: boolean) => void; onBusy: (value: boolean) => void; onError: (value: string) => void; onNotify: (value: string) => void; onCounts: (value: Meta["counts"]) => void; onSaved: (detail: Detail, fields: EventFields) => void; onRemove: (detail: Detail) => void; }
 
-function ReviewForm({ detail, meta, busy, onBusy, onError, onNotify, onCounts, onSaved, onRemove }: ReviewFormProps) {
+function ReviewForm({ detail, meta, loading, error, onRetry, busy, onDirtyChange, onBusy, onError, onNotify, onCounts, onSaved, onRemove }: ReviewFormProps) {
   const [fields, setFields] = useState<EventFields | null>(null);
   const [decision, setDecision] = useState<Decision>("CREATE_EVENT");
   const [targetId, setTargetId] = useState<number | null>(null);
@@ -185,10 +212,11 @@ function ReviewForm({ detail, meta, busy, onBusy, onError, onNotify, onCounts, o
   }, [busy, decision, detail, fields, onBusy, onCounts, onError, onNotify, onSaved, targetId]);
   useEffect(() => { const shortcut = (event: KeyboardEvent) => { if ((event.ctrlKey || event.metaKey) && event.key.toLocaleLowerCase("fr") === "s") { event.preventDefault(); void save(); } }; window.addEventListener("keydown", shortcut); return () => window.removeEventListener("keydown", shortcut); }, [save]);
   const subtypes = useMemo(() => fields && meta ? meta.taxonomy.event_types[fields.event_type] ?? [] : [], [fields, meta]);
-  if (!detail || !fields || !meta) return <section className="review"><div className="card skeleton">Le formulaire apparaîtra ici.</div></section>;
+  const dirty = Boolean(detail && fields && isFieldsDirty(fields, detail.fields));
+  useEffect(() => { onDirtyChange(dirty); return () => onDirtyChange(false); }, [dirty, onDirtyChange]);
+  if (!detail || !fields || !meta) return <section className="review"><DetailState loading={loading} error={error} onRetry={onRetry} empty="Le formulaire apparaîtra ici."/></section>;
 
   const set = <K extends keyof EventFields>(key: K, value: EventFields[K]) => setFields((current) => current ? { ...current, [key]: value } : current);
-  const dirty = isFieldsDirty(fields, detail.fields);
   const selectCity = (name: string) => { const city = meta.geo_ref.cities[name]; setFields((current) => current ? city ? { ...current, city: name, region: city.region, department: city.department ?? current.department, latitude: city.latitude, longitude: city.longitude, location_precision: ["NEIGHBORHOOD", "EXACT"].includes(current.location_precision) ? current.location_precision : "CITY" } : { ...current, city: name } : current); };
   const selectNeighborhood = (name: string) => { const area = meta.geo_ref.neighborhoods[name]; const city = area ? meta.geo_ref.cities[area.city] : undefined; setFields((current) => current ? area ? { ...current, neighborhood: name, city: area.city, region: city?.region ?? current.region, department: city?.department ?? current.department, latitude: area.latitude, longitude: area.longitude, location_precision: "NEIGHBORHOOD" } : { ...current, neighborhood: name } : current); };
   const toggleTag = (tag: string) => set("context_tags", fields.context_tags.includes(tag) ? fields.context_tags.filter((value) => value !== tag) : [...fields.context_tags, tag]);
@@ -199,7 +227,7 @@ function ReviewForm({ detail, meta, busy, onBusy, onError, onNotify, onCounts, o
     <FormSection title="Catégorisation"><div className="grid three"><Field label="Catégorie"><select value={fields.event_type} onChange={(event) => { set("event_type", event.target.value); set("event_subtype", ""); }}><option value="">Sélectionner…</option>{Object.keys(meta.taxonomy.event_types).map((value) => <option key={value} value={value}>{taxonomyLabel(value)}</option>)}</select></Field><Field label="Sous-catégorie"><select value={fields.event_subtype} onChange={(event) => set("event_subtype", event.target.value)}><option value="">Non précisée</option>{subtypes.map((value) => <option key={value} value={value}>{taxonomyLabel(value)}</option>)}</select></Field><Field label="Arme / Moyen"><input value={fields.weapon_raw} onChange={(event) => set("weapon_raw", event.target.value)} placeholder="Ex. arme à feu"/></Field></div></FormSection>
     <FormSection title="Tags de contexte"><div className="chips">{meta.taxonomy.context_tags.map((tag) => <button type="button" className={fields.context_tags.includes(tag) ? "selected" : ""} key={tag} onClick={() => toggleTag(tag)}>{fields.context_tags.includes(tag) && <Check size={11}/>} {contextLabel(tag)}</button>)}</div></FormSection>
     <FormSection title="Localisation Cameroun" extra={fields.latitude !== null && fields.longitude !== null ? <span className="gps"><MapPin size={11}/> GPS vérifié · {fields.latitude.toFixed(4)}, {fields.longitude.toFixed(4)}</span> : <span className="gps-warning">Sans GPS</span>}><div className="grid three"><Field label="Région"><select value={fields.region} onChange={(event) => set("region", event.target.value)}><option value="">Sélectionner…</option>{meta.geo_ref.regions.map((value) => <option key={value}>{value}</option>)}</select></Field><Field label="Département"><input value={fields.department} onChange={(event) => set("department", event.target.value)}/></Field><Field label="Ville"><input list="cities" value={fields.city} onChange={(event) => selectCity(event.target.value)}/><datalist id="cities">{Object.keys(meta.geo_ref.cities).map((value) => <option key={value} value={value}/>)}</datalist></Field><Field label="Quartier"><input list="neighborhoods" value={fields.neighborhood} onChange={(event) => selectNeighborhood(event.target.value)}/><datalist id="neighborhoods">{Object.entries(meta.geo_ref.neighborhoods).filter(([, value]) => !fields.city || value.city === fields.city).map(([value]) => <option key={value} value={value}/>)}</datalist></Field><Field label="Localité / Axe"><input value={fields.locality} onChange={(event) => set("locality", event.target.value)}/></Field><Field label="Précision"><select value={fields.location_precision} onChange={(event) => set("location_precision", event.target.value)}>{locationPrecisions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field></div></FormSection>
-    <FormSection title="Datation"><div className="grid three"><Field label="Date rapportée"><input type="date" value={fields.event_date} onChange={(event) => set("event_date", event.target.value)}/></Field><Field label="Heure"><input type="time" value={fields.event_time} onChange={(event) => set("event_time", event.target.value)}/></Field><Field label="Précision temporelle"><select value={fields.temporal_precision} onChange={(event) => set("temporal_precision", event.target.value)}>{temporalPrecisions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field></div></FormSection>
+    <FormSection title="Datation"><div className="grid three"><Field label={<span className="date-label">Date rapportée <button type="button" disabled={!detail.published_at} onClick={() => setFields((current) => current ? { ...current, event_date: detail.published_at!.slice(0, 10), temporal_precision: current.temporal_precision === "UNKNOWN" ? "DAY" : current.temporal_precision } : current)}>= Date pub.</button></span>}><input type="date" value={fields.event_date} onChange={(event) => set("event_date", event.target.value)}/></Field><Field label="Heure"><input type="time" value={fields.event_time} onChange={(event) => set("event_time", event.target.value)}/></Field><Field label="Précision temporelle"><select value={fields.temporal_precision} onChange={(event) => set("temporal_precision", event.target.value)}>{temporalPrecisions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field></div></FormSection>
     <FormSection title="Bilans humains" extra={<span className="section-note">Vide = Non précisé</span>}><div className="grid impacts">{impacts.map(([key, label]) => <Field label={label} key={key}><input type="number" min="0" value={fields[key] ?? ""} placeholder="—" onChange={(event) => set(key, parseNullableImpact(event.target.value))}/></Field>)}</div></FormSection>
     <FormSection title="Rapprochement & Résumé"><div className="grid two"><Field label="Décision de rapprochement"><select value={decision} onChange={(event) => setDecision(event.target.value as Decision)}>{detail.kind === "review_case" ? <><option value="CREATE_EVENT">Créer un nouvel événement</option><option value="LINK_EXISTING">Rattacher à un événement existant</option></> : <option value="UPDATE_EVENT">Mettre à jour l’événement</option>}</select></Field>{decision === "LINK_EXISTING" && <Field label="Événement cible"><select required value={targetId ?? ""} onChange={(event) => setTargetId(Number(event.target.value))}><option value="">Sélectionner…</option>{detail.matching_candidates.map((value) => <option key={value.event_id} value={value.event_id}>#{value.event_id} · {value.label}</option>)}</select></Field>}</div><Field label="Résumé factuel public (sans PII)"><textarea rows={3} value={fields.factual_summary} onChange={(event) => set("factual_summary", event.target.value)} placeholder="Décrire uniquement les faits vérifiés…"/></Field></FormSection>
     {rejectOpen && <div className="reject-panel"><Field label="Motif du rejet (optionnel)"><input autoFocus value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} placeholder="Ex. doublon ou faux positif"/></Field><button type="button" className="button danger solid" disabled={busy} onClick={() => void reject()}>Confirmer le rejet</button><button type="button" className="button neutral" onClick={() => { setRejectOpen(false); setRejectReason(""); }}>Annuler</button></div>}
@@ -208,4 +236,4 @@ function ReviewForm({ detail, meta, busy, onBusy, onError, onNotify, onCounts, o
 }
 
 function FormSection({ title, extra, children }: { title: string; extra?: ReactNode; children: ReactNode }) { return <fieldset><legend><span>{title}</span>{extra}</legend>{children}</fieldset>; }
-function Field({ label, children }: { label: string; children: ReactNode }) { return <label className="field"><span>{label}</span>{children}</label>; }
+function Field({ label, children }: { label: ReactNode; children: ReactNode }) { return <label className="field"><span>{label}</span>{children}</label>; }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
@@ -13,6 +14,7 @@ import math
 from pathlib import Path
 import re
 from time import perf_counter
+import unicodedata
 from urllib.error import URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
@@ -328,6 +330,18 @@ def _find_forward_boundary(text: str, min_pos: int, max_pos: int) -> int:
     return min_pos
 
 
+def _fold_with_index_map(text: str) -> tuple[str, list[int]]:
+    folded_chars: list[str] = []
+    index_map: list[int] = []
+    for idx, ch in enumerate(text):
+        decomp = unicodedata.normalize("NFKD", ch)
+        base = "".join(c for c in decomp if not unicodedata.combining(c)).lower()
+        for out_ch in base:
+            folded_chars.append(out_ch)
+            index_map.append(idx)
+    return "".join(folded_chars), index_map
+
+
 def locate_quote_offsets(
     full_clean_text: str,
     quote: str,
@@ -377,9 +391,28 @@ def locate_quote_offsets(
             if c_match is not None and c_match.start() < c_match.end():
                 return c_match.start(), c_match.end()
 
+    # 5. Repli tolérant aux accents, tirets et ponctuation, recalé sur les offsets exacts de full_clean_text
+    sep_re = r"[\s\-–—−,;:’'\"()\[\].!?/]+"
+    folded_quote, _ = _fold_with_index_map(cleaned_quote)
+    folded_tokens = [tok for tok in re.split(sep_re, folded_quote) if tok]
+    if folded_tokens:
+        folded_text, index_map = _fold_with_index_map(full_clean_text)
+        f_start = bisect_left(index_map, chunk_start)
+        f_end = bisect_left(index_map, window_end)
+        f_pattern = re.compile(sep_re.join(re.escape(tok) for tok in folded_tokens))
+        f_match = f_pattern.search(folded_text, f_start, f_end) or f_pattern.search(folded_text)
+        if f_match is not None and f_match.start() < f_match.end():
+            orig_start = index_map[f_match.start()]
+            orig_end = index_map[f_match.end() - 1] + 1
+            while orig_end < len(full_clean_text) and unicodedata.combining(full_clean_text[orig_end]):
+                orig_end += 1
+            return orig_start, orig_end
+
+    # Déterministe (temperature=0, seed=42) : inutile de réessayer 3× une citation absente.
     raise ExtractionError(
         "Citation absente du texte nettoyé source.",
         error_code="FABRICATED_EVIDENCE_QUOTE",
+        retryable=False,
     )
 
 

@@ -11,6 +11,7 @@ import {
   filterEvents,
   formatKnownTotal,
   formatNullableCount,
+  humanizeLabel,
   monthlySeries,
   normalizeTelegramUsername,
   regionRanking,
@@ -22,6 +23,10 @@ import type { WebEvent } from "../types";
 const events = demoSnapshot.events as WebEvent[];
 
 describe("web analytics helpers", () => {
+  it("humanise les taxonomies inconnues", () => {
+    expect(humanizeLabel("NEW_SECURITY_EVENT")).toBe("New security event");
+    expect(humanizeLabel("UNKNOWN_CONTEXT")).toBe("Unknown context");
+  });
   it("preserves null counts as unknown instead of imputing zero", () => {
     const stats = sumKnown(events, "death_count");
     expect(stats.knownCount).toBeGreaterThan(0);

@@ -13,7 +13,10 @@ export const CONTEXT_LABELS: Record<string, string> = {
   ROAD_TRAFFIC: "Trafic routier", POLITICAL: "Politique", COMMUNAL: "Communautaire",
   TERRORISM: "Terrorisme", SECURITY_FORCES: "Forces de sécurité", ARMED_GROUP: "Groupe armé",
   ELECTION: "Élection", SCHOOL: "Milieu scolaire", HEALTHCARE: "Santé", DISPLACEMENT: "Déplacement",
-  NATURAL_HAZARD: "Aléa naturel", ECONOMIC: "Économique",
+  NATURAL_HAZARD: "Aléa naturel", ECONOMIC: "Économique", WAR: "Guerre",
+  REBELLION: "Rébellion", SEPARATIST_CONFLICT: "Conflit séparatiste", WORKPLACE: "Lieu de travail",
+  MARKET: "Marché", RELIGIOUS: "Religieux", PROTEST_CONTEXT: "Manifestation",
+  STRIKE_CONTEXT: "Grève", UNKNOWN_CONTEXT: "Contexte non précisé",
 };
 
 export function taxonomyLabel(value: string): string {

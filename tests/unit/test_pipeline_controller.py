@@ -120,6 +120,81 @@ class PipelineControllerUnitTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
 
+    def test_status_caches_health_probes_and_run_loop_batches_exports_and_retry_wait(self) -> None:
+        from unittest.mock import MagicMock, patch
+        import telegram_data.pipeline_controller as pc
+
+        probe_calls = 0
+
+        def counting_health():
+            nonlocal probe_calls
+            probe_calls += 1
+            return (
+                {
+                    "total_messages": 10,
+                    "processed_messages": 0,
+                    "percent": 0.0,
+                    "published_events": 0,
+                    "geolocated_events": 0,
+                    "sans_gps_events": 0,
+                    "failed_jobs": 0,
+                },
+                True,
+                1.0,
+            )
+
+        self.controller._query_corpus_and_db_health = counting_health  # type: ignore[method-assign]
+        with patch.object(pc, "_probe_http", return_value=True) as mock_http:
+            self.controller.get_status()
+            self.controller.get_status()
+        self.assertEqual(probe_calls, 1)
+        self.assertEqual(mock_http.call_count, 2)
+
+        # Vérifie : prérequis & enqueue 1 seule fois, RETRY_WAIT compté en failed, export batché en fin de lot
+        extract_outcomes = [
+            {"job_id": 1, "status": "RETRY_WAIT"},
+            {"job_id": 2, "status": "SUCCEEDED", "candidate_ids": [101]},
+            None,
+        ]
+        extract_leases: list[float] = []
+
+        def fake_extract(*args, **kwargs):
+            extract_leases.append(kwargs.get("lease_seconds"))
+            return extract_outcomes.pop(0)
+
+        fake_queue = MagicMock()
+        fake_export = MagicMock()
+        fake_export.export_all.return_value = {
+            "reconciliation": {"active_events_count": 1, "geolocated_events_count": 1, "reconciliation_delta": 0}
+        }
+        self.controller.batch_size = 25
+        self.controller.auto_publish = True
+        self.controller.run_id = "testrun1"
+        self.controller._started_mono = 0.0
+
+        with patch.object(pc, "check_backfill_prerequisites", return_value={"full_backfill_authorized": True}) as m_pre, \
+             patch.object(pc, "JobQueue", return_value=fake_queue), \
+             patch.object(pc, "OllamaExtractionProvider"), \
+             patch.object(pc, "OllamaEmbeddingProvider"), \
+             patch.object(pc, "EmbeddingRepository"), \
+             patch.object(pc, "process_next_extract_job", side_effect=fake_extract), \
+             patch.object(pc, "process_next_validate_job", side_effect=[{"status": "SUCCEEDED"}, None]), \
+             patch.object(pc, "process_next_embed_job", side_effect=[{"status": "SUCCEEDED"}, None]) as m_emb, \
+             patch.object(pc, "process_next_match_job", side_effect=[{"status": "SUCCEEDED"}, None]), \
+             patch.object(self.controller, "_auto_publish_open_match_cases", return_value=1), \
+             patch.object(pc, "AnalyticsRepository", return_value=fake_export):
+            import threading
+            self.controller._run_loop("testrun1", threading.Event())
+
+        m_pre.assert_called_once()
+        fake_queue.enqueue_extract_jobs.assert_called_once()
+        self.assertEqual(extract_leases, [300.0, 300.0, 300.0])
+        self.assertEqual(m_emb.call_args.kwargs["lease_seconds"], 300.0)
+        self.assertEqual(self.controller._failed, 1)
+        self.assertEqual(self.controller._ignored, 0)
+        self.assertEqual(self.controller._published, 1)
+        fake_export.export_all.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main()

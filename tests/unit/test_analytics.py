@@ -404,6 +404,17 @@ class AnalyticsUnitTests(unittest.TestCase):
                 }
             })
 
+    def test_atomic_write_bytes_replaces_target_without_leftover_tmp(self) -> None:
+        from telegram_data.analytics import _atomic_write_bytes
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "web_snapshot.json"
+            _atomic_write_bytes(target, b'{"v": 1}\n')
+            _atomic_write_bytes(target, b'{"v": 2}\n')
+            self.assertEqual(target.read_bytes(), b'{"v": 2}\n')
+            self.assertEqual(list(Path(tmp).iterdir()), [target])
+
 
 if __name__ == "__main__":
     unittest.main()

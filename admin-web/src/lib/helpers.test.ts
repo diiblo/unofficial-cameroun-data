@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildItemsQuery } from "./api";
-import { formatDuration, parseNullableImpact, progressWidth, taxonomyLabel } from "./helpers";
+import { contextLabel, formatDuration, parseNullableImpact, progressWidth, taxonomyLabel } from "./helpers";
 
 describe("parseNullableImpact", () => {
   it.each([["", null], ["0", 0], ["3", 3]])("convertit %j en %j", (input, expected) => {
@@ -13,6 +13,14 @@ describe("taxonomyLabel", () => {
     expect(taxonomyLabel("ARMED_CONFLICT")).toBe("Conflit armé");
     expect(taxonomyLabel("KIDNAPPING")).toBe("Enlèvement");
   });
+});
+
+describe("contextLabel", () => {
+  it.each([
+    ["WAR", "Guerre"], ["REBELLION", "Rébellion"], ["SEPARATIST_CONFLICT", "Conflit séparatiste"],
+    ["WORKPLACE", "Lieu de travail"], ["MARKET", "Marché"], ["RELIGIOUS", "Religieux"],
+    ["PROTEST_CONTEXT", "Manifestation"], ["STRIKE_CONTEXT", "Grève"], ["UNKNOWN_CONTEXT", "Contexte non précisé"],
+  ])("traduit %s", (value, label) => expect(contextLabel(value)).toBe(label));
 });
 
 describe("buildItemsQuery", () => {

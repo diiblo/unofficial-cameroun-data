@@ -139,6 +139,28 @@ class ValidationUnitTests(unittest.TestCase):
         res_mb = validation.normalize_event_location({**base_loc, "city_raw": "MBANKOLO"})
         self.assertEqual((res_mb.region, res_mb.city, res_mb.neighborhood), ("Centre", "Yaoundé", "Mbankolo"))
 
+        # 9. Durcissement : Ambazonie/Ambazonia ignorés, region_raw non référencée jamais stockée dans region, city depuis locality/district
+        res_amb = validation.normalize_event_location({**base_loc, "region_raw": "Ambazonie", "city_raw": "Ambazonia"})
+        self.assertIsNone(res_amb.region)
+        self.assertIsNone(res_amb.city)
+
+        res_unreg = validation.normalize_event_location({**base_loc, "region_raw": "Zone Inconnue"})
+        self.assertIsNone(res_unreg.region)
+        self.assertEqual(res_unreg.locality, "Zone Inconnue")
+        self.assertEqual(res_unreg.location_precision, "UNRESOLVED_LOCALITY")
+        self.assertIn("UNREGISTERED_REGION", res_unreg.flags)
+
+        res_reg_split = validation.normalize_event_location({**base_loc, "region_raw": "Carrefour X, Centre"})
+        self.assertEqual(res_reg_split.region, "Centre")
+        self.assertEqual(res_reg_split.locality, "Carrefour X")
+
+        res_loc_city = validation.normalize_event_location({**base_loc, "locality_raw": "Douala"})
+        self.assertEqual((res_loc_city.city, res_loc_city.region, res_loc_city.location_precision), ("Douala", "Littoral", "CITY"))
+        self.assertIsNotNone(res_loc_city.latitude)
+
+        res_dist_city = validation.normalize_event_location({**base_loc, "district_raw": "Bafoussam"})
+        self.assertEqual((res_dist_city.city, res_dist_city.region, res_dist_city.location_precision), ("Bafoussam", "Ouest", "CITY"))
+
     def test_validate_and_normalize_candidate_routes_auto_review_and_rejected(self):
         pub = datetime(2026, 1, 10, 12, 0, 0, tzinfo=timezone.utc)
         text = "Un grave accident de la route à Yaoundé ce matin a fait 2 morts et plusieurs blessés, environ 10 déplacés."

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ExternalLink, MapPin, Calendar, ShieldAlert, X } from "lucide-react";
 import {
   CONTEXT_TAG_LABELS,
@@ -8,6 +8,7 @@ import {
   PRECISION_LABELS,
   buildTelegramUrl,
   formatNullableCount,
+  humanizeLabel,
   normalizeTelegramUsername,
 } from "../lib/analytics";
 import type { WebEvent, WebMention } from "../types";
@@ -32,6 +33,7 @@ export function EventDrawer({
   );
   const [handleInput, setHandleInput] = useState<string>(() => savedHandle ?? "");
   const [handleError, setHandleError] = useState<string>("");
+  const panelRef = useRef<HTMLElement>(null);
 
   const saveHandle = () => {
     const trimmed = handleInput.trim();
@@ -54,14 +56,17 @@ export function EventDrawer({
 
   useEffect(() => {
     if (!event) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const closeOnEscape = (keyboardEvent: KeyboardEvent) => {
       if (keyboardEvent.key === "Escape") onClose();
     };
     document.addEventListener("keydown", closeOnEscape);
     document.body.classList.add("drawer-open");
+    panelRef.current?.focus();
     return () => {
       document.removeEventListener("keydown", closeOnEscape);
       document.body.classList.remove("drawer-open");
+      previousFocus?.focus();
     };
   }, [event, onClose]);
 
@@ -81,6 +86,8 @@ export function EventDrawer({
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <aside
+        ref={panelRef}
+        tabIndex={-1}
         className="drawer-panel"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
@@ -93,16 +100,16 @@ export function EventDrawer({
               className="badge"
               style={{ backgroundColor: EVENT_TYPE_COLORS[event.event_type] ?? "#64748b" }}
             >
-              {EVENT_TYPE_LABELS[event.event_type] ?? event.event_type}
+              {EVENT_TYPE_LABELS[event.event_type] ?? humanizeLabel(event.event_type)}
             </span>
             {event.event_subtype && (
               <span className="badge badge-muted">
-                {EVENT_SUBTYPE_LABELS[event.event_subtype] ?? event.event_subtype}
+                {EVENT_SUBTYPE_LABELS[event.event_subtype] ?? humanizeLabel(event.event_subtype)}
               </span>
             )}
             {(event.context_tags ?? []).map((tag) => (
               <span key={tag} className="badge badge-muted">
-                {CONTEXT_TAG_LABELS[tag] ?? tag}
+                {CONTEXT_TAG_LABELS[tag] ?? humanizeLabel(tag)}
               </span>
             ))}
           </div>

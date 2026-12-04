@@ -23,13 +23,19 @@ import uuid
 import psycopg
 
 from telegram_data.analytics import AnalyticsRepository
-from telegram_data.backfill import run_backfill_pipeline
-from telegram_data.jobs import JobError
+from telegram_data.backfill import check_backfill_prerequisites
+from telegram_data.embeddings import EmbeddingRepository, OllamaEmbeddingProvider, process_next_embed_job
+from telegram_data.extraction import OllamaExtractionProvider, process_next_extract_job
+from telegram_data.jobs import JobError, JobQueue, ProcessingRunSpec
+from telegram_data.matching import process_next_match_job
 from telegram_data.review import ReviewRepository
 from telegram_data.settings import Settings
+from telegram_data.validation import process_next_validate_job
 
 ALLOWED_BATCH_SIZES = {0, 25, 50, 100, 250}
 MAX_LOG_ENTRIES = 500
+EXPORT_BATCH_INTERVAL = 5
+HEALTH_CACHE_TTL_SECONDS = 5.0
 
 
 def _now_utc() -> datetime:
@@ -100,8 +106,11 @@ class PipelineController:
         self._lock = threading.RLock()
         self._pause_event = threading.Event()
         self._pause_event.set()
-        self._stop_requested = False
+        self._stop_event: threading.Event | None = None
         self._worker: threading.Thread | None = None
+
+        self._health_cache_at: float | None = None
+        self._health_cache_value: tuple[dict[str, Any], bool, float | None, bool, bool] | None = None
 
         self.state: str = "IDLE"
         self.run_id: str | None = None
@@ -163,12 +172,12 @@ class PipelineController:
                 "retryable": retryable,
             }
             self._logs.append(entry)
-        try:
-            self.log_file.parent.mkdir(parents=True, exist_ok=True)
-            with self.log_file.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
-        except OSError:
-            pass
+            try:
+                self.log_file.parent.mkdir(parents=True, exist_ok=True)
+                with self.log_file.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            except OSError:
+                pass
         return entry
 
     def get_logs(
@@ -281,11 +290,26 @@ class PipelineController:
             return default_corpus, False, None
 
     def get_status(self) -> dict[str, Any]:
-        corpus, db_ok, db_latency_ms = self._query_corpus_and_db_health()
+        now_mono = time.monotonic()
+        cached = None
+        with self._lock:
+            if (
+                self._health_cache_value is not None
+                and self._health_cache_at is not None
+                and (now_mono - self._health_cache_at) < HEALTH_CACHE_TTL_SECONDS
+            ):
+                cached = self._health_cache_value
+        if cached is None:
+            corpus, db_ok, db_latency_ms = self._query_corpus_and_db_health()
+            ollama_url = f"{self.settings.ollama_base_url.rstrip('/')}/api/version"
+            ollama_ok = _probe_http(ollama_url, timeout=1.0)
+            web_ok = _probe_http(self.web_health_url, timeout=1.0)
+            with self._lock:
+                self._health_cache_value = (corpus, db_ok, db_latency_ms, ollama_ok, web_ok)
+                self._health_cache_at = time.monotonic()
+        else:
+            corpus, db_ok, db_latency_ms, ollama_ok, web_ok = cached
         cpu_pct, ram_used_gb, ram_total_gb = _read_system_telemetry()
-        ollama_url = f"{self.settings.ollama_base_url.rstrip('/')}/api/version"
-        ollama_ok = _probe_http(ollama_url, timeout=1.0)
-        web_ok = _probe_http(self.web_health_url, timeout=1.0)
 
         with self._lock:
             elapsed = self._elapsed_frozen
@@ -357,21 +381,30 @@ class PipelineController:
         self.active_message_id = None
 
     def _start_worker_locked(self) -> None:
+        if self._worker is not None and self._worker.is_alive():
+            raise ValueError("Un worker précédent est encore actif ; attendez son arrêt complet.")
         self._reset_batch_counters()
-        self.run_id = uuid.uuid4().hex[:8]
+        run_id = uuid.uuid4().hex[:8]
+        stop_event = threading.Event()
+        self.run_id = run_id
         self.state = "RUNNING"
         self.current_stage = "EXTRACT"
         self.started_at = _now_utc()
         self._started_mono = time.monotonic()
         self._elapsed_frozen = 0.0
-        self._stop_requested = False
+        self._stop_event = stop_event
         self._pause_event.set()
         self._log(
             "INFO",
             "SYSTEM",
-            f"batch_started run=#{self.run_id} target={self.batch_size or 'continuous'} auto_publish={str(self.auto_publish).lower()}",
+            f"batch_started run=#{run_id} target={self.batch_size or 'continuous'} auto_publish={str(self.auto_publish).lower()}",
         )
-        self._worker = threading.Thread(target=self._run_loop, name=f"pipeline-{self.run_id}", daemon=True)
+        self._worker = threading.Thread(
+            target=self._run_loop,
+            args=(run_id, stop_event),
+            name=f"pipeline-{run_id}",
+            daemon=True,
+        )
         self._worker.start()
 
     def _requeue_failed_jobs(self, *, job_id: int | None = None, message_id: int | None = None) -> int:
@@ -441,23 +474,25 @@ class PipelineController:
             elif action == "stop":
                 if self.state not in {"RUNNING", "PAUSED"}:
                     raise ValueError("Aucun traitement actif à arrêter.")
-                self._stop_requested = True
+                if self._stop_event is not None:
+                    self._stop_event.set()
                 self.state = "STOPPING"
                 self._pause_event.set()
                 self._log("WARN", "SYSTEM", f"batch_stop_requested run=#{self.run_id}")
             elif action == "renew":
-                if self.state in {"RUNNING", "PAUSED"}:
-                    self._stop_requested = True
+                worker = self._worker if self._worker is not None and self._worker.is_alive() else None
+                if worker is not None:
+                    if self._stop_event is not None:
+                        self._stop_event.set()
+                    self.state = "STOPPING"
                     self._pause_event.set()
-                    worker = self._worker
-                else:
-                    worker = None
-                if worker and worker.is_alive():
                     self._lock.release()
                     try:
                         worker.join(timeout=2.0)
                     finally:
                         self._lock.acquire()
+                    if worker.is_alive():
+                        raise ValueError("Le worker précédent est encore en cours d'arrêt ; réessayez dans un instant.")
                 self._start_worker_locked()
             elif action == "retry_failed":
                 count = self._requeue_failed_jobs()
@@ -478,35 +513,6 @@ class PipelineController:
 
         return {"status": "OK", "pipeline": self.get_status()}
 
-    def _peek_next_extract_job(self) -> tuple[int, int] | None:
-        with self._connect() as conn, conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT pj.job_id, sm.message_id
-                FROM pipeline.processing_jobs pj
-                JOIN raw.source_messages sm ON sm.source_message_id = pj.source_message_id
-                WHERE pj.stage = 'EXTRACT' AND pj.status = 'PENDING'
-                ORDER BY pj.job_id ASC
-                LIMIT 1
-                """
-            )
-            row = cur.fetchone()
-            return (int(row[0]), int(row[1])) if row else None
-
-    def _inspect_extract_outcome(self, job_id: int) -> tuple[str, str | None, int]:
-        with self._connect() as conn, conn.cursor() as cur:
-            cur.execute(
-                "SELECT status, last_error_code, source_message_id FROM pipeline.processing_jobs WHERE job_id = %s",
-                (job_id,),
-            )
-            row = cur.fetchone()
-            if not row:
-                return "UNKNOWN", None, 0
-            status, error_code, src_id = row
-            cur.execute("SELECT count(*) FROM staging.event_candidates WHERE source_message_id = %s", (src_id,))
-            cand_count = int(cur.fetchone()[0])
-            return str(status), (str(error_code) if error_code else None), cand_count
-
     def _auto_publish_open_match_cases(self) -> int:
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute(
@@ -526,12 +532,12 @@ class PipelineController:
         applied = 0
         for cid, ver in ready:
             try:
-                res = repo.decide_case(
-                    review_case_id=int(cid),
+                res = repo.decide(
+                    int(cid),
                     action="CREATE_EVENT",
                     operator_id=operator,
                     reason="Publication automatique via contrôleur Admin",
-                    expected_case_version=int(ver),
+                    expected_version=int(ver),
                 )
                 ev_id = res.get("event_id")
                 applied += 1
@@ -540,50 +546,89 @@ class PipelineController:
                 self._log("WARN", "MATCH", f"auto_publish_skip case=#{cid} error={type(err).__name__}")
         return applied
 
-    def _run_loop(self) -> None:
-        try:
-            while True:
-                self._pause_event.wait()
-                with self._lock:
-                    if self._stop_requested:
-                        self.state = "IDLE"
-                        self.current_stage = "IDLE"
-                        self.active_message_id = None
-                        self._elapsed_frozen = max(0.0, time.monotonic() - (self._started_mono or time.monotonic()))
-                        self._log("INFO", "SYSTEM", f"batch_stopped run=#{self.run_id} processed={self._processed}")
-                        return
-                    if self.batch_size > 0 and self._processed >= self.batch_size:
-                        self.state = "COMPLETED"
-                        self.current_stage = "IDLE"
-                        self.active_message_id = None
-                        self._elapsed_frozen = max(0.0, time.monotonic() - (self._started_mono or time.monotonic()))
-                        self._log("OK", "SYSTEM", f"batch_completed run=#{self.run_id} processed={self._processed} published={self._published} failed={self._failed}")
-                        return
+    def _export_snapshot(self, *, job_id: int | None = None) -> None:
+        with self._lock:
+            self.current_stage = "EXPORT"
+        te = time.monotonic()
+        report = AnalyticsRepository(self.settings).export_all(self.export_dir)
+        rec = report["reconciliation"]
+        with self._lock:
+            self._export_delta = int(rec["reconciliation_delta"])
+        self._log(
+            "OK",
+            "EXPORT",
+            f"web_snapshot.json active={rec['active_events_count']} geo={rec['geolocated_events_count']} delta={rec['reconciliation_delta']} duration={round(time.monotonic() - te, 2)}s",
+            job_id=job_id,
+        )
 
-                nxt = self._peek_next_extract_job()
-                if nxt is None:
+    def _run_loop(self, run_id: str, stop_event: threading.Event) -> None:
+        pending_export = 0
+        try:
+            prereqs = check_backfill_prerequisites(
+                self.settings,
+                gate_attestation_path=self.attestation_path,
+                timeout=5.0,
+            )
+            if not prereqs.get("full_backfill_authorized"):
+                reasons = ",".join(str(r) for r in prereqs.get("blocking_reasons") or [])
+                raise RuntimeError(f"Prérequis backfill non satisfaits : {reasons or prereqs.get('status')}")
+
+            queue = JobQueue(self.settings, timeout=5.0)
+            run_spec = ProcessingRunSpec.from_settings(self.settings)
+            queue.enqueue_extract_jobs(run_spec)
+
+            extraction_provider = OllamaExtractionProvider(self.settings, timeout=180.0)
+            embedding_provider = OllamaEmbeddingProvider(self.settings, timeout=120.0)
+            embedding_repo = EmbeddingRepository(self.settings, timeout=5.0)
+            worker_id = f"admin-pipeline-{run_id}"
+
+            while True:
+                if not self._pause_event.is_set() and pending_export > 0:
+                    self._export_snapshot()
+                    pending_export = 0
+                self._pause_event.wait()
+
+                if stop_event.is_set():
+                    if pending_export > 0:
+                        self._export_snapshot()
+                        pending_export = 0
                     with self._lock:
-                        self.state = "COMPLETED"
-                        self.current_stage = "IDLE"
-                        self.active_message_id = None
-                    self._log("OK", "SYSTEM", "queue_empty no_pending_extract_jobs")
+                        if self.run_id == run_id:
+                            self.state = "IDLE"
+                            self.current_stage = "IDLE"
+                            self.active_message_id = None
+                            self._elapsed_frozen = max(0.0, time.monotonic() - (self._started_mono or time.monotonic()))
+                    self._log("INFO", "SYSTEM", f"batch_stopped run=#{run_id} processed={self._processed}")
                     return
 
-                job_id, msg_id = nxt
+                with self._lock:
+                    reached_target = self.batch_size > 0 and self._processed >= self.batch_size
+                if reached_target:
+                    if pending_export > 0:
+                        self._export_snapshot()
+                        pending_export = 0
+                    with self._lock:
+                        if self.run_id == run_id:
+                            self.state = "COMPLETED"
+                            self.current_stage = "IDLE"
+                            self.active_message_id = None
+                            self._elapsed_frozen = max(0.0, time.monotonic() - (self._started_mono or time.monotonic()))
+                    self._log("OK", "SYSTEM", f"batch_completed run=#{run_id} processed={self._processed} published={self._published} failed={self._failed}")
+                    return
+
                 with self._lock:
                     self.current_stage = "EXTRACT"
-                    self.active_message_id = msg_id
-                self._log("INFO", "EXTRACT", f"msg=#{msg_id} ollama_call model={self.settings.extraction_model} prompt=extract-v3", message_id=msg_id, job_id=job_id)
+                    self.active_message_id = None
 
                 t0 = time.monotonic()
                 try:
-                    run_backfill_pipeline(
+                    ext_res = process_next_extract_job(
                         self.settings,
-                        gate_attestation_path=self.attestation_path,
-                        max_jobs=1,
-                        stages=("EXTRACT",),
-                        worker_id=f"admin-pipeline-{self.run_id}",
-                        llm_timeout=180.0,
+                        queue,
+                        run_spec,
+                        extraction_provider,
+                        worker_id=worker_id,
+                        lease_seconds=300.0,
                     )
                 except JobError as job_err:
                     ext_s = round(time.monotonic() - t0, 2)
@@ -593,82 +638,121 @@ class PipelineController:
                     self._log(
                         "ERROR",
                         "EXTRACT",
-                        f"msg=#{msg_id} code=JOB_LEASE_OR_QUEUE_ERROR latency={ext_s}s detail={str(job_err)[:100]} retryable=true",
-                        message_id=msg_id,
-                        job_id=job_id,
+                        f"code=JOB_LEASE_OR_QUEUE_ERROR latency={ext_s}s detail={str(job_err)[:100]} retryable=true",
                         retryable=True,
                     )
                     continue
+
+                if ext_res is None:
+                    if pending_export > 0:
+                        self._export_snapshot()
+                        pending_export = 0
+                    with self._lock:
+                        if self.run_id == run_id:
+                            self.state = "COMPLETED"
+                            self.current_stage = "IDLE"
+                            self.active_message_id = None
+                            self._elapsed_frozen = max(0.0, time.monotonic() - (self._started_mono or time.monotonic()))
+                    self._log("OK", "SYSTEM", "queue_empty no_pending_extract_jobs")
+                    return
+
                 ext_s = round(time.monotonic() - t0, 2)
-                status, err_code, cand_count = self._inspect_extract_outcome(job_id)
+                job_id = int(ext_res["job_id"]) if ext_res.get("job_id") is not None else None
+                status = str(ext_res.get("status") or "UNKNOWN")
 
                 with self._lock:
                     self._processed += 1
                     self._extract_done += 1
                     self._extract_times.append(ext_s)
 
-                if status == "FAILED":
+                if status in {"RETRY_WAIT", "FAILED", "DEAD_LETTER"}:
+                    is_retryable = status == "RETRY_WAIT"
                     with self._lock:
                         self._failed += 1
                     self._log(
                         "ERROR",
-                        "OLLAMA" if err_code and "OLLAMA" in err_code else "EXTRACT",
-                        f"msg=#{msg_id} code={err_code or 'EXTRACT_FAILED'} latency={ext_s}s retryable=true",
-                        message_id=msg_id,
+                        "EXTRACT",
+                        f"job=#{job_id} status={status} latency={ext_s}s retryable={str(is_retryable).lower()}",
                         job_id=job_id,
-                        retryable=True,
+                        retryable=is_retryable,
                     )
                     continue
 
+                cand_ids = ext_res.get("candidate_ids") or []
+                cand_count = len(cand_ids)
                 if cand_count == 0:
                     with self._lock:
                         self._ignored += 1
-                    self._log("INFO", "EXTRACT", f"msg=#{msg_id} relevant=false latency={ext_s}s", message_id=msg_id, job_id=job_id)
+                    self._log("INFO", "EXTRACT", f"job=#{job_id} relevant=false latency={ext_s}s", job_id=job_id)
                     continue
 
                 # Enchaîner VALIDATE -> EMBED -> MATCH pour le(s) candidat(s) créé(s)
-                for stg, bucket_times, attr in (
-                    ("VALIDATE", self._validate_times, "_validate_done"),
-                    ("EMBED", self._embed_times, "_embed_done"),
-                    ("MATCH", self._match_times, "_match_done"),
-                ):
+                stage_steps = (
+                    (
+                        "VALIDATE",
+                        lambda: process_next_validate_job(self.settings, queue, run_spec, worker_id=worker_id),
+                        self._validate_times,
+                        "_validate_done",
+                    ),
+                    (
+                        "EMBED",
+                        lambda: process_next_embed_job(
+                            self.settings,
+                            queue,
+                            embedding_provider,
+                            embedding_repo,
+                            run_spec,
+                            worker_id=worker_id,
+                            lease_seconds=300.0,
+                        ),
+                        self._embed_times,
+                        "_embed_done",
+                    ),
+                    (
+                        "MATCH",
+                        lambda: process_next_match_job(self.settings, queue, run_spec, worker_id=worker_id),
+                        self._match_times,
+                        "_match_done",
+                    ),
+                )
+                for stg, step_fn, bucket_times, attr in stage_steps:
+                    if stop_event.is_set():
+                        break
                     with self._lock:
                         self.current_stage = stg
                     ts = time.monotonic()
-                    run_backfill_pipeline(
-                        self.settings,
-                        gate_attestation_path=self.attestation_path,
-                        max_jobs=10,
-                        stages=(stg,),
-                        worker_id=f"admin-pipeline-{self.run_id}",
-                        llm_timeout=120.0,
-                    )
-                    dur = round(time.monotonic() - ts, 2)
-                    with self._lock:
-                        setattr(self, attr, getattr(self, attr) + 1)
-                        bucket_times.append(dur)
-                    self._log("OK", stg, f"msg=#{msg_id} candidates={cand_count} latency={dur}s", message_id=msg_id, job_id=job_id)
+                    ran = 0
+                    for _ in range(max(10, cand_count * 2)):
+                        if stop_event.is_set():
+                            break
+                        if step_fn() is None:
+                            break
+                        ran += 1
+                    if ran > 0:
+                        dur = round(time.monotonic() - ts, 2)
+                        with self._lock:
+                            setattr(self, attr, getattr(self, attr) + ran)
+                            bucket_times.append(dur)
+                        self._log("OK", stg, f"job=#{job_id} candidates={cand_count} processed={ran} latency={dur}s", job_id=job_id)
 
                 if self.auto_publish:
                     published_now = self._auto_publish_open_match_cases()
                     if published_now > 0:
                         with self._lock:
-                            self.current_stage = "EXPORT"
                             self._published += published_now
-                        te = time.monotonic()
-                        report = AnalyticsRepository(self.settings).export_all(self.export_dir)
-                        rec = report["reconciliation"]
-                        with self._lock:
-                            self._export_delta = int(rec["reconciliation_delta"])
-                        self._log(
-                            "OK",
-                            "EXPORT",
-                            f"web_snapshot.json active={rec['active_events_count']} geo={rec['geolocated_events_count']} delta={rec['reconciliation_delta']} duration={round(time.monotonic() - te, 2)}s",
-                            message_id=msg_id,
-                        )
+                        pending_export += published_now
+                        if pending_export >= EXPORT_BATCH_INTERVAL:
+                            self._export_snapshot(job_id=job_id)
+                            pending_export = 0
         except Exception as exc:
+            if pending_export > 0:
+                try:
+                    self._export_snapshot()
+                except Exception:
+                    pass
             with self._lock:
-                self.state = "ERROR"
-                self.current_stage = "IDLE"
-                self.last_error = str(exc)
+                if self.run_id == run_id:
+                    self.state = "ERROR"
+                    self.current_stage = "IDLE"
+                    self.last_error = str(exc)
             self._log("ERROR", "SYSTEM", f"worker_crashed error={type(exc).__name__} detail={str(exc)[:140]}")

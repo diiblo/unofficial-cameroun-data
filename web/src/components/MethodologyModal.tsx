@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import type { WebSnapshot } from "../types";
 
@@ -9,16 +9,20 @@ interface MethodologyModalProps {
 }
 
 export function MethodologyModal({ open, snapshot, onClose }: MethodologyModalProps) {
+  const modalRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!open) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     document.addEventListener("keydown", closeOnEscape);
     document.body.classList.add("drawer-open");
+    modalRef.current?.focus();
     return () => {
       document.removeEventListener("keydown", closeOnEscape);
       document.body.classList.remove("drawer-open");
+      previousFocus?.focus();
     };
   }, [open, onClose]);
 
@@ -27,6 +31,8 @@ export function MethodologyModal({ open, snapshot, onClose }: MethodologyModalPr
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <section
+        ref={modalRef}
+        tabIndex={-1}
         className="methodology-modal"
         onClick={(event) => event.stopPropagation()}
         role="dialog"

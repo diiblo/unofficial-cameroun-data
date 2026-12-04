@@ -330,7 +330,11 @@ def normalize_event_location(
     locality_raw = raw_location.get("locality_raw")
 
     # Exclure les noms de canaux/acteurs ou le nom du pays s'ils fuient dans city_raw ou region_raw
-    non_location_tokens = {"n'zui manto", "nzui manto", "ambazoniens", "ambazonien", "cameroun", "cameroon"}
+    non_location_tokens = {
+        "n'zui manto", "nzui manto",
+        "ambazoniens", "ambazonien", "ambazonie", "ambazonia",
+        "cameroun", "cameroon",
+    }
     if city_raw and _fold_key(city_raw) in non_location_tokens:
         city_raw = None
     if region_raw and _fold_key(region_raw) in non_location_tokens:
@@ -369,8 +373,43 @@ def normalize_event_location(
         if folded_r in region_lookup:
             resolved_region = region_lookup[folded_r]
         else:
-            resolved_region = region_raw.strip()
-            flags.append("UNREGISTERED_REGION")
+            leftovers: list[str] = []
+            if "," in region_raw:
+                for part in (p.strip() for p in region_raw.split(",") if p.strip()):
+                    f_part = _fold_key(part)
+                    if resolved_region is None and f_part in region_lookup:
+                        resolved_region = region_lookup[f_part]
+                    elif not city_raw and f_part in city_lookup:
+                        city_raw = part
+                    elif not neighborhood_raw and f_part in neighborhood_lookup:
+                        neighborhood_raw = part
+                    elif f_part not in non_location_tokens:
+                        leftovers.append(part)
+            if resolved_region is None:
+                for reg_key in sorted(region_lookup.keys(), key=len, reverse=True):
+                    m = re.search(rf"(?<!\w){re.escape(reg_key)}(?!\w)", folded_r)
+                    if m:
+                        resolved_region = region_lookup[reg_key]
+                        rem = (folded_r[:m.start()] + " " + folded_r[m.end():]).strip(" ,;-–—()[]")
+                        rem_clean = re.sub(r"\b(?:region|de|du|des|dans|d'|l'|la|le|les)\b", " ", rem).strip(" ,;-–—()[]'")
+                        if rem_clean and rem_clean not in non_location_tokens and not leftovers:
+                            leftovers.append(rem_clean)
+                        break
+            if resolved_region is not None:
+                if leftovers and not locality_raw:
+                    locality_raw = ", ".join(leftovers)
+            else:
+                if not locality_raw:
+                    locality_raw = ", ".join(leftovers) if leftovers else region_raw.strip()
+                flags.append("UNREGISTERED_REGION")
+
+    if not city_raw:
+        if locality_raw and _fold_key(locality_raw) in city_lookup:
+            city_raw = locality_raw
+            locality_raw = None
+        elif district_raw and _fold_key(district_raw) in city_lookup:
+            city_raw = district_raw
+            district_raw = None
 
     resolved_city: str | None = None
     resolved_department: str | None = None

@@ -10,8 +10,10 @@ from hashlib import sha256
 from io import StringIO
 import json
 from math import ceil
+import os
 from pathlib import Path
 import struct
+from uuid import uuid4
 from xml.sax.saxutils import escape as xml_escape
 import zipfile
 
@@ -256,6 +258,16 @@ def compute_reference_aggregates(events_rows: list[dict[str, object]]) -> dict[s
         "events_by_region": dict(sorted(by_region.items())),
         "impact_totals": impact_totals,
     }
+
+
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    tmp_path = path.parent / f".{path.name}.{os.getpid()}.{uuid4().hex}.tmp"
+    try:
+        tmp_path.write_bytes(data)
+        os.replace(tmp_path, path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def write_csv_bytes(rows: list[dict[str, object]], columns: list[str]) -> bytes:
@@ -1008,7 +1020,7 @@ class AnalyticsRepository:
         geojson_obj = build_events_geojson(datasets["Events"][0])
         geojson_bytes = (json.dumps(geojson_obj, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
         geojson_path = output_dir / "events.geojson"
-        geojson_path.write_bytes(geojson_bytes)
+        _atomic_write_bytes(geojson_path, geojson_bytes)
         files_manifest["events.geojson"] = {
             "feature_count": len(geojson_obj["features"]),
             "sha256": sha256(geojson_bytes).hexdigest(),
@@ -1021,7 +1033,7 @@ class AnalyticsRepository:
             exported_at=exported_at,
         )
         web_snapshot_bytes = (json.dumps(web_snapshot_obj, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
-        (output_dir / "web_snapshot.json").write_bytes(web_snapshot_bytes)
+        _atomic_write_bytes(output_dir / "web_snapshot.json", web_snapshot_bytes)
         files_manifest["web_snapshot.json"] = {
             "schema_version": WEB_SNAPSHOT_VERSION,
             "event_count": len(web_snapshot_obj["events"]),
@@ -1040,7 +1052,7 @@ class AnalyticsRepository:
             "files": files_manifest,
         }
         manifest_bytes = (json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode("utf-8")
-        (output_dir / "export_manifest.json").write_bytes(manifest_bytes)
+        _atomic_write_bytes(output_dir / "export_manifest.json", manifest_bytes)
         return manifest
 
     def reconcile_exports(self, output_dir: Path, *, snapshot: dict[str, object] | None = None) -> dict[str, object]:

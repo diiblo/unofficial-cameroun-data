@@ -6,8 +6,8 @@ dans un conteneur distinct du portail public (web_only).
 
 from __future__ import annotations
 
+from copy import deepcopy
 from datetime import date, time
-import hashlib
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -15,11 +15,13 @@ import mimetypes
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
+from uuid import uuid4
 
 import psycopg
 
 from telegram_data.analytics import AnalyticsRepository
 from telegram_data.extraction import load_taxonomy
+from telegram_data.jobs import canonical_sha256
 from telegram_data.pipeline_controller import PipelineController
 from telegram_data.settings import Settings
 from telegram_data.validation import load_geo_reference, normalize_event_location
@@ -54,22 +56,43 @@ def _iso(val: Any) -> str | None:
     return str(val)
 
 
-def _location_key(res: Any) -> str:
-    raw = "|".join(
-        p or ""
-        for p in (
-            res.country,
-            res.region,
-            res.department,
-            res.city,
-            res.district,
-            res.neighborhood,
-            res.locality,
-            res.location_precision,
-            res.geo_ref_version,
-        )
-    )
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+def _location_payload(res: Any, department: str | None = None) -> dict[str, Any]:
+    return {
+        "city": res.city,
+        "country": res.country,
+        "department": res.department if department is None else department,
+        "district": res.district,
+        "geo_ref_version": res.geo_ref_version,
+        "latitude": res.latitude,
+        "location_precision": res.location_precision,
+        "locality": res.locality,
+        "longitude": res.longitude,
+        "neighborhood": res.neighborhood,
+        "region": res.region,
+    }
+
+
+def _location_key(res: Any, department: str | None = None) -> str:
+    return canonical_sha256(_location_payload(res, department))
+
+
+def _extract_evidence_quotes(*sources: Any) -> list[str]:
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        ev = src.get("evidence")
+        if isinstance(ev, list):
+            quotes = [str(e["quote"]) for e in ev if isinstance(e, dict) and e.get("quote")]
+            if quotes:
+                return quotes
+        eq = src.get("evidence_quotes")
+        if isinstance(eq, str) and eq:
+            return [eq]
+        if isinstance(eq, list):
+            quotes = [str(q) for q in eq if q]
+            if quotes:
+                return quotes
+    return []
 
 
 class AdminStore:
@@ -197,7 +220,7 @@ class AdminStore:
                 for cid, status, norm, raw_cand, pub_at in cur.fetchall():
                     n = norm or raw_cand or {}
                     loc = n.get("location") or {}
-                    imp = n.get("impacts") or {}
+                    imp = n.get("impact") or n.get("impacts") or {}
                     prec = loc.get("location_precision") or n.get("location_precision") or "UNKNOWN"
                     has_coords = (
                         loc.get("latitude", n.get("latitude")) is not None
@@ -329,10 +352,8 @@ class AdminStore:
                 cid, cver, status, norm, raw_cand, model_name, prompt_ver, tg_id, pub_at, clean_text = row
                 n = norm or raw_cand or {}
                 loc = n.get("location") or {}
-                imp = n.get("impacts") or {}
-                ev_quotes = n.get("evidence_quotes") or (raw_cand or {}).get("evidence_quotes") or []
-                if isinstance(ev_quotes, str):
-                    ev_quotes = [ev_quotes]
+                imp = n.get("impact") or n.get("impacts") or {}
+                ev_quotes = _extract_evidence_quotes(n, raw_cand)
                 fields = {
                     "event_type": n.get("event_type") or "OTHER_PUBLIC_SAFETY",
                     "event_subtype": n.get("event_subtype") or "",
@@ -406,9 +427,7 @@ class AdminStore:
             )
             mrow = cur.fetchone()
             tg_id, pub_at, clean_text, raw_cand, model_name, prompt_ver = mrow if mrow else (None, None, "", None, None, None)
-            ev_quotes = (raw_cand or {}).get("evidence_quotes") or []
-            if isinstance(ev_quotes, str):
-                ev_quotes = [ev_quotes]
+            ev_quotes = _extract_evidence_quotes(raw_cand)
             fields = {
                 "event_type": etype or "OTHER_PUBLIC_SAFETY",
                 "event_subtype": esub or "",
@@ -493,7 +512,7 @@ class AdminStore:
         }
 
     def _upsert_location(self, cur: psycopg.Cursor, loc: Any, department: str | None) -> int:
-        loc_key = _location_key(loc)
+        loc_key = _location_key(loc, department)
         cur.execute(
             """
             INSERT INTO core.locations (
@@ -507,10 +526,7 @@ class AdminStore:
                      ELSE NULL END
             )
             ON CONFLICT (location_key) DO UPDATE SET
-                department = COALESCE(EXCLUDED.department, core.locations.department),
-                latitude = EXCLUDED.latitude,
-                longitude = EXCLUDED.longitude,
-                geom = EXCLUDED.geom
+                location_key = EXCLUDED.location_key
             RETURNING location_id
             """,
             (
@@ -534,13 +550,25 @@ class AdminStore:
             expected_ver = int(payload.get("case_version") or 1)
             target_ev = int(payload["target_event_id"]) if payload.get("target_event_id") else None
             action = "LINK_EXISTING" if decision == "LINK_EXISTING" and target_ev else "CREATE_EVENT"
-            res = repo.decide_case(
-                review_case_id=item_id,
+            expected_event_revision: int | None = None
+            if action == "LINK_EXISTING":
+                with self._connect() as conn, conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT current_revision_no FROM core.events WHERE event_id = %s AND status = 'ACTIVE'",
+                        (target_ev,),
+                    )
+                    row = cur.fetchone()
+                    if row is None or row[0] is None:
+                        raise KeyError(f"Événement cible actif introuvable : {target_ev}")
+                    expected_event_revision = int(row[0])
+            res = repo.decide(
+                item_id,
                 action=action,
                 operator_id=operator,
                 reason=reason,
-                expected_case_version=expected_ver,
-                target_event_id=target_ev,
+                expected_version=expected_ver,
+                event_id=target_ev if action == "LINK_EXISTING" else None,
+                expected_event_revision=expected_event_revision,
             )
             event_id = int(res["event_id"])
         else:
@@ -548,6 +576,91 @@ class AdminStore:
 
         with self._connect() as conn:
             with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT e.current_revision_no, r.after_json
+                    FROM core.events e
+                    LEFT JOIN core.event_revisions r ON r.revision_id = e.current_revision_id
+                    WHERE e.event_id = %s
+                    FOR UPDATE OF e
+                    """,
+                    (event_id,),
+                )
+                ev_row = cur.fetchone()
+                if ev_row is None:
+                    raise KeyError(f"Événement introuvable : {event_id}")
+                current_rev_no, before_json = ev_row
+                next_rev_no = int(current_rev_no or 0) + 1
+
+                after_json = deepcopy(before_json) if isinstance(before_json, dict) else {}
+                prev_impacts = (after_json.get("impact") or {}) if isinstance(after_json.get("impact"), dict) else {}
+                prev_sources = (after_json.get("impact_sources") or {}) if isinstance(after_json.get("impact_sources"), dict) else {}
+                imp = cleaned["impacts"]
+                next_sources: dict[str, Any] = {}
+                for field in IMPACT_FIELDS:
+                    val = imp[field]
+                    if val is None:
+                        continue
+                    if field in prev_sources and prev_impacts.get(field) == val:
+                        next_sources[field] = prev_sources[field]
+                    else:
+                        next_sources[field] = f"admin:{operator}"
+
+                after_json.update(
+                    {
+                        "status": "ACTIVE",
+                        "event_type": cleaned["event_type"],
+                        "event_subtype": cleaned["event_subtype"],
+                        "weapon_raw": cleaned["weapon_raw"],
+                        "context_tags": cleaned["context_tags"],
+                        "event_date": _iso(cleaned["event_date"]),
+                        "event_time": _iso(cleaned["event_time"]),
+                        "temporal_precision": cleaned["temporal_precision"],
+                        "location": _location_payload(cleaned["loc"], cleaned["department"]),
+                        "impact": dict(imp),
+                        "impact_sources": next_sources,
+                        "factual_summary": cleaned["factual_summary"],
+                    }
+                )
+
+                correction_id = str(uuid4())
+                plan_json = {"source": "admin_dashboard", "event_id": event_id, "kind": kind}
+                result_json = {"status": "APPLIED", "event_id": event_id, "revision_no": next_rev_no}
+                cur.execute(
+                    """
+                    INSERT INTO audit.canonical_corrections (
+                        correction_id, operation, operator_id, reason, plan_json, result_json
+                    ) VALUES (%s, 'CORRECT_EVENT', %s, %s, %s::jsonb, %s::jsonb)
+                    """,
+                    (
+                        correction_id,
+                        operator.strip(),
+                        reason.strip(),
+                        json.dumps(plan_json, ensure_ascii=False),
+                        json.dumps(result_json, ensure_ascii=False),
+                    ),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO core.event_revisions (
+                        event_id, revision_no, before_json, after_json, correction_id
+                    ) VALUES (%s, %s, %s::jsonb, %s::jsonb, %s)
+                    RETURNING revision_id
+                    """,
+                    (
+                        event_id,
+                        next_rev_no,
+                        json.dumps(before_json, ensure_ascii=False) if before_json is not None else None,
+                        json.dumps(after_json, ensure_ascii=False),
+                        correction_id,
+                    ),
+                )
+                new_rev_id = int(cur.fetchone()[0])
+                cur.execute(
+                    "INSERT INTO audit.correction_events (correction_id, event_id) VALUES (%s, %s)",
+                    (correction_id, event_id),
+                )
+
                 loc_id = self._upsert_location(cur, cleaned["loc"], cleaned["department"])
                 cur.execute(
                     """
@@ -567,6 +680,8 @@ class AdminStore:
                         locality = %s,
                         location_precision = %s,
                         factual_summary = %s,
+                        current_revision_id = %s,
+                        current_revision_no = %s,
                         status = 'ACTIVE',
                         updated_at = NOW()
                     WHERE event_id = %s
@@ -577,32 +692,37 @@ class AdminStore:
                         cleaned["temporal_precision"], loc_id,
                         cleaned["loc"].country, cleaned["loc"].region, cleaned["loc"].city,
                         cleaned["loc"].neighborhood, cleaned["loc"].locality,
-                        cleaned["loc"].location_precision, cleaned["factual_summary"], event_id,
+                        cleaned["loc"].location_precision, cleaned["factual_summary"],
+                        new_rev_id, next_rev_no, event_id,
                     ),
                 )
-                imp = cleaned["impacts"]
                 cur.execute(
                     """
-                    UPDATE core.event_impacts
-                    SET death_count = %s,
-                        injured_count = %s,
-                        kidnapped_count = %s,
-                        missing_count = %s,
-                        displaced_count = %s,
-                        arrested_count = %s,
-                        rescued_count = %s
-                    WHERE event_id = %s
-                      AND revision_id = (SELECT current_revision_id FROM core.events WHERE event_id = %s)
+                    INSERT INTO core.event_impacts (
+                        event_id, revision_id,
+                        death_count, injured_count, kidnapped_count, missing_count,
+                        displaced_count, arrested_count, rescued_count
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (event_id) DO UPDATE SET
+                        revision_id = EXCLUDED.revision_id,
+                        death_count = EXCLUDED.death_count,
+                        injured_count = EXCLUDED.injured_count,
+                        kidnapped_count = EXCLUDED.kidnapped_count,
+                        missing_count = EXCLUDED.missing_count,
+                        displaced_count = EXCLUDED.displaced_count,
+                        arrested_count = EXCLUDED.arrested_count,
+                        rescued_count = EXCLUDED.rescued_count
                     """,
                     (
+                        event_id, new_rev_id,
                         imp["death_count"], imp["injured_count"], imp["kidnapped_count"],
                         imp["missing_count"], imp["displaced_count"], imp["arrested_count"],
-                        imp["rescued_count"], event_id, event_id,
+                        imp["rescued_count"],
                     ),
                 )
                 counts = self.get_counts(cur)
             conn.commit()
-        return {"status": "OK", "event_id": event_id, "counts": counts}
+        return {"status": "OK", "event_id": event_id, "revision_no": next_rev_no, "counts": counts}
 
     def reject_item(self, kind: str, item_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         reason = str(payload.get("reason") or "Rejeté / faux positif via dashboard admin").strip()
@@ -611,12 +731,12 @@ class AdminStore:
             from telegram_data.review import ReviewRepository
             repo = ReviewRepository(self.settings)
             expected_ver = int(payload.get("case_version") or 1)
-            repo.decide_case(
-                review_case_id=item_id,
+            repo.decide(
+                item_id,
                 action="REJECT_CANDIDATE",
                 operator_id=operator,
                 reason=reason,
-                expected_case_version=expected_ver,
+                expected_version=expected_ver,
             )
             with self._connect() as conn, conn.cursor() as cur:
                 counts = self.get_counts(cur)

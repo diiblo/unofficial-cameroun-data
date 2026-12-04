@@ -113,6 +113,11 @@ export const CONTEXT_TAG_LABELS: Record<string, string> = {
   UNKNOWN_CONTEXT: "Contexte non précisé",
 };
 
+export function humanizeLabel(value: string): string {
+  const words = value.trim().replaceAll("_", " ").toLocaleLowerCase("fr");
+  return words ? words[0].toLocaleUpperCase("fr") + words.slice(1) : "";
+}
+
 export const DEFAULT_FILTERS: FilterState = {
   region: "",
   city: "",

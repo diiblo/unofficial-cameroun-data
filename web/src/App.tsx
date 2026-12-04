@@ -12,7 +12,7 @@ const THEME_STORAGE_KEY = "cameroon-dataviz-theme";
 const PANEL_WIDTH_STORAGE_KEY = "cameroon-dataviz-panel-width";
 const MIN_PANEL_WIDTH = 340;
 const MAX_PANEL_WIDTH = 680;
-const SHAREABLE_FILTER_KEYS = ["region", "city", "eventType", "eventSubtype", "contextTag"] as const;
+const SHAREABLE_FILTER_KEYS = ["region", "city", "eventType", "eventSubtype", "contextTag", "dateFrom", "dateTo", "search"] as const;
 const IMPACT_METRICS = new Set<ImpactMetric>(["events", "death_count", "injured_count", "kidnapped_count", "missing_count", "displaced_count", "arrested_count", "rescued_count"]);
 
 function initialFilters() {
@@ -25,6 +25,9 @@ function initialFilters() {
     eventType: params.get("eventType") ?? "",
     eventSubtype: params.get("eventSubtype") ?? "",
     contextTag: params.get("contextTag") ?? "",
+    dateFrom: params.get("dateFrom") ?? "",
+    dateTo: params.get("dateTo") ?? "",
+    search: params.get("search") ?? "",
     fatalOnly: params.get("fatalOnly") === "true",
     metric: metric && IMPACT_METRICS.has(metric as ImpactMetric) ? metric as ImpactMetric : DEFAULT_FILTERS.metric,
   };
@@ -90,6 +93,8 @@ export function App() {
   const [panelWidth, setPanelWidth] = useState<number>(initialPanelWidth);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [snapshotError, setSnapshotError] = useState(false);
+  const [snapshotRetry, setSnapshotRetry] = useState(0);
 
   const share = async () => {
     const url = new URL(window.location.href);
@@ -138,22 +143,28 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
-    let active = true;
-    fetch("/data/web_snapshot.json", { cache: "no-cache" })
-      .then((response) => response.ok ? response.json() as Promise<WebSnapshot> : null)
+    const controller = new AbortController();
+    setSnapshotError(false);
+    fetch("/data/web_snapshot.json", { cache: "no-cache", signal: controller.signal })
+      .then((response) => response.ok ? response.json() as Promise<WebSnapshot> : Promise.reject(new Error("Snapshot indisponible")))
       .then((data) => {
-        if (!active) return;
-        if (data && Array.isArray(data.events) && data.events.length > 0) {
+        if (Array.isArray(data.events) && data.events.length > 0) {
           setSnapshot(data);
         } else {
           setSnapshot(demoSnapshot as WebSnapshot);
+          setSnapshotError(true);
         }
       })
       .catch(() => {
-        if (active) setSnapshot(demoSnapshot as WebSnapshot);
+        if (!controller.signal.aborted) { setSnapshot(demoSnapshot as WebSnapshot); setSnapshotError(true); }
       });
-    return () => { active = false; };
-  }, []);
+    return () => controller.abort();
+  }, [snapshotRetry]);
+
+  const resetFilters = () => {
+    setFilters(DEFAULT_FILTERS);
+    window.history.replaceState(null, "", window.location.pathname);
+  };
 
   const normalizedEvents = useMemo(
     () => withPublicationDateFallback(snapshot.events, snapshot.mentions_by_event),
@@ -197,6 +208,7 @@ export function App() {
       </header>
 
       {snapshot.is_demo && <div className="demo-notice" role="status">Données synthétiques · non validées</div>}
+      {snapshotError && <div className="snapshot-error" role="status" aria-live="polite"><span>Données réelles indisponibles — mode démonstration</span><button type="button" onClick={() => setSnapshotRetry((value) => value + 1)}>Réessayer</button></div>}
 
       <aside
         className={`control-card ${panelOpen ? "open" : "collapsed"}`}
@@ -222,7 +234,7 @@ export function App() {
               <button type="button" onClick={() => triggerDownload("telegram_data.geojson", JSON.stringify(eventsToGeoJson(mapEvents), null, 2), "application/geo+json")}><Download size={13} /> GeoJSON</button>
             </div>
           </div>
-          <WorkspacePanel allEvents={normalizedEvents} events={filteredEvents} filters={filters} mentionsByEvent={snapshot.mentions_by_event} mode={panelMode} comparison={comparison} theme={theme} onModeChange={setPanelMode} onComparisonChange={setComparison} onFiltersChange={setFilters} onSelectEvent={setSelectedEvent} />
+          <WorkspacePanel allEvents={normalizedEvents} events={filteredEvents} filters={filters} mentionsByEvent={snapshot.mentions_by_event} mode={panelMode} comparison={comparison} theme={theme} onModeChange={setPanelMode} onComparisonChange={setComparison} onFiltersChange={setFilters} onReset={resetFilters} onSelectEvent={setSelectedEvent} />
         </>}
       </aside>
 

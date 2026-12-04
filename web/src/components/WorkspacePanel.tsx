@@ -5,7 +5,6 @@ import { EChartBox } from "./EChartBox";
 import {
   COMPARISON_METRICS,
   CONTEXT_TAG_LABELS,
-  DEFAULT_FILTERS,
   EVENT_SUBTYPE_LABELS,
   EVENT_TYPE_COLORS,
   EVENT_TYPE_LABELS,
@@ -14,6 +13,7 @@ import {
   comparisonOptions,
   formatKnownTotal,
   formatNullableCount,
+  humanizeLabel,
   monthlySeries,
   regionRanking,
   sumKnown,
@@ -41,6 +41,7 @@ interface WorkspacePanelProps {
   onModeChange: (mode: PanelMode) => void;
   onComparisonChange: (selection: ComparisonSelection) => void;
   onFiltersChange: (filters: FilterState) => void;
+  onReset: () => void;
   onSelectEvent: (event: WebEvent) => void;
 }
 
@@ -59,9 +60,9 @@ function activeFilterEntries(filters: FilterState): Array<[ClearableFilter, stri
   return [
     filters.region && ["region", `Région · ${filters.region}`],
     filters.city && ["city", `Ville · ${filters.city}`],
-    filters.eventType && ["eventType", EVENT_TYPE_LABELS[filters.eventType] ?? filters.eventType],
-    filters.eventSubtype && ["eventSubtype", EVENT_SUBTYPE_LABELS[filters.eventSubtype] ?? filters.eventSubtype],
-    filters.contextTag && ["contextTag", CONTEXT_TAG_LABELS[filters.contextTag] ?? filters.contextTag],
+    filters.eventType && ["eventType", EVENT_TYPE_LABELS[filters.eventType] ?? humanizeLabel(filters.eventType)],
+    filters.eventSubtype && ["eventSubtype", EVENT_SUBTYPE_LABELS[filters.eventSubtype] ?? humanizeLabel(filters.eventSubtype)],
+    filters.contextTag && ["contextTag", CONTEXT_TAG_LABELS[filters.contextTag] ?? humanizeLabel(filters.contextTag)],
     filters.dateFrom && ["dateFrom", `Depuis ${filters.dateFrom}`],
     filters.dateTo && ["dateTo", `Jusqu’au ${filters.dateTo}`],
     filters.search && ["search", `“${filters.search}”`],
@@ -83,8 +84,8 @@ function ActiveFilterPills({ filters, onFiltersChange }: Pick<WorkspacePanelProp
 }
 
 function displayComparisonKey(key: string, dimension: ComparisonDimension): string {
-  if (dimension === "event_type") return EVENT_TYPE_LABELS[key] ?? key;
-  if (dimension === "event_subtype") return EVENT_SUBTYPE_LABELS[key] ?? key;
+  if (dimension === "event_type") return EVENT_TYPE_LABELS[key] ?? humanizeLabel(key);
+  if (dimension === "event_subtype") return EVENT_SUBTYPE_LABELS[key] ?? humanizeLabel(key);
   return key;
 }
 
@@ -129,7 +130,7 @@ export function WorkspacePanel(props: WorkspacePanelProps) {
   );
 }
 
-function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: WorkspacePanelProps) {
+function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange, onReset }: WorkspacePanelProps) {
   const activeFilters = activeFilterEntries(filters);
   const [filtersOpen, setFiltersOpen] = useState(activeFilters.length > 0);
   const regions = useMemo(() => [...new Set(allEvents.map((event) => event.region).filter((value): value is string => Boolean(value)))].sort(), [allEvents]);
@@ -147,13 +148,13 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
             .map((event) => event.event_subtype)
             .filter((value): value is string => Boolean(value)),
         ),
-      ].sort((a, b) => (EVENT_SUBTYPE_LABELS[a] ?? a).localeCompare(EVENT_SUBTYPE_LABELS[b] ?? b, "fr")),
+      ].sort((a, b) => (EVENT_SUBTYPE_LABELS[a] ?? humanizeLabel(a)).localeCompare(EVENT_SUBTYPE_LABELS[b] ?? humanizeLabel(b), "fr")),
     [allEvents, filters.eventType],
   );
   const contextTags = useMemo(
     () =>
       [...new Set(allEvents.flatMap((event) => event.context_tags ?? []))].sort((a, b) =>
-        (CONTEXT_TAG_LABELS[a] ?? a).localeCompare(CONTEXT_TAG_LABELS[b] ?? b, "fr"),
+        (CONTEXT_TAG_LABELS[a] ?? humanizeLabel(a)).localeCompare(CONTEXT_TAG_LABELS[b] ?? humanizeLabel(b), "fr"),
       ),
     [allEvents],
   );
@@ -187,7 +188,7 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
   const typesOption: EChartsCoreOption = {
     tooltip: { trigger: "item", formatter: "{b}<br/><b>{c}</b> ({d}%)", ...tooltip },
     legend: { type: "scroll", bottom: 0, left: 8, right: 8, textStyle: { color: chartText, fontSize: 9 } },
-    series: [{ type: "pie", radius: ["42%", "68%"], center: ["50%", "42%"], label: { show: false }, data: byType.map((item) => ({ name: EVENT_TYPE_LABELS[item.name] ?? item.name, value: item.value, eventType: item.name, itemStyle: { color: EVENT_TYPE_COLORS[item.name] ?? "#64748b" } })) }],
+    series: [{ type: "pie", radius: ["42%", "68%"], center: ["50%", "42%"], label: { show: false }, data: byType.map((item) => ({ name: EVENT_TYPE_LABELS[item.name] ?? humanizeLabel(item.name), value: item.value, eventType: item.name, itemStyle: { color: EVENT_TYPE_COLORS[item.name] ?? "#64748b" } })) }],
   };
   const subtypesOption: EChartsCoreOption = {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, ...tooltip },
@@ -196,7 +197,7 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
     yAxis: {
       type: "category",
       inverse: true,
-      data: bySubtype.map((item) => EVENT_SUBTYPE_LABELS[item.name] ?? item.name),
+      data: bySubtype.map((item) => EVENT_SUBTYPE_LABELS[item.name] ?? humanizeLabel(item.name)),
       axisLabel: { color: chartText, fontSize: 11, width: 106, overflow: "truncate" },
     },
     series: [
@@ -213,17 +214,17 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange }: Wo
 
   return (
     <div className="mode-stack">
-      <div className="section-heading"><div><span className="eyebrow">Vue filtrée</span><h2>{events.length} événements</h2></div><button type="button" className="text-button" onClick={() => onFiltersChange({ ...DEFAULT_FILTERS, metric: filters.metric })}><RotateCcw size={13} /> Réinitialiser</button></div>
+      <div className="section-heading"><div><span className="eyebrow">Vue filtrée</span><h2>{events.length} événements</h2></div><button type="button" className="text-button" onClick={onReset}><RotateCcw size={13} /> Réinitialiser</button></div>
       <button type="button" className="filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}><span>Filtres · {activeFilters.length} actif{activeFilters.length === 1 ? "" : "s"}</span><ChevronDown size={15} /></button>
       {filtersOpen && <div className="filter-panel"><div className="filter-grid">
         <label><span>Du</span><input type="date" value={filters.dateFrom} onChange={(event) => update({ dateFrom: event.target.value })} /></label>
         <label><span>Au</span><input type="date" value={filters.dateTo} onChange={(event) => update({ dateTo: event.target.value })} /></label>
         <label><span>Région</span><select value={filters.region} onChange={(event) => update({ region: event.target.value, city: "" })}><option value="">Toutes</option>{regions.map((region) => <option key={region}>{region}</option>)}</select></label>
         <label><span>Ville</span><select value={filters.city} onChange={(event) => update({ city: event.target.value })}><option value="">Toutes</option>{cities.map((city) => <option key={city}>{city}</option>)}</select></label>
-        <label><span>Catégorie</span><select value={filters.eventType} onChange={(event) => update({ eventType: event.target.value, eventSubtype: "" })}><option value="">Toutes</option>{categories.map((category) => <option key={category} value={category}>{EVENT_TYPE_LABELS[category] ?? category}</option>)}</select></label>
-        <label><span>Sous-catégorie</span><select value={filters.eventSubtype} onChange={(event) => update({ eventSubtype: event.target.value })}><option value="">Toutes</option>{subtypes.map((subtype) => <option key={subtype} value={subtype}>{EVENT_SUBTYPE_LABELS[subtype] ?? subtype}</option>)}</select></label>
+        <label><span>Catégorie</span><select value={filters.eventType} onChange={(event) => update({ eventType: event.target.value, eventSubtype: "" })}><option value="">Toutes</option>{categories.map((category) => <option key={category} value={category}>{EVENT_TYPE_LABELS[category] ?? humanizeLabel(category)}</option>)}</select></label>
+        <label><span>Sous-catégorie</span><select value={filters.eventSubtype} onChange={(event) => update({ eventSubtype: event.target.value })}><option value="">Toutes</option>{subtypes.map((subtype) => <option key={subtype} value={subtype}>{EVENT_SUBTYPE_LABELS[subtype] ?? humanizeLabel(subtype)}</option>)}</select></label>
         {contextTags.length > 0 && (
-          <label className="filter-wide"><span>Contexte</span><select value={filters.contextTag} onChange={(event) => update({ contextTag: event.target.value })}><option value="">Tous les contextes</option>{contextTags.map((tag) => <option key={tag} value={tag}>{CONTEXT_TAG_LABELS[tag] ?? tag}</option>)}</select></label>
+          <label className="filter-wide"><span>Contexte</span><select value={filters.contextTag} onChange={(event) => update({ contextTag: event.target.value })}><option value="">Tous les contextes</option>{contextTags.map((tag) => <option key={tag} value={tag}>{CONTEXT_TAG_LABELS[tag] ?? humanizeLabel(tag)}</option>)}</select></label>
         )}
         <label className="filter-wide"><span>Recherche</span><div className="input-with-icon"><Search size={14} /><input value={filters.search} onChange={(event) => update({ search: event.target.value })} placeholder="Ville, quartier, mot-clé…" /></div></label>
       </div>
@@ -516,7 +517,7 @@ function EventsMode({ events, filters, mentionsByEvent, onFiltersChange, onSelec
   const shown = visible.slice(0, pageSize);
   return <div className="mode-stack"><div className="section-heading"><div><span className="eyebrow">Faits sourcés</span><h2>{visible.length} événements</h2></div><select className="sort-select" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as typeof sortOrder)} aria-label="Trier les événements"><option value="recent">Plus récents</option><option value="oldest">Plus anciens</option><option value="deaths">Décès signalés</option></select></div><ActiveFilterPills filters={filters} onFiltersChange={onFiltersChange} /><div className="input-with-icon event-search"><Search size={14} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher dans les résultats…" /></div><div className="event-list">{visible.length === 0 ? <EmptyState /> : shown.map((event) => {
     const source = (mentionsByEvent[String(event.event_id)] ?? []).find((mention) => mention.source_url)?.source_url;
-    return <article key={event.event_id} className="event-card" tabIndex={0} role="button" onClick={() => onSelectEvent(event)} onKeyDown={(keyboardEvent) => { if (keyboardEvent.key === "Enter" || keyboardEvent.key === " ") { keyboardEvent.preventDefault(); onSelectEvent(event); } }}><div className="event-card-top"><span className="event-category" style={{ color: EVENT_TYPE_COLORS[event.event_type] ?? "#64748b" }}>{EVENT_TYPE_LABELS[event.event_type] ?? event.event_type}</span><span className="event-date"><CalendarDays size={12} />{event.event_date ?? "Date non précisée"}</span></div><p>{event.factual_summary}</p><div className="event-card-meta"><span>{[event.city, event.region].filter(Boolean).join(", ") || "Lieu non précisé"}</span><span>{formatNullableCount(event.death_count)} décès · {formatNullableCount(event.injured_count)} {event.injured_count === 1 ? "blessé" : "blessés"}</span>{source && <a href={source} target="_blank" rel="noopener noreferrer" onClick={(clickEvent) => clickEvent.stopPropagation()}>Telegram <ExternalLink size={11} /></a>}</div></article>;
+    return <article key={event.event_id} className="event-card" tabIndex={0} role="button" onClick={() => onSelectEvent(event)} onKeyDown={(keyboardEvent) => { if (keyboardEvent.key === "Enter" || keyboardEvent.key === " ") { keyboardEvent.preventDefault(); onSelectEvent(event); } }}><div className="event-card-top"><span className="event-category" style={{ color: EVENT_TYPE_COLORS[event.event_type] ?? "#64748b" }}>{EVENT_TYPE_LABELS[event.event_type] ?? humanizeLabel(event.event_type)}</span><span className="event-date"><CalendarDays size={12} />{event.event_date ?? "Date non précisée"}</span></div><p>{event.factual_summary}</p><div className="event-card-meta"><span>{[event.city, event.region].filter(Boolean).join(", ") || "Lieu non précisé"}</span><span>{formatNullableCount(event.death_count)} décès · {formatNullableCount(event.injured_count)} {event.injured_count === 1 ? "blessé" : "blessés"}</span>{source && <a href={source} target="_blank" rel="noopener noreferrer" onClick={(clickEvent) => clickEvent.stopPropagation()}>Telegram <ExternalLink size={11} /></a>}</div></article>;
   })}</div>{shown.length < visible.length && <button type="button" className="load-more-button" onClick={() => setPageSize((size) => size + 30)}>Afficher 30 suivants (affichés : {shown.length} / {visible.length})</button>}</div>;
 }
 
