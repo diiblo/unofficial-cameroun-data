@@ -2,7 +2,10 @@ import type { Detail, EventFields, ItemFilters, ItemsResponse, Meta, PipelineAct
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { ...init, headers: { "Content-Type": "application/json", ...init?.headers } });
-  if (!response.ok) throw new Error(`Erreur serveur (${response.status})`);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { error?: string } | null;
+    throw new Error(body?.error ? `${body.error} (${response.status})` : `Erreur serveur (${response.status})`);
+  }
   return response.json() as Promise<T>;
 }
 export const api = {

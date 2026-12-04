@@ -91,7 +91,7 @@ class AdminStore:
         pending = int(cur.fetchone()[0])
         cur.execute("SELECT count(*) FROM core.events WHERE status = 'ACTIVE'")
         published = int(cur.fetchone()[0])
-        cur.execute("SELECT count(*) FROM core.events WHERE status = 'ARCHIVED'")
+        cur.execute("SELECT count(*) FROM core.events WHERE status = 'SPLIT_ARCHIVED'")
         archived = int(cur.fetchone()[0])
         cur.execute(
             """
@@ -222,7 +222,7 @@ class AdminStore:
                         }
                     )
             else:
-                ev_status = "ACTIVE" if tab == "published" else "ARCHIVED"
+                ev_status = "ACTIVE" if tab == "published" else "SPLIT_ARCHIVED"
                 where_sql = """
                     WHERE e.status = %s
                       AND (%s = '' OR lower(coalesce(e.city,'') || ' ' || coalesce(e.region,'') || ' ' || coalesce(e.factual_summary,'') || ' ' || coalesce(e.event_type,'') || ' ' || coalesce(e.event_subtype,'') || ' ' || e.event_id::text) LIKE %s)
@@ -457,7 +457,11 @@ class AdminStore:
         edate = date.fromisoformat(edate_str) if edate_str else None
         etime_str = str(fields.get("event_time") or "").strip()
         etime = time.fromisoformat(etime_str) if etime_str else None
-        tprec = str(fields.get("temporal_precision") or "UNKNOWN").strip() or "UNKNOWN"
+        tprec = str(fields.get("temporal_precision") or "UNKNOWN").strip().upper() or "UNKNOWN"
+        if tprec == "APPROXIMATE":
+            tprec = "APPROX"
+        if tprec not in {"EXACT", "DAY", "APPROX", "UNKNOWN"}:
+            tprec = "UNKNOWN"
         impacts = {k: parse_nullable_int(fields.get(k)) for k in IMPACT_FIELDS}
         loc = normalize_event_location(
             {
@@ -551,7 +555,7 @@ class AdminStore:
                     SET event_type = %s,
                         event_subtype = %s,
                         weapon_raw = %s,
-                        context_tags = %s,
+                        context_tags = %s::jsonb,
                         event_date = %s,
                         event_time = %s,
                         temporal_precision = %s,
@@ -569,7 +573,7 @@ class AdminStore:
                     """,
                     (
                         cleaned["event_type"], cleaned["event_subtype"], cleaned["weapon_raw"],
-                        cleaned["context_tags"], cleaned["event_date"], cleaned["event_time"],
+                        json.dumps(cleaned["context_tags"], ensure_ascii=False), cleaned["event_date"], cleaned["event_time"],
                         cleaned["temporal_precision"], loc_id,
                         cleaned["loc"].country, cleaned["loc"].region, cleaned["loc"].city,
                         cleaned["loc"].neighborhood, cleaned["loc"].locality,
@@ -619,7 +623,7 @@ class AdminStore:
             return {"status": "OK", "counts": counts}
         with self._connect() as conn:
             with conn.cursor() as cur:
-                cur.execute("UPDATE core.events SET status = 'ARCHIVED', updated_at = NOW() WHERE event_id = %s", (item_id,))
+                cur.execute("UPDATE core.events SET status = 'SPLIT_ARCHIVED', updated_at = NOW() WHERE event_id = %s", (item_id,))
                 counts = self.get_counts(cur)
             conn.commit()
         return {"status": "OK", "counts": counts}
