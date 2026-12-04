@@ -455,6 +455,8 @@ def run_backfill_pipeline(
     extraction_provider = OllamaExtractionProvider(settings, timeout=llm_timeout)
     embedding_provider = OllamaEmbeddingProvider(settings, timeout=llm_timeout)
     embedding_repo = EmbeddingRepository(settings, timeout=timeout)
+    # Marge de 120 s au-delà du timeout LLM pour que complete_job/fail_job écrive avant expiration du bail
+    llm_lease_seconds = min(3600.0, max(180.0, float(llm_timeout) + 120.0))
 
     stage_counts: dict[str, dict[str, int]] = {
         stage: {"SUCCEEDED": 0, "RETRY_WAIT": 0, "FAILED": 0, "BLOCKED": 0}
@@ -466,7 +468,7 @@ def run_backfill_pipeline(
         if stage == "EXTRACT":
             return process_next_extract_job(
                 settings, queue, run_spec, extraction_provider,
-                worker_id=cleaned_worker, now=now,
+                worker_id=cleaned_worker, lease_seconds=llm_lease_seconds, now=now,
             )
         if stage == "VALIDATE":
             return process_next_validate_job(
@@ -476,7 +478,7 @@ def run_backfill_pipeline(
         if stage == "EMBED":
             return process_next_embed_job(
                 settings, queue, embedding_provider, embedding_repo, run_spec,
-                worker_id=cleaned_worker, now=now,
+                worker_id=cleaned_worker, lease_seconds=llm_lease_seconds, now=now,
             )
         return process_next_match_job(
             settings, queue, run_spec,

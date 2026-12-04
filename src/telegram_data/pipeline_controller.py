@@ -24,6 +24,7 @@ import psycopg
 
 from telegram_data.analytics import AnalyticsRepository
 from telegram_data.backfill import run_backfill_pipeline
+from telegram_data.jobs import JobError
 from telegram_data.review import ReviewRepository
 from telegram_data.settings import Settings
 
@@ -575,14 +576,29 @@ class PipelineController:
                 self._log("INFO", "EXTRACT", f"msg=#{msg_id} ollama_call model={self.settings.extraction_model} prompt=extract-v3", message_id=msg_id, job_id=job_id)
 
                 t0 = time.monotonic()
-                run_backfill_pipeline(
-                    self.settings,
-                    gate_attestation_path=self.attestation_path,
-                    max_jobs=1,
-                    stages=("EXTRACT",),
-                    worker_id=f"admin-pipeline-{self.run_id}",
-                    llm_timeout=180.0,
-                )
+                try:
+                    run_backfill_pipeline(
+                        self.settings,
+                        gate_attestation_path=self.attestation_path,
+                        max_jobs=1,
+                        stages=("EXTRACT",),
+                        worker_id=f"admin-pipeline-{self.run_id}",
+                        llm_timeout=180.0,
+                    )
+                except JobError as job_err:
+                    ext_s = round(time.monotonic() - t0, 2)
+                    with self._lock:
+                        self._processed += 1
+                        self._failed += 1
+                    self._log(
+                        "ERROR",
+                        "EXTRACT",
+                        f"msg=#{msg_id} code=JOB_LEASE_OR_QUEUE_ERROR latency={ext_s}s detail={str(job_err)[:100]} retryable=true",
+                        message_id=msg_id,
+                        job_id=job_id,
+                        retryable=True,
+                    )
+                    continue
                 ext_s = round(time.monotonic() - t0, 2)
                 status, err_code, cand_count = self._inspect_extract_outcome(job_id)
 

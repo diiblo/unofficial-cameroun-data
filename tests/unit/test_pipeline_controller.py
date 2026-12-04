@@ -78,6 +78,14 @@ class PipelineControllerUnitTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.controller.handle_action({"action": "stop"})
 
+    def test_backfill_lease_margin_exceeds_llm_timeout(self) -> None:
+        from telegram_data import backfill as bf
+        import inspect
+
+        source = inspect.getsource(bf.run_backfill_pipeline)
+        self.assertIn("lease_seconds=llm_lease_seconds", source)
+        self.assertIn("float(llm_timeout) + 120.0", source)
+
     def test_http_pipeline_endpoints(self) -> None:
         store = AdminStore(self.settings)
         handler = make_admin_handler(store, Path(self.tmpdir.name), pipeline=self.controller)
