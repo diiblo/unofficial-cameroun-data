@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, Clipboard, Download, Pause, Play, RefreshCw, RotateCcw, Search, Square } from "lucide-react";
+import { ArrowDown, Clipboard, Download, Loader2, Pause, Play, RefreshCw, RotateCcw, Search, Square } from "lucide-react";
 import { api } from "../lib/api";
 import { formatDuration, progressWidth } from "../lib/helpers";
 import type { PipelineAction, PipelineLogLevel, PipelineLogsResponse, PipelineLogStage, PipelineStage, PipelineStatus } from "../lib/types";
@@ -24,7 +24,15 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
   const [autoScroll, setAutoScroll] = useState(true);
   const [acting, setActing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [liveElapsed, setLiveElapsed] = useState(status.elapsed_seconds);
   const viewport = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setLiveElapsed(status.elapsed_seconds);
+    if (status.state !== "RUNNING") return;
+    const tick = window.setInterval(() => setLiveElapsed((prev) => prev + 1), 1000);
+    return () => window.clearInterval(tick);
+  }, [status.elapsed_seconds, status.state]);
 
   const loadLogs = useCallback(async () => {
     try { setLogs(await api.pipelineLogs({ level, stage, q: search, limit: 200 })); }
@@ -72,6 +80,7 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
   const batchTotal = status.batch.target || Math.max(status.batch.processed + status.batch.remaining, 1);
   const started = status.started_at ? new Date(status.started_at).toLocaleTimeString("fr-FR") : "—";
   const running = status.state === "RUNNING";
+  const working = running || status.state === "STOPPING";
   const activeRun = ["RUNNING", "PAUSED", "STOPPING"].includes(status.state);
   const canRestartNew = ["PAUSED", "COMPLETED", "ERROR"].includes(status.state);
   const primaryButton = running
@@ -79,13 +88,13 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
     : status.state === "PAUSED"
       ? <button className="primary" disabled={acting} onClick={() => void act({ action: "continue" })}><Play size={12}/> Reprendre ({status.batch.processed}/{status.batch.target || "∞"})</button>
       : status.state === "STOPPING"
-        ? <button disabled>Arrêt en cours…</button>
+        ? <button disabled><Loader2 size={12} className="spin"/> Arrêt en cours…</button>
         : <button className="primary" disabled={acting} onClick={() => void act({ action: "play" })}><Play size={12}/> Lancer ({status.batch_size || "Continu"})</button>;
   return <main className="pipeline-page">
     <section className="pipeline-card hero-card">
       <div className="pipeline-hero-head">
         <div><div className="pipeline-eyebrow">PILOTAGE TRAITEMENT IA</div><h2>Run #{status.run_id ?? "prêt"} — {status.model_id} · {status.prompt_version}</h2></div>
-        <span className={`pipeline-status state-${status.state.toLowerCase()}`}><i/>{statusLabels[status.state]}{status.current_stage !== "IDLE" && ` · ${status.current_stage}`}</span>
+        <span className={`pipeline-status state-${status.state.toLowerCase()}`}>{working ? <Loader2 size={12} className="spin"/> : <i/>}{statusLabels[status.state]}{status.current_stage !== "IDLE" && ` · ${status.current_stage}`}</span>
         <div className="telemetry">{status.system.cpu_percent !== null && <span>CPU {status.system.cpu_percent}%</span>}{status.system.ram_used_gb !== null && status.system.ram_total_gb !== null && <span>RAM {status.system.ram_used_gb} / {status.system.ram_total_gb} Go</span>}</div>
         <div className="batch-config" title={activeRun ? "Modifiable à l'arrêt" : undefined}><label>TAILLE DU LOT</label><div>{[25, 50, 100, 250, 0].map((size) => <button key={size} className={status.batch_size === size ? "selected" : ""} disabled={acting || activeRun} onClick={() => void act({ action: "config", batch_size: size })}>{size || "Continu"}</button>)}</div></div>
         <label className="switch-field"><span>Auto-publication carte</span><button role="switch" aria-checked={status.auto_publish} className={status.auto_publish ? "on" : ""} disabled={acting} onClick={() => void act({ action: "config", auto_publish: !status.auto_publish })}><i/><b>{status.auto_publish ? "ON" : "OFF"}</b></button></label>
@@ -95,15 +104,16 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
         {["RUNNING", "PAUSED"].includes(status.state) && <button className="danger" disabled={acting} onClick={() => void act({ action: "stop" })}><Square size={11}/> Arrêter</button>}
         {canRestartNew && <button disabled={acting} onClick={() => void act({ action: "renew" })}><RotateCcw size={12}/> Nouveau lot</button>}
         {status.corpus.failed_jobs > 0 && <button className="danger" disabled={acting || running || status.state === "STOPPING"} onClick={() => void act({ action: "retry_failed" })}><RefreshCw size={11}/> Relancer {status.corpus.failed_jobs} échecs</button>}
-        <span className="timing">Démarré {started} · Écoulé {formatDuration(status.elapsed_seconds)} · Restant ~{formatDuration(status.eta_seconds)}</span>
+        <span className="timing">Démarré {started} · Écoulé {formatDuration(liveElapsed)} · Restant ~{formatDuration(status.eta_seconds)}</span>
       </div>
       <div className="progress-header"><span>Progression du lot : {status.batch.processed} / {status.batch.target || "∞"} messages traités</span><strong>{status.batch.percent.toLocaleString("fr-FR")} %</strong></div>
-      <div className="segmented-progress" aria-label={`${status.batch.percent}% du lot traité`}><i className="published" style={{ width: `${progressWidth(status.batch.published, batchTotal)}%` }}/><i className="ignored" style={{ width: `${progressWidth(status.batch.ignored, batchTotal)}%` }}/><i className="failed" style={{ width: `${progressWidth(status.batch.failed, batchTotal)}%` }}/></div>
-      <div className="progress-legend"><span><i className="published"/> {status.batch.published} publiés</span><span><i className="ignored"/> {status.batch.ignored} ignorés</span><span><i className="failed"/> {status.batch.failed} échecs</span><span><i/> {status.batch.remaining} restants</span>{status.active_message_id !== null && <b>Actif : msg #{status.active_message_id}</b>}</div>
+      <div className={`segmented-progress ${working ? "running" : ""}`} aria-label={`${status.batch.percent}% du lot traité`}><i className="published" style={{ width: `${progressWidth(status.batch.published, batchTotal)}%` }}/><i className="ignored" style={{ width: `${progressWidth(status.batch.ignored, batchTotal)}%` }}/><i className="failed" style={{ width: `${progressWidth(status.batch.failed, batchTotal)}%` }}/></div>
+      <div className="progress-legend"><span><i className="published"/> {status.batch.published} publiés</span><span><i className="ignored"/> {status.batch.ignored} ignorés</span><span><i className="failed"/> {status.batch.failed} échecs</span><span><i/> {status.batch.remaining} restants</span>{status.active_message_id !== null && <b className="active-msg">{working && <Loader2 size={11} className="spin"/>} Actif : msg #{status.active_message_id}</b>}</div>
       <div className="pipeline-stepper">{stageSteps.map((step, index) => {
         const metric = status.stages[step.key]; const count = "done" in metric ? metric.done : metric.published;
         const detail = "p50_s" in metric ? `p50 ${metric.p50_s === null ? "—" : `${metric.p50_s}s`}` : `Δ=${metric.delta ?? "—"}`;
-        return <div key={step.stage} className={status.current_stage === step.stage ? "active" : ""}><strong>{index + 1}. {step.label}</strong><span>{count} · {detail}</span></div>;
+        const isCurrent = status.current_stage === step.stage;
+        return <div key={step.stage} className={isCurrent ? "active" : ""}><strong>{index + 1}. {step.label} {isCurrent && working && <Loader2 size={11} className="spin"/>}</strong><span>{count} · {detail}</span></div>;
       })}</div>
     </section>
 
