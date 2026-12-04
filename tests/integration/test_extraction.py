@@ -121,7 +121,7 @@ class ExtractionPipelineIntegrationTests(unittest.TestCase):
         self.assertIsNone(stored_cand["impact"]["death_count"])
         self.assertTrue(all("start_offset" in e and "end_offset" in e for e in stored_cand["evidence"]))
 
-        # 3. Message 3 : le modèle invente une citation absente -> rejeté par la validation applicative, job en RETRY_WAIT
+        # 3. Message 3 : le modèle invente une citation absente -> rejeté en FAILED (non retentable en mode déterministe)
         bad_candidate = dict(valid_candidate)
         bad_candidate["evidence"] = [{"field": "event_type", "quote": "Citation absente du message 3"}]
         envelope_m3_bad = {
@@ -133,7 +133,7 @@ class ExtractionPipelineIntegrationTests(unittest.TestCase):
             res3 = extraction.process_next_extract_job(
                 self.settings, self.queue, self.spec, self.provider, worker_id="w-ext", now=t0
             )
-        self.assertEqual(res3["status"], "RETRY_WAIT")
+        self.assertEqual(res3["status"], "FAILED")
         errors = self.query("SELECT error_code FROM audit.pipeline_errors ORDER BY error_id")
         self.assertEqual(errors, [("FABRICATED_EVIDENCE_QUOTE",)])
 
