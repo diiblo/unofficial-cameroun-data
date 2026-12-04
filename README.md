@@ -1,106 +1,131 @@
-# Telegram Data
+# Cameroon DataViz — Observatoire Telegram Data
 
-Telegram Data transforme des publications Telegram en un registre de faits de sécurité publique structurés, sourcés et analysables. Un message peut décrire plusieurs faits ; plusieurs messages peuvent décrire le même fait.
+**Cameroon DataViz** transforme des publications Telegram locales en un **registre structuré, sourcé et cartographié** des faits de sécurité publique au Cameroun (accidents, criminalité, conflits, catastrophes, sécurité civile, etc.), entièrement exécuté **en local** avec **PostgreSQL / PostGIS / pgvector** et **Ollama** (`qwen2.5:7b` + `qwen3-embedding:4b`).
 
-Le projet avance selon les [douze Gates du plan global](docs/PLAN_PROGRESSION.md). Le [suivi de progression](docs/SUIVI_PROGRESSION.md) indique les résultats disponibles et les validations restantes.
+> **Principe fondamental** : le système structure des faits *rapportés* ; il ne certifie pas leur véracité judiciaire. Les valeurs inconnues restent explicitement `Non précisé` (`NULL`) — jamais inventées — et **aucune donnée personnelle (PII) ni aucun texte brut Telegram** n’est exposé sur le portail public.
 
-## Périmètre de la V1
+---
 
-- Import progressif d’un export historique Telegram, avec conservation du contenu original et de ses éditions.
-- Extraction locale de zéro, un ou plusieurs événements par message, avec preuves textuelles.
-- Validation des catégories, dates, lieux et impacts humains ; valeurs inconnues conservées à `NULL`.
-- Recherche des faits proches et rapprochement contrôlé, avec revue humaine en ligne de commande.
-- Historisation des observations et des bilans acceptés, sans addition des annonces successives.
-- Analyses SQL, notebooks, exports CSV/XLSX/Parquet/GeoJSON et exploitation Power BI.
+## Les 2 applications incluses
 
-Le système structure des informations rapportées ; il ne certifie pas la véracité judiciaire des récits. Les identités personnelles sont exclues par défaut des sorties analytiques.
+### 1. Portail Public DataViz — `http://127.0.0.1:8080` (`web/`)
+Carte interactive plein écran des **10 régions officielles du Cameroun** (`geoBoundaries-CMR-ADM1`, MapLibre GL JS + Apache ECharts) avec :
+- Choroplèthe régionale, clusters cliquables avec infobulle de survol et points colorés par catégorie.
+- Panneau flottant redimensionnable (mode **Sombre / Clair**) :
+  - **Analyse** : KPIs, courbe `Évolution mensuelle`, `Top 10 villes`, répartition par catégorie, sous-types et tags de contexte, filtres repliables.
+  - **Comparer** : comparaison libre de 2 à *N* villes, régions, catégories ou années.
+  - **Événements** : liste paginée par 30 avec fiche détaillée, liens externes Telegram optionnels et export filtré **CSV / GeoJSON**.
+  - **Partage d’URL** : lien partageable conservant les filtres actifs.
+- Conteneur Nginx non-root (`UID 101`, `read_only`, réseau isolé `web_only`) sans aucun accès à PostgreSQL ni à Ollama.
 
-## Architecture retenue
+### 2. Dashboard Privé Admin Fact-Checking & Pipeline IA — `http://127.0.0.1:8081` (`admin-web/`)
+Interface locale de revue humaine et de pilotage du traitement IA (strictement liée à `127.0.0.1:8081`) :
+- **Revue & Fact-Checking (`À vérifier`, `Publiés`, `Rejetés`)** :
+  - Vue 3 colonnes : file filtrable par région, catégorie et **`Sans GPS`** (paginée par 50), texte source Telegram avec **citations Qwen 2.5 surlignées**, et formulaire complet d’édition (catégorie, sous-catégorie, arme, 15 tags de contexte, localisation Cameroun sur 172 villes / 82 quartiers, datation avec bouton 1-clic `= Date pub.`, 7 bilans humains nullable).
+  - Rapprochement (`Créer` / `Rattacher à un événement existant`), rejet réversible (`Restaurer`), historique de révisions audité en PostgreSQL, raccourcis clavier (`Ctrl+S`, `Alt+↑/↓`) et bouton **« Republier sur la carte »**.
+- **Onglet `Pipeline IA` & Console de logs structurés** :
+  - Pilotage des lots IA (`25`, `50`, `100`, `250`, `Continu`), switch **Auto-publication carte** (avec garde anti-doublon), contrôles contextuels (**`Lancer`**, **`Mettre en pause`**, **`Reprendre`**, **`Arrêter`**, **`Nouveau lot`**, **`Relancer les échecs`**).
+  - Barre de progression multi-segments en temps réel (`publiés / ignorés / échecs / restants`), stepper en 5 étapes avec latences, progression globale du corpus et santé temps réel (`PostgreSQL`, `Ollama`, `Portail :8080`).
+  - Console de logs structurés en direct (ordre chronologique, auto-scroll intelligent + bouton `Revenir en direct`, filtres par niveau/étape/recherche, export `.jsonl`, zéro PII).
 
-```text
-Export Telegram
-    → import progressif et sources versionnées
-    → file de travaux PostgreSQL
-    → extraction locale et validation
-    → embeddings par fait et recherche de voisins
-    → nouveau fait / mention / actualisation / revue
-    → événements canoniques, observations et révisions
-    → vues analytiques et exports
+---
+
+## Démarrage rapide (en 1 commande)
+
+### Prérequis
+- **Docker** + **Docker Compose** *(compatible Fedora / Kiri : détection automatique de `/run/kiri/docker.sock`)*
+- **Ollama** actif sur l’hôte (`http://127.0.0.1:11434`) avec les deux modèles :
+  ```bash
+  ollama pull qwen2.5:7b
+  ollama pull qwen3-embedding:4b
+  ```
+- Un fichier `.env` à la racine (copié depuis `.env.example` et renseigné localement — jamais versionné).
+
+### Lancer, vérifier et arrêter l’application
+```bash
+# 1. Démarrer PostgreSQL + Portail Public (:8080) + Admin & Pipeline IA (:8081)
+./start.sh
+
+# 2. Vérifier l'état des conteneurs et des sondes HTTP (:8080, :8081, Ollama :11434)
+./status.sh
+
+# 3. Arrêter proprement tous les services (les données PostgreSQL sont conservées)
+./stop.sh
 ```
 
-Le package Python est `src/telegram_data`. Docker Compose héberge PostgreSQL avec PostGIS/pgvector, l’application et ses tests. Ollama reste sur l’hôte : `qwen2.5:7b` est le modèle pilote d’extraction et `qwen3-embedding:4b` celui des embeddings, selon la [décision du 22 novembre](docs/adr/0002-modele-embeddings-4b.md). Les performances métier seront évaluées aux Gates correspondants.
+Une fois `./start.sh` terminé :
+- **Portail Public DataViz** : `http://127.0.0.1:8080`
+- **Dashboard Admin & Pipeline IA** : `http://127.0.0.1:8081`
 
-La CLI de revue fait partie de la V1. L’interface web, Telegram en direct, Kafka et Spark sont des extensions facultatives.
-
-## Démarrage avec Docker
-
-Avec Docker Compose, depuis le dépôt, préparer `.env` selon les [instructions Docker](docs/02-Docker.md), puis :
-
+### Première installation (si les images Docker ne sont pas encore construites)
 ```bash
-docker compose build db app tests notebook
-docker compose run --rm tests
+cp .env.example .env
+docker compose build db app tests
 docker compose up -d --wait db
-docker compose run --rm app migrate status --json
 docker compose run --rm app migrate apply --json
 docker compose run --rm app doctor --check-services --json
-docker compose run --rm app models-smoke --json --timeout 180
-docker compose run --rm worker
-docker compose up -d --wait notebook
+./start.sh
 ```
 
-Python, uv et le pilote SQL sont installés dans les images. Le diagnostic retourne un code `1` si PostgreSQL, ses extensions ou les modèles Ollama ne sont pas disponibles ; sans `--check-services`, il valide seulement la configuration.
+---
 
-`models-smoke` lance des inférences sur des exemples synthétiques, mesure la dimension des embeddings et vérifie leur stockage temporaire dans pgvector. Les [résultats Ollama](docs/02-Ollama.md) distinguent ces essais techniques de l’évaluation métier.
+## Architecture
 
-Sous Fedora avec le contexte Docker `kiri`, vérifier l’accès à Ollama **depuis le conteneur** avant les essais de modèles ; le [diagnostic de portabilité](docs/02-Docker.md#portabilité-fedora-et-kiri) indique le point à contrôler.
+```text
+Export Telegram (local, non versionné)
+    → Ingestion RAW versionnée (PostgreSQL)
+    → File durable de jobs avec baux (pipeline.processing_jobs)
+    → Extraction locale Qwen 2.5 (extract-v3, preuves exactes)
+    → Validation déterministe & géolocalisation Cameroun (172 villes / 82 quartiers)
+    → Embeddings vectoriels (qwen3-embedding:4b, pgvector) & rapprochement
+    → Revue humaine / Fact-Checking (Admin :8081) + révisions auditées
+    → Export atomique sans PII (web_snapshot.json, CSV, GeoJSON, Parquet, XLSX)
+    → Portail Public DataViz (:8080, réseau isolé web_only)
+```
 
-`migrate status` consulte l’historique en lecture seule ; `migrate apply` applique les scripts manquants dans une transaction. Les [migrations du socle](docs/02-Migrations.md) sont vérifiées par `docker compose run --rm integration-tests` dans des bases temporaires.
+### Structure du dépôt
+- `src/telegram_data/` — Backend Python (ingestion, file de jobs, extraction Ollama, validation géo, embeddings, matching, corrections auditées, exports analytiques, serveur Admin et contrôleur Pipeline IA).
+- `web/` — Portail Public DataViz (React 19, TypeScript, Vite, MapLibre GL JS, ECharts).
+- `admin-web/` — Dashboard privé Admin Fact-Checking & Pipeline IA (React 19, TypeScript, Tailwind CSS v4).
+- `taxonomy/` — Taxonomie des faits (`taxonomy_v1.json`) et référentiel géographique Cameroun (`geo_ref_v1.json`).
+- `sql/migrations/` — Migrations PostgreSQL / PostGIS / pgvector (`0001` à `0007`).
+- `start.sh`, `status.sh`, `stop.sh` — Scripts de lancement autonome en 1 commande.
+- `tests/` — Tests unitaires Python (`tests/unit/`) et tests d’intégration PostgreSQL (`tests/integration/`).
+- `docs/` — Documentation d’architecture, protocoles de qualité et suivi des Gates.
 
-JupyterLab est accessible sur `http://127.0.0.1:8888` avec le jeton obtenu par `docker compose exec notebook jupyter server list`. Le [guide des services](docs/02-Services.md) décrit le dossier persistant et le précontrôle du worker, qui ne traite encore aucun message.
+---
 
-## Documentation
+## Tests & contrôles qualité
 
-- [Consignes de travail et commits par étape](AGENTS.md)
-- [Plan global de progression](docs/PLAN_PROGRESSION.md)
-- [Checklist des tâches réalisées et restantes](docs/CHECKLIST.md)
-- [Suivi des Gates et preuves disponibles](docs/SUIVI_PROGRESSION.md)
-- [Cadrage métier, politique de rapprochement et cohérence documentaire](docs/00-Cadrage.md)
-- [Décisions d’architecture de la V1](docs/adr/0001-architecture-v1.md)
-- [Exploration de l’export et commandes du Gate 1](docs/01-Exploration_Source.md)
-- [Protocole d’annotation](docs/PROTOCOLE_ANNOTATION.md)
-- [Annotations initiales et dossier local à revoir](docs/01-Annotations_Initiales.md)
-- [Jeu initial de rapprochement et dossier de paires à revoir](docs/01-Jeu_Rapprochement.md)
-- [Revue humaine intégrée et décisions restantes](docs/01-Revue_Humaine.md)
-- [Couverture du jeu annoté et complément ciblé](docs/01-Couverture_Annotations.md)
-- [Groupes de partition et préparation de l’évaluation](docs/01-Groupes_Evaluation.md)
-- [Réserve de candidats au jeu final](docs/01-Reservation_Jeu_Final.md)
-- [Installation du socle Python et diagnostic local](docs/02-Socle_Python.md)
-- [Construction, démarrage et diagnostic dans Docker](docs/02-Docker.md)
-- [Versions et digests des images Docker](docs/docker-lock.md)
-- [Modèles Ollama, digests et essais synthétiques](docs/02-Ollama.md)
-- [Migrations PostgreSQL et tests d’intégration](docs/02-Migrations.md)
-- [Services worker et Jupyter, accès et contrôles](docs/02-Services.md)
-- [Ingestion RAW, hash sémantique et versionnement des éditions](docs/03-Ingestion_RAW.md)
-- [File durable des jobs, réservations à bail et reprise](docs/04-Jobs_Reprise.md)
-- [Extraction IA structurée, preuves et découpage des messages longs](docs/05-Extraction_IA.md)
-- [Validation déterministe, résolution temporelle et normalisation géographique](docs/06-Validation_Normalisation.md)
-- [Signatures versionnées, espaces vectoriels et recherche pgvector](docs/07-Embeddings_Pgvector.md)
-- [Propositions de rapprochement, revue humaine et bilans historisés](docs/08-Matching_Revue.md)
-- [Corrections canoniques, fusions et séparations auditées](docs/08-Corrections_Canoniques.md)
-- [Protocole d’évaluation et diagnostic de calibration du rapprochement](docs/08-Evaluation_Matching.md)
-- [Vues analytiques de référence, exports CSV/XLSX/Parquet/GeoJSON et réconciliation BI](docs/09-Analytique_BI.md)
-- [Précontrôle du traitement complet, quasi-doublons et rapport qualité](docs/10-Backfill_Complet.md)
-- [Sauvegarde, restauration, sécurité et exploitation de la V1](docs/11-Fiabilisation_Exploitation.md)
-- [Portail Web & DataViz Cameroun (Docker)](docs/12-Portail_Web_DataViz.md)
-- [Procédures de reprise, d’exploitation et de dépannage (PB_01)](docs/troubleshooting/PB_01_Exploitation_Depannage.md)
-- [Revue des fixtures et des critères proposés](docs/01-Revue_Fixtures.md)
-- [Fixtures de structures réelles et scénarios d’édition](docs/01-Fixtures_Sources.md)
-- [CDC fonctionnel V4.4](docs/Telegram_Data_CDC_Fonctionnel_V4_4_Aligne.docx)
-- [CDC technique V4.4](docs/Telegram_Data_CDC_Technique_V4_4_Consolide.docx)
-- [Spécification des données et du contrat IA V4.4](docs/Telegram_Data_Specification_Donnees_Taxonomie_IA_V4_4_Alignee.docx)
+```bash
+# Tests unitaires Python (218 tests)
+docker compose --profile test run --rm tests
 
-## État du projet
+# Tests d'intégration PostgreSQL sur bases temporaires (39 tests)
+docker compose --profile test run --rm integration-tests
 
-Les composants techniques des Gates 0 à 11 et du portail web DataViz conteneurisé sont vérifiés dans Docker (Fedora/Kiri) : **203 tests unitaires Python**, **39 tests d’intégration SQL** sur bases temporaires, **4 tests Vitest** frontend et `ops security-check` (`status = OK`). Les Gates 1, 5, 7 et 8 sont attestés dans `data/private/gate10/attestation.json` (après évaluation finale unique du `HOLDOUT` de 24 publications avec `qwen2.5:7b` + `extract-v3+` : `F1 = 0.9474`, `event_type.macro_f1 = 0.9222`, `0` timeout). Au Gate 10, le précontrôle `backfill preflight` est `AUTHORIZED`, les **41 804 messages RAW** sont ingérés dans PostgreSQL (`0` anomalie), le premier lot pilote borné (`--max-jobs 10`) est passé (`RECONCILED`) et une sauvegarde logique signée SHA-256 (`pilot_backup_v1.json`) est créée ; les `41 794` jobs `EXTRACT` restants se drainent par tranches bornées. Le portail web DataViz Cameroun (`web/`, profil Docker `web`, Nginx non-root `UID 101`, réseau isolé `web_only`, `127.0.0.1:8080`) consomme `data/output/web/web_snapshot.json` sans PII avec liens Telegram optionnels et mode démonstration synthétique. Le [suivi](docs/SUIVI_PROGRESSION.md) détaille chaque jalon et contrôle.
+# Audit sécurité & portabilité du conteneur applicatif
+docker compose run --rm app ops security-check --json
 
-Les sources, jeux d’évaluation contenant des messages, exports, sauvegardes et secrets restent locaux et sont exclus du versionnement par `.gitignore` et des contextes de build par `.dockerignore`.
+# Tests et builds frontends (Vitest + TypeScript + Vite)
+docker run --rm -v "$PWD/web:/app/web" -w /app/web node:22-alpine sh -c "npm test && npm run build"
+docker run --rm -v "$PWD/admin-web:/app/admin-web" -w /app/admin-web node:22-alpine sh -c "npm test && npm run build"
+```
+
+---
+
+## Confidentialité & données exclues
+
+Les exports bruts Telegram (`result.json`), dossiers `data/input/`, `data/output/`, `data/private/`, sauvegardes et fichiers `.env` restent strictement locaux et sont exclus du dépôt via `.gitignore` et `.dockerignore`.
+
+---
+
+## Documentation détaillée
+
+- [Plan global de progression (12 Gates)](docs/PLAN_PROGRESSION.md) · [Checklist](docs/CHECKLIST.md) · [Suivi de progression](docs/SUIVI_PROGRESSION.md)
+- [Cadrage métier](docs/00-Cadrage.md) · [ADR 0001 — Architecture V1](docs/adr/0001-architecture-v1.md) · [ADR 0002 — Modèle embeddings 4B](docs/adr/0002-modele-embeddings-4b.md)
+- [Docker & portabilité Fedora/Kiri](docs/02-Docker.md) · [Ollama](docs/02-Ollama.md) · [Migrations PostgreSQL](docs/02-Migrations.md)
+- [Ingestion RAW](docs/03-Ingestion_RAW.md) · [Jobs & Reprise](docs/04-Jobs_Reprise.md) · [Extraction IA](docs/05-Extraction_IA.md) · [Validation & Géo](docs/06-Validation_Normalisation.md)
+- [Embeddings pgvector](docs/07-Embeddings_Pgvector.md) · [Matching & Revue](docs/08-Matching_Revue.md) · [Corrections canoniques](docs/08-Corrections_Canoniques.md)
+- [Analytique BI](docs/09-Analytique_BI.md) · [Backfill complet](docs/10-Backfill_Complet.md) · [Fiabilisation & exploitation](docs/11-Fiabilisation_Exploitation.md) · [Portail Web DataViz](docs/12-Portail_Web_DataViz.md)
+- [Playbook d’exploitation et dépannage (PB_01)](docs/troubleshooting/PB_01_Exploitation_Depannage.md)
