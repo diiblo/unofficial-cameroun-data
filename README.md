@@ -51,6 +51,9 @@ Interface locale de revue humaine et de pilotage du traitement IA (strictement l
 
 # 3. Arrêter proprement tous les services (les données PostgreSQL sont conservées)
 ./stop.sh
+
+# 4. Publier le portail public + snapshot sans PII sur Cloudflare (0 €/mois)
+./publish-public.sh
 ```
 
 Une fois `./start.sh` terminé :
