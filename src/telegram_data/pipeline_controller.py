@@ -34,6 +34,12 @@ from telegram_data.validation import process_next_validate_job
 
 ALLOWED_BATCH_SIZES = {0, 25, 50, 100, 250}
 MAX_LOG_ENTRIES = 500
+NON_RETRYABLE_EXTRACT_ERRORS = (
+    "FABRICATED_EVIDENCE_QUOTE",
+    "UNSUPPORTED_CRITICAL_FIELDS",
+    "INCOMPATIBLE_EVENT_SUBTYPE",
+    "SOURCE_MESSAGE_NOT_FOUND",
+)
 EXPORT_BATCH_INTERVAL = 5
 HEALTH_CACHE_TTL_SECONDS = 5.0
 
@@ -265,11 +271,15 @@ class PipelineController:
                 cur.execute(
                     """
                     SELECT
-                      count(*) FILTER (WHERE status IN ('SUCCEEDED', 'FAILED', 'DEAD_LETTER')) AS done_extract,
-                      count(*) FILTER (WHERE status IN ('FAILED', 'DEAD_LETTER')) AS failed_extract
+                      count(*) FILTER (WHERE status IN ('SUCCEEDED', 'FAILED')) AS done_extract,
+                      count(*) FILTER (
+                        WHERE status = 'FAILED'
+                          AND coalesce(last_error_code, '') <> ALL(%s)
+                      ) AS failed_extract
                     FROM pipeline.processing_jobs
                     WHERE stage = 'EXTRACT'
-                    """
+                    """,
+                    (list(NON_RETRYABLE_EXTRACT_ERRORS),),
                 )
                 done_extract, failed_extract = cur.fetchone()
                 cur.execute(
@@ -430,7 +440,7 @@ class PipelineController:
             with conn.cursor() as cur:
                 if job_id is not None:
                     cur.execute(
-                        "UPDATE pipeline.processing_jobs SET status = 'PENDING', attempts = 0, available_at = NOW(), last_error_code = NULL, last_error = NULL, updated_at = NOW() WHERE job_id = %s AND status IN ('FAILED', 'DEAD_LETTER')",
+                        "UPDATE pipeline.processing_jobs SET status = 'PENDING', attempts = 0, available_at = NOW(), last_error_code = NULL, last_error = NULL, updated_at = NOW() WHERE job_id = %s AND status IN ('FAILED', 'RETRY_WAIT')",
                         (job_id,),
                     )
                 elif message_id is not None:
@@ -441,13 +451,20 @@ class PipelineController:
                         FROM raw.source_messages sm
                         WHERE pj.source_message_id = sm.source_message_id
                           AND sm.message_id = %s
-                          AND pj.status IN ('FAILED', 'DEAD_LETTER')
+                          AND pj.status IN ('FAILED', 'RETRY_WAIT')
                         """,
                         (message_id,),
                     )
                 else:
                     cur.execute(
-                        "UPDATE pipeline.processing_jobs SET status = 'PENDING', attempts = 0, available_at = NOW(), last_error_code = NULL, last_error = NULL, updated_at = NOW() WHERE stage = 'EXTRACT' AND status IN ('FAILED', 'DEAD_LETTER')"
+                        """
+                        UPDATE pipeline.processing_jobs
+                        SET status = 'PENDING', attempts = 0, available_at = NOW(), last_error_code = NULL, last_error = NULL, updated_at = NOW()
+                        WHERE stage = 'EXTRACT'
+                          AND status = 'FAILED'
+                          AND coalesce(last_error_code, '') <> ALL(%s)
+                        """,
+                        (list(NON_RETRYABLE_EXTRACT_ERRORS),),
                     )
                 requeued = int(cur.rowcount or 0)
             conn.commit()
@@ -711,12 +728,24 @@ class PipelineController:
 
                 if status in {"RETRY_WAIT", "FAILED", "DEAD_LETTER"}:
                     is_retryable = status == "RETRY_WAIT"
+                    err_code = str(ext_res.get("error_code") or "")
+                    if not err_code and job_id is not None:
+                        try:
+                            with self._connect() as conn, conn.cursor() as cur:
+                                cur.execute("SELECT last_error_code FROM pipeline.processing_jobs WHERE job_id = %s", (job_id,))
+                                row = cur.fetchone()
+                                if row and row[0]:
+                                    err_code = str(row[0])
+                        except Exception:
+                            pass
                     with self._lock:
                         self._failed += 1
+                    code_part = f" code={err_code}" if err_code else ""
+                    stage_tag = "OLLAMA" if "OLLAMA" in err_code else "EXTRACT"
                     self._log(
                         "ERROR",
-                        "EXTRACT",
-                        f"job=#{job_id} status={status} latency={ext_s}s retryable={str(is_retryable).lower()}",
+                        stage_tag,
+                        f"job=#{job_id}{code_part} status={status} latency={ext_s}s retryable={str(is_retryable).lower()}",
                         job_id=job_id,
                         retryable=is_retryable,
                     )
