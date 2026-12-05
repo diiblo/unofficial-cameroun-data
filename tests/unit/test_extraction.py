@@ -599,6 +599,27 @@ class ExtractionUnitTests(unittest.TestCase):
         self.assertEqual(err.exception.error_code, "FABRICATED_EVIDENCE_QUOTE")
         self.assertFalse(err.exception.retryable)
 
+    def test_locate_quote_offsets_ordered_anchor_recovery_and_strict_fabricated_rejection(self):
+        source = "Alerte : un braquage armé dans une boutique près du marché central de Douala hier soir."
+        start, end = extraction.locate_quote_offsets(source, "braquage armé boutique marché central")
+        self.assertEqual(source[start:end], "braquage armé dans une boutique près du marché central")
+
+        # Moins de 3 ancres (>= 4 car.), désordre, ou mot fabriqué -> toujours rejeté
+        for bad_quote in (
+            "braquage Douala",
+            "central marché boutique braquage",
+            "braquage armé boutique inventée",
+        ):
+            with self.subTest(bad_quote=bad_quote), self.assertRaises(extraction.ExtractionError) as err:
+                extraction.locate_quote_offsets(source, bad_quote)
+            self.assertEqual(err.exception.error_code, "FABRICATED_EVIDENCE_QUOTE")
+
+        # Fenêtre trop large (> max(len(quote) * 2, 160)) -> rejeté
+        far_source = "braquage " + ("texte neutre " * 25) + "boutique centrale"
+        with self.assertRaises(extraction.ExtractionError) as err:
+            extraction.locate_quote_offsets(far_source, "braquage boutique centrale")
+        self.assertEqual(err.exception.error_code, "FABRICATED_EVIDENCE_QUOTE")
+
 
 if __name__ == "__main__":
     unittest.main()

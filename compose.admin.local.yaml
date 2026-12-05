@@ -4,6 +4,9 @@
 services:
   admin:
     network_mode: host
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     ports: !reset []
     environment:
       DATABASE_URL: ${ADMIN_DATABASE_URL:-${DATABASE_URL:-}}
@@ -13,6 +16,9 @@ services:
       TELEGRAM_DATA_ATTESTATION_PATH: /run/attestation.json
       TELEGRAM_DATA_PIPELINE_LOG: /app/data/private/logs/pipeline.jsonl
       TELEGRAM_DATA_WEB_HEALTH_URL: http://127.0.0.1:${TELEGRAM_DATA_WEB_PORT:-8080}/healthz
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      TELEGRAM_DATA_WEB_DIST_DIR: /app/web_dist
     volumes:
       - type: bind
         source: ./data/output
@@ -27,6 +33,12 @@ services:
       - type: bind
         source: ./data/private/gate10/attestation.json
         target: /run/attestation.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./web/dist
+        target: /app/web_dist
         read_only: true
         bind:
           create_host_path: false

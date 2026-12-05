@@ -1,5 +1,5 @@
-export type Tab = "pending" | "published" | "rejected" | "pipeline";
-export type ItemKind = "review_case" | "event";
+export type Tab = "pending" | "published" | "rejected" | "failed" | "pipeline";
+export type ItemKind = "review_case" | "event" | "failed_job";
 export type Counts = Record<Exclude<Tab, "pipeline">, number>;
 
 export type PipelineState = "IDLE" | "RUNNING" | "PAUSED" | "STOPPING" | "COMPLETED" | "ERROR";
@@ -48,7 +48,7 @@ export interface EventFields {
 }
 
 export interface Meta {
-  operator_id: string; public_channel_username: string | null; counts: Counts;
+  operator_id: string; public_channel_username: string | null; public_web_url?: string | null; counts: Counts;
   taxonomy: { event_types: Record<string, string[]>; context_tags: string[] };
   geo_ref: {
     regions: string[];

@@ -408,6 +408,36 @@ def locate_quote_offsets(
                 orig_end += 1
             return orig_start, orig_end
 
+        # 6. Repli par ancres ordonnées (>= 3 mots normalisés de >= 4 car. dans une fenêtre bornée)
+        anchors = re.findall(r"[a-z0-9]{4,}", folded_quote)
+        if len(anchors) >= 3:
+            max_span = max(len(quote) * 2, 160)
+            first_re = re.compile(rf"(?<![a-z0-9]){re.escape(anchors[0])}(?![a-z0-9])")
+            rest_res = [re.compile(rf"(?<![a-z0-9]){re.escape(w)}(?![a-z0-9])") for w in anchors[1:]]
+
+            def _find_anchor_span(start_pos: int, end_pos: int) -> tuple[int, int] | None:
+                for first_m in first_re.finditer(folded_text, start_pos, end_pos):
+                    span_start = first_m.start()
+                    cursor = first_m.end()
+                    limit = min(end_pos, span_start + max_span)
+                    for pat in rest_res:
+                        m = pat.search(folded_text, cursor, limit)
+                        if m is None:
+                            break
+                        cursor = m.end()
+                    else:
+                        if span_start < cursor:
+                            return span_start, cursor
+                return None
+
+            a_span = _find_anchor_span(f_start, f_end) or _find_anchor_span(0, len(folded_text))
+            if a_span is not None:
+                orig_start = index_map[a_span[0]]
+                orig_end = index_map[a_span[1] - 1] + 1
+                while orig_end < len(full_clean_text) and unicodedata.combining(full_clean_text[orig_end]):
+                    orig_end += 1
+                return orig_start, orig_end
+
     # Déterministe (temperature=0, seed=42) : inutile de réessayer 3× une citation absente.
     raise ExtractionError(
         "Citation absente du texte nettoyé source.",

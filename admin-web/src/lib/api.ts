@@ -16,7 +16,7 @@ export const api = {
     request<{ status: "OK"; event_id: number; counts: Meta["counts"] }>(`/api/items/${detail.kind}/${detail.id}/save`, { method: "POST", body: JSON.stringify({ case_version: detail.case_version, ...body }) }),
   reject: (detail: Detail, reason?: string) => request<{ status: "OK"; counts: Meta["counts"] }>(`/api/items/${detail.kind}/${detail.id}/reject`, { method: "POST", body: JSON.stringify({ case_version: detail.case_version, reason }) }),
   restore: (id: number) => request<{ status: "OK"; event_id: number; counts: Meta["counts"] }>(`/api/items/event/${id}/restore`, { method: "POST", body: "{}" }),
-  publish: () => request<{ status: "OK"; active_events_count: number; geolocated_events_count: number; reconciliation_delta: number }>("/api/publish", { method: "POST", body: "{}" }),
+  publish: () => request<{ status: "OK"; active_events_count: number; geolocated_events_count: number; reconciliation_delta: number; public_url?: string | null }>("/api/publish", { method: "POST", body: "{}" }),
   pipelineStatus: (signal?: AbortSignal) => request<PipelineStatus>("/api/pipeline/status", { signal }),
   pipelineAction: (body: PipelineAction) => request<{ status: "OK"; pipeline: PipelineStatus }>("/api/pipeline/action", { method: "POST", body: JSON.stringify(body) }),
   pipelineLogs: (filters: { level: string; stage: string; q: string; limit?: number }, signal?: AbortSignal) => {

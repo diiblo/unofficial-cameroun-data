@@ -30,6 +30,12 @@ describe("buildItemsQuery", () => {
 
     expect(Object.fromEntries(params)).toEqual({ tab: "published", q: "feu marché", region: "Littoral", event_type: "FIRE", geo_issue: "1", limit: "50", offset: "100" });
   });
+
+  it("encode aussi l’onglet failed avec recherche seule", () => {
+    const params = new URLSearchParams(buildItemsQuery("failed", { q: "OLLAMA_TIMEOUT", region: "", eventType: "", geoIssue: false, limit: 50, offset: 0 }));
+    expect(params.get("tab")).toBe("failed");
+    expect(params.get("q")).toBe("OLLAMA_TIMEOUT");
+  });
 });
 
 describe("pipeline helpers", () => {

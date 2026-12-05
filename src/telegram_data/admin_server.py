@@ -12,6 +12,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
+import os
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -20,6 +21,7 @@ from uuid import uuid4
 import psycopg
 
 from telegram_data.analytics import AnalyticsRepository
+from telegram_data.cloudflare_deploy import PUBLIC_WEB_URL, deploy_directory
 from telegram_data.extraction import load_taxonomy
 from telegram_data.jobs import canonical_sha256
 from telegram_data.pipeline_controller import PipelineController
@@ -125,14 +127,21 @@ class AdminStore:
             """
         )
         rejected_cases = int(cur.fetchone()[0])
-        return {"pending": pending, "published": published, "rejected": archived + rejected_cases}
+        cur.execute("SELECT count(*) FROM pipeline.processing_jobs WHERE stage = 'EXTRACT' AND status = 'FAILED'")
+        failed = int(cur.fetchone()[0])
+        return {"pending": pending, "published": published, "rejected": archived + rejected_cases, "failed": failed}
 
     def get_meta(self) -> dict[str, Any]:
         with self._connect() as conn, conn.cursor() as cur:
             counts = self.get_counts(cur)
+        cf_ready = bool(
+            os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+            and os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+        )
         return {
             "operator_id": self.settings.operator_id or "diiblo",
             "public_channel_username": self.settings.public_channel_username,
+            "public_web_url": PUBLIC_WEB_URL if cf_ready else None,
             "counts": counts,
             "taxonomy": {
                 "event_types": self.taxonomy["event_types"],
@@ -242,6 +251,46 @@ class AdminStore:
                             "published_at": _iso(pub_at),
                             "death_count": imp.get("death_count", n.get("death_count")),
                             "summary": n.get("factual_summary") or n.get("summary") or "",
+                        }
+                    )
+            elif tab == "failed":
+                where_sql = """
+                    WHERE pj.stage = 'EXTRACT'
+                      AND pj.status = 'FAILED'
+                      AND (%s = '' OR lower(coalesce(sm.clean_text, '') || ' ' || coalesce(pj.last_error_code, '') || ' ' || pj.job_id::text || ' ' || coalesce(sm.message_id::text, '')) LIKE %s)
+                """
+                params = (q, like)
+                cur.execute(
+                    f"""
+                    SELECT count(*)
+                    FROM pipeline.processing_jobs pj
+                    JOIN raw.source_messages sm ON sm.source_message_id = pj.source_message_id
+                    {where_sql}
+                    """,
+                    params,
+                )
+                total = int(cur.fetchone()[0])
+                cur.execute(
+                    f"""
+                    SELECT pj.job_id, pj.last_error_code, sm.clean_text, sm.published_at
+                    FROM pipeline.processing_jobs pj
+                    JOIN raw.source_messages sm ON sm.source_message_id = pj.source_message_id
+                    {where_sql}
+                    ORDER BY pj.job_id DESC
+                    LIMIT %s OFFSET %s
+                    """,
+                    (*params, safe_limit, safe_offset),
+                )
+                for job_id, err_code, clean_text, pub_at in cur.fetchall():
+                    items.append(
+                        {
+                            "kind": "failed_job",
+                            "id": int(job_id),
+                            "status": "FAILED",
+                            "event_type": err_code,
+                            "summary": (clean_text or "")[:180],
+                            "published_at": _iso(pub_at),
+                            "has_coords": False,
                         }
                     )
             else:
@@ -386,6 +435,55 @@ class AdminStore:
                     "prompt_version": prompt_ver,
                     "confidence": n.get("confidence"),
                     "fields": fields,
+                    "matching_candidates": matching_candidates,
+                }
+
+            if kind == "failed_job":
+                cur.execute(
+                    """
+                    SELECT pj.job_id, pj.status, pj.last_error_code, pj.last_error,
+                           sm.message_id, sm.published_at, sm.clean_text
+                    FROM pipeline.processing_jobs pj
+                    JOIN raw.source_messages sm ON sm.source_message_id = pj.source_message_id
+                    WHERE pj.job_id = %s AND pj.stage = 'EXTRACT'
+                    """,
+                    (item_id,),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    raise KeyError(f"Échec IA introuvable : {item_id}")
+                jid, status, err_code, err_detail, tg_id, pub_at, clean_text = row
+                pub_iso = _iso(pub_at)
+                return {
+                    "kind": "failed_job",
+                    "id": int(jid),
+                    "status": status,
+                    "telegram_message_id": int(tg_id) if tg_id is not None else None,
+                    "published_at": pub_iso,
+                    "clean_text": clean_text or "",
+                    "evidence_quotes": [f"Échec IA ({err_code}) : {err_detail}"],
+                    "model_name": err_code,
+                    "prompt_version": "manual-triage",
+                    "confidence": None,
+                    "fields": {
+                        "event_type": "OTHER_PUBLIC_SAFETY",
+                        "event_subtype": "",
+                        "weapon_raw": "",
+                        "context_tags": [],
+                        "region": "",
+                        "department": "",
+                        "city": "",
+                        "neighborhood": "",
+                        "locality": "",
+                        "location_precision": "UNKNOWN",
+                        "latitude": None,
+                        "longitude": None,
+                        "event_date": pub_iso[:10] if pub_iso else "",
+                        "event_time": "",
+                        "temporal_precision": "DAY" if pub_at else "UNKNOWN",
+                        **{k: None for k in IMPACT_FIELDS},
+                        "factual_summary": "",
+                    },
                     "matching_candidates": matching_candidates,
                 }
 
@@ -592,21 +690,63 @@ class AdminStore:
 
         with self._connect() as conn:
             with conn.cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT e.current_revision_no, r.after_json
-                    FROM core.events e
-                    LEFT JOIN core.event_revisions r ON r.revision_id = e.current_revision_id
-                    WHERE e.event_id = %s
-                    FOR UPDATE OF e
-                    """,
-                    (event_id,),
-                )
-                ev_row = cur.fetchone()
-                if ev_row is None:
-                    raise KeyError(f"Événement introuvable : {event_id}")
-                current_rev_no, before_json = ev_row
-                next_rev_no = int(current_rev_no or 0) + 1
+                loc_id: int | None = None
+                if kind == "failed_job":
+                    cur.execute(
+                        """
+                        SELECT processing_run_id
+                        FROM pipeline.processing_jobs
+                        WHERE job_id = %s AND stage = 'EXTRACT' AND status = 'FAILED'
+                        FOR UPDATE
+                        """,
+                        (item_id,),
+                    )
+                    job_row = cur.fetchone()
+                    if job_row is None:
+                        raise KeyError(f"Échec IA introuvable : {item_id}")
+                    processing_run_id = job_row[0]
+                    loc_id = self._upsert_location(cur, cleaned["loc"], cleaned["department"])
+                    cur.execute(
+                        """
+                        INSERT INTO core.events (
+                            canonical_event_uid, event_type, event_subtype, event_date, event_time,
+                            temporal_precision, location_id, country, region, city, neighborhood,
+                            locality, location_precision, factual_summary, context_tags,
+                            weapon_raw, created_by_run_id
+                        ) VALUES (
+                            %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s
+                        )
+                        RETURNING event_id
+                        """,
+                        (
+                            str(uuid4()), cleaned["event_type"], cleaned["event_subtype"],
+                            cleaned["event_date"], cleaned["event_time"], cleaned["temporal_precision"],
+                            loc_id, cleaned["loc"].country, cleaned["loc"].region, cleaned["loc"].city,
+                            cleaned["loc"].neighborhood, cleaned["loc"].locality,
+                            cleaned["loc"].location_precision, cleaned["factual_summary"],
+                            json.dumps(cleaned["context_tags"], ensure_ascii=False),
+                            cleaned["weapon_raw"], processing_run_id,
+                        ),
+                    )
+                    event_id = int(cur.fetchone()[0])
+                    before_json = None
+                    next_rev_no = 1
+                else:
+                    cur.execute(
+                        """
+                        SELECT e.current_revision_no, r.after_json
+                        FROM core.events e
+                        LEFT JOIN core.event_revisions r ON r.revision_id = e.current_revision_id
+                        WHERE e.event_id = %s
+                        FOR UPDATE OF e
+                        """,
+                        (event_id,),
+                    )
+                    ev_row = cur.fetchone()
+                    if ev_row is None:
+                        raise KeyError(f"Événement introuvable : {event_id}")
+                    current_rev_no, before_json = ev_row
+                    next_rev_no = int(current_rev_no or 0) + 1
 
                 after_json = deepcopy(before_json) if isinstance(before_json, dict) else {}
                 prev_impacts = (after_json.get("impact") or {}) if isinstance(after_json.get("impact"), dict) else {}
@@ -677,7 +817,8 @@ class AdminStore:
                     (correction_id, event_id),
                 )
 
-                loc_id = self._upsert_location(cur, cleaned["loc"], cleaned["department"])
+                if loc_id is None:
+                    loc_id = self._upsert_location(cur, cleaned["loc"], cleaned["department"])
                 cur.execute(
                     """
                     UPDATE core.events
@@ -736,6 +877,11 @@ class AdminStore:
                         imp["rescued_count"],
                     ),
                 )
+                if kind == "failed_job":
+                    cur.execute(
+                        "UPDATE pipeline.processing_jobs SET status = 'SUCCEEDED', completed_at = NOW(), updated_at = NOW() WHERE job_id = %s",
+                        (item_id,),
+                    )
                 counts = self.get_counts(cur)
             conn.commit()
         return {"status": "OK", "event_id": event_id, "revision_no": next_rev_no, "counts": counts}
@@ -756,6 +902,27 @@ class AdminStore:
             )
             with self._connect() as conn, conn.cursor() as cur:
                 counts = self.get_counts(cur)
+            return {"status": "OK", "counts": counts}
+        if kind == "failed_job":
+            with self._connect() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE pipeline.processing_jobs
+                        SET status = 'SUCCEEDED',
+                            completed_at = NOW(),
+                            last_error_code = 'MANUAL_DISMISSED',
+                            last_error = %s,
+                            updated_at = NOW()
+                        WHERE job_id = %s AND stage = 'EXTRACT' AND status = 'FAILED'
+                        RETURNING job_id
+                        """,
+                        (reason, item_id),
+                    )
+                    if cur.fetchone() is None:
+                        raise KeyError(f"Échec IA introuvable : {item_id}")
+                    counts = self.get_counts(cur)
+                conn.commit()
             return {"status": "OK", "counts": counts}
         with self._connect() as conn:
             with conn.cursor() as cur:
@@ -803,12 +970,24 @@ class AdminStore:
     def publish_web_snapshot(self) -> dict[str, Any]:
         report = AnalyticsRepository(self.settings).export_all(self.export_dir)
         rec = report["reconciliation"]
-        return {
+        result: dict[str, Any] = {
             "status": "OK",
             "active_events_count": rec["active_events_count"],
             "geolocated_events_count": rec["geolocated_events_count"],
             "reconciliation_delta": rec["reconciliation_delta"],
         }
+        account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+        api_token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+        web_dist = Path(os.environ.get("TELEGRAM_DATA_WEB_DIST_DIR") or "/app/web_dist")
+        if account_id and api_token and web_dist.is_dir():
+            snapshot_bytes = (self.export_dir / "web_snapshot.json").read_bytes()
+            result["public_url"] = deploy_directory(
+                web_dist,
+                account_id=account_id,
+                api_token=api_token,
+                extra_files={"/data/web_snapshot.json": snapshot_bytes},
+            )
+        return result
 
 
 def make_admin_handler(
@@ -898,7 +1077,7 @@ def make_admin_handler(
                     )
                     return
                 parts = [p for p in path.split("/") if p]
-                if len(parts) == 4 and parts[0] == "api" and parts[1] == "items" and parts[2] in {"review_case", "event"}:
+                if len(parts) == 4 and parts[0] == "api" and parts[1] == "items" and parts[2] in {"review_case", "event", "failed_job"}:
                     self._send_json(store.get_item(parts[2], int(parts[3])))
                     return
             except KeyError as err:
@@ -939,7 +1118,7 @@ def make_admin_handler(
                 if parsed.path == "/api/pipeline/logs/clear":
                     self._send_json(controller.clear_logs())
                     return
-                if len(parts) == 5 and parts[0] == "api" and parts[1] == "items" and parts[2] in {"review_case", "event"}:
+                if len(parts) == 5 and parts[0] == "api" and parts[1] == "items" and parts[2] in {"review_case", "event", "failed_job"}:
                     item_id = int(parts[3])
                     if parts[4] == "save":
                         self._send_json(store.save_item(parts[2], item_id, body))
@@ -955,6 +1134,8 @@ def make_admin_handler(
                 self._send_json({"status": "ERROR", "error": str(err)}, HTTPStatus.NOT_FOUND)
             except (ValueError, json.JSONDecodeError, psycopg.Error) as err:
                 self._send_json({"status": "ERROR", "error": str(err)}, HTTPStatus.BAD_REQUEST)
+            except RuntimeError as err:
+                self._send_json({"status": "ERROR", "error": str(err)}, HTTPStatus.BAD_GATEWAY)
 
     return AdminHandler
 
