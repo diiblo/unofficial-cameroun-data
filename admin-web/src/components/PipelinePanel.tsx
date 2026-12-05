@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, Clipboard, Download, Loader2, Pause, Play, RefreshCw, RotateCcw, Search, Square } from "lucide-react";
+import { AlertTriangle, ArrowDown, Check, Clipboard, Download, Loader2, Pause, Play, RefreshCw, RotateCcw, Search, Square } from "lucide-react";
 import { api } from "../lib/api";
 import { formatDuration, progressWidth } from "../lib/helpers";
 import type { PipelineAction, PipelineLogLevel, PipelineLogsResponse, PipelineLogStage, PipelineStage, PipelineStatus } from "../lib/types";
@@ -95,7 +95,7 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
   const running = status.state === "RUNNING";
   const working = running || status.state === "STOPPING";
   const activeRun = ["RUNNING", "PAUSED", "STOPPING"].includes(status.state);
-  const canRestartNew = ["PAUSED", "COMPLETED", "ERROR"].includes(status.state);
+  const canRestartNew = status.state === "PAUSED";
   const primaryButton = running
     ? <button className="warning" disabled={acting} onClick={() => void act({ action: "pause" })}><Pause size={12}/> Mettre en pause</button>
     : status.state === "PAUSED"
@@ -126,7 +126,14 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
         const metric = status.stages[step.key]; const count = "done" in metric ? metric.done : metric.published;
         const detail = "p50_s" in metric ? `p50 ${metric.p50_s === null ? "—" : `${metric.p50_s}s`}` : `Δ=${metric.delta ?? "—"}`;
         const isCurrent = status.current_stage === step.stage;
-        return <div key={step.stage} className={isCurrent ? "active" : ""}><strong>{index + 1}. {step.label} {isCurrent && working && <Loader2 size={11} className="spin"/>}</strong><span>{count} · {detail}</span></div>;
+        const stepState = isCurrent && working
+          ? "active"
+          : step.stage === "EXTRACT" && count > 0 && status.batch.failed > 0
+            ? "warn"
+            : count > 0
+              ? "done"
+              : "";
+        return <div key={step.stage} className={stepState}><strong>{index + 1}. {step.label} {stepState === "active" && <Loader2 size={11} className="spin"/>}{stepState === "done" && <Check size={11}/>}{stepState === "warn" && <AlertTriangle size={11}/>}</strong><span>{count} · {detail}</span></div>;
       })}</div>
     </section>
 
