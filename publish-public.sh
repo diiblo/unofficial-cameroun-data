@@ -60,15 +60,9 @@ docker run --rm -v "$PWD/web:/app/web" -w /app/web node:22-alpine npm run build 
 mkdir -p web/dist/data
 cp "$SNAPSHOT" web/dist/data/web_snapshot.json
 
-# 4. Déployer sur Cloudflare Workers Static Assets
+# 4. Déployer directement sur Cloudflare Workers Static Assets (Python stdlib sur l'hôte)
 echo "==> Déploiement sur Cloudflare (https://cameroon-dataviz.diiblo.workers.dev)..."
-docker run --rm --network host \
-  -e CLOUDFLARE_API_TOKEN \
-  -e CLOUDFLARE_ACCOUNT_ID \
-  -v "$PWD/web:/app/web" \
-  -w /app/web \
-  node:22-alpine \
-  npx --yes wrangler@4 deploy
+python3 scripts/deploy_cloudflare_assets.py web/dist
 
 echo ""
 echo "✅ Portail public mis à jour : https://cameroon-dataviz.diiblo.workers.dev"
