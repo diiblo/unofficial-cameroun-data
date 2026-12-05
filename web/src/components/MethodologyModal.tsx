@@ -41,17 +41,29 @@ export function MethodologyModal({ open, snapshot, onClose }: MethodologyModalPr
       >
         <div className="modal-header">
           <div>
-            <span className="eyebrow">Transparence des données</span>
-            <h2 id="methodology-title">Méthodologie, sources et limites</h2>
+            <span className="eyebrow">Avertissement & Transparence</span>
+            <h2 id="methodology-title">Sources non officielles, limites et méthodologie</h2>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer la méthodologie">
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer l’avertissement">
             <X size={18} />
           </button>
         </div>
 
         <div className="prose-panel">
+          <div className="disclaimer-box" role="note">
+            <strong>Projet indépendant — Sources non officielles</strong>
+            <p>
+              Ce site est une initiative indépendante sans aucune affiliation avec une administration, un ministère ou une institution officielle.
+              Les informations proviennent exclusivement de <strong>sources publiques non officielles</strong> (publications Telegram structurées automatiquement, avec revue humaine partielle) et peuvent comporter des erreurs, doublons ou omissions.
+              Elles ne constituent ni des statistiques officielles ni une preuve judiciaire. L’auteur décline toute responsabilité quant à leur contenu ou leur utilisation.
+              En cas de signalement justifié ou de souci, toute donnée peut être corrigée ou retirée et <strong>le site peut être suspendu ou fermé à tout moment</strong>.
+            </p>
+            <a href="https://github.com/diiblo/unofficial-cameroun-data/issues" target="_blank" rel="noreferrer">
+              Signaler une erreur ou demander un retrait ↗
+            </a>
+          </div>
           <p>
-            Cet observatoire présente des <strong>événements de sécurité publique signalés sur une chaîne Telegram publique</strong>,
+            Ce portail agrège des <strong>événements de sécurité publique signalés sur des publications Telegram publiques</strong>,
             structurés localement puis consolidés par déduplication et revue humaine. Il ne constitue pas un recensement officiel exhaustif.
           </p>
           <h3>1. Intégrité statistique</h3>

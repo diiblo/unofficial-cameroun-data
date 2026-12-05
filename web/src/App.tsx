@@ -89,6 +89,13 @@ export function App() {
   const [comparison, setComparison] = useState<ComparisonSelection>({ dimension: "city", keys: [] });
   const [selectedEvent, setSelectedEvent] = useState<WebEvent | null>(null);
   const [methodologyOpen, setMethodologyOpen] = useState(false);
+  const [disclaimerOpen, setDisclaimerOpen] = useState<boolean>(() => {
+    try { return window.localStorage.getItem("cameroon-dataviz-disclaimer-v1") !== "accepted"; } catch { return true; }
+  });
+  const dismissDisclaimer = () => {
+    setDisclaimerOpen(false);
+    try { window.localStorage.setItem("cameroon-dataviz-disclaimer-v1", "accepted"); } catch {}
+  };
   const [panelOpen, setPanelOpen] = useState(true);
   const [panelWidth, setPanelWidth] = useState<number>(initialPanelWidth);
   const [theme, setTheme] = useState<Theme>(initialTheme);
@@ -198,14 +205,27 @@ export function App() {
         />
       </main>
 
-      <header className="floating-header" aria-label="En-tête de l’observatoire">
-        <div className="brand"><span className="brand-mark"><MapPinned size={18} /></span><div><h1>Cameroon DataViz</h1><p>Observatoire national</p></div></div>
+      <header className="floating-header" aria-label="En-tête Cameroon DataViz">
+        <div className="brand"><span className="brand-mark"><MapPinned size={18} /></span><div><h1>Cameroon DataViz</h1><p>Projet indépendant · Non officiel</p></div></div>
         {snapshot.is_demo && <span className="demo-chip" title="Données synthétiques"><AlertTriangle size={13} /> Démo</span>}
         <span className="snapshot-freshness">{formatSnapshotFreshness(snapshot.exported_at, normalizedEvents.length)}</span>
         <button type="button" className="share-button" onClick={() => void share()}>{linkCopied ? <Check size={13} /> : <Link size={13} />}<span>{linkCopied ? "Lien copié" : "Partager"}</span></button>
         <button type="button" className="header-icon-button" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le mode jour" : "Activer le mode nuit"} title={theme === "dark" ? "Mode Jour" : "Mode Nuit"}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
-        <button type="button" className="methodology-button" onClick={() => setMethodologyOpen(true)}><BookOpen size={14} /><span>Méthodologie</span></button>
+        <button type="button" className="methodology-button" onClick={() => setMethodologyOpen(true)}><BookOpen size={14} /><span>Avertissement</span></button>
       </header>
+
+      {disclaimerOpen && (
+        <div className="disclaimer-banner" role="dialog" aria-label="Avertissement sources non officielles">
+          <AlertTriangle size={16} className="disclaimer-icon" />
+          <p>
+            <strong>Projet indépendant — Sources non officielles.</strong> Données issues de publications Telegram publiques, pouvant contenir des erreurs ou omissions. Aucune responsabilité engagée ; retrait de données ou fermeture du site possible à tout moment.
+          </p>
+          <div className="disclaimer-actions">
+            <button type="button" className="disclaimer-link" onClick={() => setMethodologyOpen(true)}>Détails</button>
+            <button type="button" className="disclaimer-accept" onClick={dismissDisclaimer}>J’ai compris</button>
+          </div>
+        </div>
+      )}
 
       {snapshot.is_demo && <div className="demo-notice" role="status">Données synthétiques · non validées</div>}
       {snapshotError && <div className="snapshot-error" role="status" aria-live="polite"><span>Données réelles indisponibles — mode démonstration</span><button type="button" onClick={() => setSnapshotRetry((value) => value + 1)}>Réessayer</button></div>}
