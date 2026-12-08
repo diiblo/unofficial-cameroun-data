@@ -42,11 +42,17 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./admin-web/dist
+        target: /app/admin_dist
+        read_only: true
+        bind:
+          create_host_path: false
     command:
       [
         "admin-serve",
         "--host",
-        "127.0.0.1",
+        "${TELEGRAM_DATA_BIND_HOST:-127.0.0.1}",
         "--port",
         "${TELEGRAM_DATA_ADMIN_PORT:-8081}",
         "--static-dir",

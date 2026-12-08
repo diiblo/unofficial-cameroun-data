@@ -136,7 +136,7 @@ services:
       - /tmp
       - /var/cache/nginx
     ports:
-      - "127.0.0.1:${TELEGRAM_DATA_WEB_PORT:-8080}:8080"
+      - "${TELEGRAM_DATA_BIND_HOST:-127.0.0.1}:${TELEGRAM_DATA_WEB_PORT:-8080}:8080"
     volumes:
       - type: bind
         source: ./data/output/web
