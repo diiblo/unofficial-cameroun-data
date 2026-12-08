@@ -17,13 +17,13 @@ export const EVENT_TYPE_LABELS: Record<string, string> = {
 };
 
 export const EVENT_TYPE_COLORS: Record<string, string> = {
-  CRIME: "#ef4444",
-  ARMED_CONFLICT: "#f97316",
-  CIVIL_UNREST: "#eab308",
-  SECURITY_OPERATION: "#3b82f6",
-  ACCIDENT: "#f59e0b",
-  DISASTER: "#06b6d4",
-  DISAPPEARANCE: "#a855f7",
+  CRIME: "#dc2626",
+  ARMED_CONFLICT: "#ea580c",
+  CIVIL_UNREST: "#d97706",
+  SECURITY_OPERATION: "#2563eb",
+  ACCIDENT: "#ca8a04",
+  DISASTER: "#0d9488",
+  DISAPPEARANCE: "#7c3aed",
   OTHER_PUBLIC_SAFETY: "#64748b",
 };
 

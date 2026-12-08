@@ -130,19 +130,25 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
       <div className="progress-header"><span>Progression du lot : {status.batch.processed} / {status.batch.target || "∞"} messages traités</span><strong>{status.batch.percent.toLocaleString("fr-FR")} %</strong></div>
       <div className={`segmented-progress ${working ? "running" : ""}`} aria-label={`${status.batch.percent}% du lot traité`}><i className="published" style={{ width: `${progressWidth(status.batch.published, batchTotal)}%` }}/><i className="ignored" style={{ width: `${progressWidth(status.batch.ignored, batchTotal)}%` }}/><i className="failed" style={{ width: `${progressWidth(status.batch.failed, batchTotal)}%` }}/></div>
       <div className="progress-legend"><span><i className="published"/> {status.batch.published} publiés</span><span><i className="ignored"/> {status.batch.ignored} ignorés</span><span><i className="failed"/> {status.batch.failed} échecs</span><span><i/> {status.batch.remaining} restants</span>{status.active_message_id !== null && <b className="active-msg">{working && <Loader2 size={11} className="spin"/>} Actif : msg #{status.active_message_id}</b>}</div>
-      <div className="pipeline-stepper">{stageSteps.map((step, index) => {
-        const metric = status.stages[step.key]; const count = "done" in metric ? metric.done : metric.published;
-        const detail = "p50_s" in metric ? `p50 ${metric.p50_s === null ? "—" : `${metric.p50_s}s`}` : `Δ=${metric.delta ?? "—"}`;
-        const isCurrent = status.current_stage === step.stage;
-        const stepState = isCurrent && working
-          ? "active"
-          : step.stage === "EXTRACT" && count > 0 && status.batch.failed > 0
-            ? "warn"
-            : count > 0
-              ? "done"
-              : "";
-        return <div key={step.stage} className={stepState}><strong>{index + 1}. {step.label} {stepState === "active" && <Loader2 size={11} className="spin"/>}{stepState === "done" && <Check size={11}/>}{stepState === "warn" && <AlertTriangle size={11}/>}</strong><span>{count} · {detail}</span></div>;
-      })}</div>
+      <div className="pipeline-stepper">{(() => {
+        const activeIdx = working ? stageSteps.findIndex((s) => s.stage === status.current_stage) : -1;
+        return stageSteps.map((step, index) => {
+          const metric = status.stages[step.key]; const count = "done" in metric ? metric.done : metric.published;
+          const detail = "p50_s" in metric ? `p50 ${metric.p50_s === null ? "—" : `${metric.p50_s}s`}` : `Δ=${metric.delta ?? "—"}`;
+          const stepState = activeIdx !== -1
+            ? (index === activeIdx
+                ? "active"
+                : index < activeIdx && count > 0
+                  ? (step.stage === "EXTRACT" && status.batch.failed > 0 ? "warn" : "done")
+                  : "")
+            : (step.stage === "EXTRACT" && count > 0 && status.batch.failed > 0
+                ? "warn"
+                : count > 0
+                  ? "done"
+                  : "");
+          return <div key={step.stage} className={stepState}><strong>{index + 1}. {step.label} {stepState === "active" && <Loader2 size={11} className="spin"/>}{stepState === "done" && <Check size={11}/>}{stepState === "warn" && <AlertTriangle size={11}/>}</strong><span>{count} · {detail}</span></div>;
+        });
+      })()}</div>
     </section>
 
     <div className="pipeline-lower">

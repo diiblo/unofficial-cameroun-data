@@ -8,11 +8,11 @@ import type { ImpactMetric, Theme, WebEvent } from "../types";
 const COMPACT_LAYOUT = "(max-width: 1024px)";
 const CAMEROON_BOUNDS: maplibregl.LngLatBoundsLike = [[8.35, 1.55], [16.25, 13.15]];
 const COMPACT_PADDING = { top: 20, right: 56, bottom: 20, left: 20 };
-const CLUSTER_COLOR = "#c58b54";
-const SELECTED_BORDER = "#b7834b";
+const CLUSTER_COLOR = "#d97706";
+const SELECTED_BORDER = "#fbbf24";
 const MAP_COLORS = {
-  dark: { canvas: "#0e1013", border: "#83817a", pointStroke: "#0e1013", intensity: ["#292c30", "#494740", "#737068", "#a49b88", "#cfc2a8"] },
-  light: { canvas: "#f6f5f2", border: "#ffffff", pointStroke: "#ffffff", intensity: ["#e6e2d9", "#ccc2af", "#a69a82", "#80745d", "#5a5141"] },
+  dark: { canvas: "#0f1216", border: "#98a4b3", pointStroke: "#0f1216", intensity: ["#242b35", "#7c4a1e", "#b85622", "#d64526", "#ef4444"] },
+  light: { canvas: "#f4f5f7", border: "#ffffff", pointStroke: "#ffffff", intensity: ["#eceae4", "#f2c078", "#e07a38", "#c23b22", "#7f1d1d"] },
 } as const;
 
 function regionFill([zero, low, medium, upper, high]: (typeof MAP_COLORS)[Theme]["intensity"]): maplibregl.ExpressionSpecification {

@@ -53,10 +53,10 @@ const DIMENSION_LABELS: Record<ComparisonDimension, string> = {
   year: "Années",
 };
 
-const SERIES_COLORS = ["#aa794b", "#62858d", "#8d7890", "#6d8972", "#ac7276", "#9a884f"];
+const SERIES_COLORS = ["#dc2626", "#2563eb", "#d97706", "#0d9488", "#7c3aed", "#ea580c"];
 const CHART_COLORS = {
-  dark: { text: "#a7a8a6", ink: "#ebeae7", grid: "#35383c", surface: "#15181d", series: "#a49b88", selection: "#d7ad71", area: "rgba(164,155,136,.12)" },
-  light: { text: "#5d5c56", ink: "#17191c", grid: "#dedbd4", surface: "#ffffff", series: "#80745d", selection: "#80551f", area: "rgba(128,116,93,.12)" },
+  dark: { text: "#98a4b3", ink: "#f3f5f8", grid: "#2a3340", surface: "#161b22", series: "#e07a38", selection: "#fbbf24", area: "rgba(224,122,56,.18)" },
+  light: { text: "#526071", ink: "#111827", grid: "#dce1e8", surface: "#ffffff", series: "#c23b22", selection: "#b45309", area: "rgba(194,59,34,.14)" },
 };
 type ClearableFilter = "region" | "city" | "eventType" | "eventSubtype" | "contextTag" | "dateFrom" | "dateTo" | "search" | "fatalOnly";
 
