@@ -107,10 +107,18 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
     <section className="pipeline-card hero-card">
       <div className="pipeline-hero-head">
         <div><div className="pipeline-eyebrow">PILOTAGE TRAITEMENT IA</div><h2>Run #{status.run_id ?? "prêt"} — {status.model_id} · {status.prompt_version}</h2></div>
-        <span role="status" aria-live="polite" className={`pipeline-status state-${status.state.toLowerCase()}`}>{working ? <Loader2 size={12} className="spin"/> : <i/>}{statusLabels[status.state]}{status.current_stage !== "IDLE" && ` · ${status.current_stage}`}</span>
-        <div className="telemetry">{status.system.cpu_percent !== null && <span>CPU {status.system.cpu_percent}%</span>}{status.system.ram_used_gb !== null && status.system.ram_total_gb !== null && <span>RAM {status.system.ram_used_gb} / {status.system.ram_total_gb} Go</span>}</div>
-        <div className="batch-config" title={activeRun ? "Modifiable à l'arrêt" : undefined}><label>TAILLE DU LOT</label><div>{[25, 50, 100, 250, 0].map((size) => <button key={size} className={status.batch_size === size ? "selected" : ""} disabled={acting || activeRun} onClick={() => void act({ action: "config", batch_size: size })}>{size || "Continu"}</button>)}</div></div>
-        <label className="switch-field"><span>Auto-publication carte</span><button role="switch" aria-checked={status.auto_publish} className={status.auto_publish ? "on" : ""} disabled={acting} onClick={() => void act({ action: "config", auto_publish: !status.auto_publish })}><i/><b>{status.auto_publish ? "OUI" : "NON"}</b></button></label>
+        <div className="hero-controls">
+          <div className="telemetry">
+            <span role="status" aria-live="polite" className={`pipeline-status state-${status.state.toLowerCase()}`}>{working ? <Loader2 size={12} className="spin"/> : <i/>}{statusLabels[status.state]}{status.current_stage !== "IDLE" && ` · ${status.current_stage}`}</span>
+            {status.system.cpu_percent !== null && <span>CPU {status.system.cpu_percent}%</span>}
+            {status.system.ram_used_gb !== null && status.system.ram_total_gb !== null && <span>RAM {status.system.ram_used_gb} / {status.system.ram_total_gb} Go</span>}
+          </div>
+          <div className="batch-config" role="group" aria-labelledby="batch-label" title={activeRun ? "Modifiable à l'arrêt" : undefined}>
+            <span id="batch-label">Taille du lot</span>
+            <div>{[25, 50, 100, 250, 0].map((size) => <button key={size} aria-pressed={status.batch_size === size} disabled={acting || activeRun} onClick={() => void act({ action: "config", batch_size: size })}>{size || "Continu"}</button>)}</div>
+          </div>
+          <label className="switch-field"><span>Auto-publication carte</span><button role="switch" aria-label="Auto-publication carte" aria-checked={status.auto_publish} disabled={acting} onClick={() => void act({ action: "config", auto_publish: !status.auto_publish })}><i/><b>{status.auto_publish ? "OUI" : "NON"}</b></button></label>
+        </div>
       </div>
       <div className="pipeline-controls">
         {primaryButton}
@@ -139,12 +147,20 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
 
     <div className="pipeline-lower">
       <div className="pipeline-left">
-        <section className="pipeline-card corpus-card"><div className="section-label">PROGRESSION GLOBALE DU CORPUS</div><div className="corpus-total"><strong>{status.corpus.processed_messages.toLocaleString("fr-FR")} / {status.corpus.total_messages.toLocaleString("fr-FR")} messages</strong><b>{status.corpus.percent.toLocaleString("fr-FR")} %</b></div><div className="global-progress"><i style={{ width: `${status.corpus.percent}%` }}/></div><div className="kpi-grid"><Kpi value={status.corpus.published_events} label="Publiés"/><Kpi value={status.corpus.geolocated_events} label="Géolocalisés" tone="blue"/><Kpi value={status.corpus.sans_gps_events} label="Sans GPS" tone="amber"/><Kpi value={status.corpus.failed_jobs} label="Échecs" tone="red"/></div></section>
+        <section className="pipeline-card corpus-card"><div className="section-label">PROGRESSION GLOBALE DU CORPUS</div><div className="corpus-total"><strong>{status.corpus.processed_messages.toLocaleString("fr-FR")} / {status.corpus.total_messages.toLocaleString("fr-FR")} messages</strong><b>{status.corpus.percent.toLocaleString("fr-FR")} %</b></div><div className="global-progress"><i style={{ width: `${status.corpus.percent}%` }}/></div><div className="kpi-grid"><Kpi value={status.corpus.published_events} label="Publiés"/><Kpi value={status.corpus.geolocated_events} label="Géolocalisés"/><Kpi value={status.corpus.sans_gps_events} label="Sans GPS" tone="amber"/><Kpi value={status.corpus.failed_jobs} label="Échecs" tone="red"/></div></section>
         <section className="pipeline-card services-card"><div className="section-label">LANCEMENT AUTONOME & SERVICES</div><Health label="PostgreSQL + PostGIS" ok={status.system.db_ok} detail={status.system.db_latency_ms === null ? "—" : `${status.system.db_latency_ms} ms`}/><Health label="Ollama" ok={status.system.ollama_ok} detail={status.system.ollama_ok ? "OK" : "Indisponible"}/><Health label="Portail Public :8080" ok={status.system.web_ok} detail={status.system.web_ok ? "200 OK" : "Indisponible"}/><div className="command-strip"><code>$ ./start.sh · ./status.sh · ./stop.sh</code><button onClick={() => void copyCommand()}><Clipboard size={11}/>{copied ? "Copié" : "Copier"}</button></div></section>
       </div>
       <section className="pipeline-card logs-card">
-        <div className="logs-head"><div><div className="section-label">OBSERVABILITÉ & LOGS STRUCTURÉS</div><h2>Flux de logs en direct</h2></div><span role="status" aria-live="polite" className={`live-badge ${running ? "pulse" : ""}`}>● EN DIRECT</span><button className={autoScroll ? "selected" : ""} onClick={() => setAutoScroll((value) => !value)}>Défilement auto {autoScroll ? "OUI" : "NON"}</button><a href="/api/pipeline/logs/export" download><Download size={12}/> Exporter .jsonl</a>{confirmClear ? <span className="clear-confirm"><button disabled={clearing} onClick={() => void clearLogs()}>{clearing ? "Effacement…" : "Confirmer ?"}</button><button disabled={clearing} onClick={() => setConfirmClear(false)}>Annuler</button></span> : <button onClick={() => setConfirmClear(true)}>Effacer</button>}</div>
-        <div className="log-filters"><div>{levels.map(([value, label]) => <button key={value} className={`${level === value ? "selected" : ""} level-${value.toLowerCase()}`} onClick={() => setLevel(value)}>{label} {logs.counts[value.toLowerCase() as keyof typeof logs.counts]}</button>)}</div><select aria-label="Filtrer les logs par étape" value={stage} onChange={(event) => setStage(event.target.value as typeof stage)}>{stages.map((value) => <option key={value} value={value}>{value === "ALL" ? "Étape · Toutes" : value}</option>)}</select><label><Search size={12}/><input aria-label="Rechercher dans les logs" placeholder="Filtrer #msg, ville, code erreur…" value={search} onChange={(event) => setSearch(event.target.value)}/></label></div>
+        <div className="logs-head">
+          <div><div className="section-label">OBSERVABILITÉ & LOGS STRUCTURÉS</div><h2>Flux de logs en direct</h2></div>
+          <div className="log-actions">
+            <span role="status" className="live-badge"><i/> EN DIRECT</span>
+            <button aria-pressed={autoScroll} onClick={() => setAutoScroll((value) => !value)}>Défilement auto {autoScroll ? "OUI" : "NON"}</button>
+            <a href="/api/pipeline/logs/export" download><Download size={12}/> Exporter .jsonl</a>
+            {confirmClear ? <span className="clear-confirm"><button disabled={clearing} onClick={() => void clearLogs()}>{clearing ? "Effacement…" : "Confirmer ?"}</button><button disabled={clearing} onClick={() => setConfirmClear(false)}>Annuler</button></span> : <button onClick={() => setConfirmClear(true)}>Effacer</button>}
+          </div>
+        </div>
+        <div className="log-filters"><div>{levels.map(([value, label]) => <button key={value} className={`level-${value.toLowerCase()}`} aria-pressed={level === value} onClick={() => setLevel(value)}>{label} {logs.counts[value.toLowerCase() as keyof typeof logs.counts]}</button>)}</div><select aria-label="Filtrer les logs par étape" value={stage} onChange={(event) => setStage(event.target.value as typeof stage)}>{stages.map((value) => <option key={value} value={value}>{value === "ALL" ? "Étape · Toutes" : value}</option>)}</select><label><Search size={12}/><input aria-label="Rechercher dans les logs" placeholder="Filtrer #msg, ville, code erreur…" value={search} onChange={(event) => setSearch(event.target.value)}/></label></div>
         <div className="log-viewport-wrap">
           <div className="log-viewport" ref={viewport} onScroll={handleLogScroll}>{logs.logs.length === 0 && <div className="log-empty">Aucune ligne de log.</div>}{logs.logs.map((entry) => <div className={`log-row log-${entry.level.toLowerCase()}`} key={entry.id}><time dateTime={entry.iso}>{entry.ts}</time><b>{entry.level}</b><span>{entry.stage}</span><code>{entry.text}</code>{entry.level === "ERROR" && entry.retryable && (entry.job_id !== null || entry.message_id !== null) && <button onClick={() => void act({ action: "retry_job", ...(entry.job_id !== null ? { job_id: entry.job_id } : { message_id: entry.message_id! }) })}><RefreshCw size={10}/> Relancer</button>}</div>)}</div>
           {!autoScroll && logs.logs.length > 0 && <button className="jump-live" onClick={jumpToLatest}><ArrowDown size={11}/> Revenir en direct</button>}
@@ -156,5 +172,5 @@ export function PipelinePanel({ status, onStatus, onError }: Props) {
   </main>;
 }
 
-function Kpi({ value, label, tone = "teal" }: { value: number; label: string; tone?: string }) { return <div className={`kpi ${tone}`}><strong>{value.toLocaleString("fr-FR")}</strong><span>{label}</span></div>; }
+function Kpi({ value, label, tone }: { value: number; label: string; tone?: "amber" | "red" }) { return <div className={`kpi ${value > 0 ? tone ?? "" : ""}`}><span>{label}</span><strong>{value.toLocaleString("fr-FR")}</strong></div>; }
 function Health({ label, ok, detail }: { label: string; ok: boolean; detail: string }) { return <div className="health-row"><span className={ok ? "ok" : "bad"}><i/> {label}</span><b>{detail}</b></div>; }

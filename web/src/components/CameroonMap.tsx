@@ -8,6 +8,16 @@ import type { ImpactMetric, Theme, WebEvent } from "../types";
 const COMPACT_LAYOUT = "(max-width: 1024px)";
 const CAMEROON_BOUNDS: maplibregl.LngLatBoundsLike = [[8.35, 1.55], [16.25, 13.15]];
 const COMPACT_PADDING = { top: 20, right: 56, bottom: 20, left: 20 };
+const CLUSTER_COLOR = "#c58b54";
+const SELECTED_BORDER = "#b7834b";
+const MAP_COLORS = {
+  dark: { canvas: "#0e1013", border: "#83817a", pointStroke: "#0e1013", intensity: ["#292c30", "#494740", "#737068", "#a49b88", "#cfc2a8"] },
+  light: { canvas: "#f6f5f2", border: "#ffffff", pointStroke: "#ffffff", intensity: ["#e6e2d9", "#ccc2af", "#a69a82", "#80745d", "#5a5141"] },
+} as const;
+
+function regionFill([zero, low, medium, upper, high]: (typeof MAP_COLORS)[Theme]["intensity"]): maplibregl.ExpressionSpecification {
+  return ["interpolate", ["linear"], ["get", "intensity"], 0, zero, 0.25, low, 0.55, medium, 0.85, upper, 1, high];
+}
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -38,6 +48,8 @@ export function CameroonMap({
 }: CameroonMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
   const eventsRef = useRef<WebEvent[]>(events);
   eventsRef.current = events;
   const metricRef = useRef(metric);
@@ -87,7 +99,7 @@ export function CameroonMap({
           {
             id: "background",
             type: "background",
-            paint: { "background-color": theme === "dark" ? "#07121f" : "#f4f6fa" },
+            paint: { "background-color": MAP_COLORS[theme].canvas },
           },
         ],
       },
@@ -109,22 +121,15 @@ export function CameroonMap({
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "top-left");
 
     map.on("load", () => {
+      const colors = MAP_COLORS[themeRef.current];
+      map.setPaintProperty("background", "background-color", colors.canvas);
       map.addSource("cm-regions", { type: "geojson", data: latestDataRef.current.regionStats.fc });
       map.addLayer({
         id: "cm-regions-fill",
         type: "fill",
         source: "cm-regions",
         paint: {
-          "fill-color": [
-            "interpolate",
-            ["linear"],
-            ["get", "intensity"],
-            0, theme === "dark" ? "#18293a" : "#e2e8ee",
-            0.25, theme === "dark" ? "#164e63" : "#a7d8d1",
-            0.55, theme === "dark" ? "#0e7490" : "#49aaa0",
-            0.85, theme === "dark" ? "#0891b2" : "#147d77",
-            1, theme === "dark" ? "#22d3ee" : "#075e59",
-          ],
+          "fill-color": regionFill(colors.intensity),
           "fill-opacity": 0.92,
         },
       });
@@ -133,7 +138,7 @@ export function CameroonMap({
         type: "line",
         source: "cm-regions",
         paint: {
-          "line-color": ["case", ["==", ["get", "selected"], 1], "#f59e0b", theme === "dark" ? "#547087" : "#ffffff"],
+          "line-color": ["case", ["==", ["get", "selected"], 1], SELECTED_BORDER, colors.border],
           "line-width": ["case", ["==", ["get", "selected"], 1], 3, 1.2],
         },
       });
@@ -151,10 +156,10 @@ export function CameroonMap({
         source: "cm-events",
         filter: ["has", "point_count"],
         paint: {
-          "circle-color": "#ef7f1a",
+          "circle-color": CLUSTER_COLOR,
           "circle-radius": ["step", ["get", "point_count"], 15, 5, 20, 15, 25],
           "circle-stroke-width": 2,
-          "circle-stroke-color": theme === "dark" ? "#07121f" : "#ffffff",
+          "circle-stroke-color": colors.pointStroke,
         },
       });
       map.addLayer({
@@ -186,7 +191,7 @@ export function CameroonMap({
             "#94a3b8",
           ],
           "circle-stroke-width": 1.8,
-          "circle-stroke-color": theme === "dark" ? "#07121f" : "#ffffff",
+          "circle-stroke-color": colors.pointStroke,
         },
       });
 
@@ -278,20 +283,13 @@ export function CameroonMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded()) return;
-    const dark = theme === "dark";
-    map.setPaintProperty("background", "background-color", dark ? "#07121f" : "#f4f6fa");
-    map.setPaintProperty("cm-regions-fill", "fill-color", [
-      "interpolate", ["linear"], ["get", "intensity"],
-      0, dark ? "#18293a" : "#e2e8ee",
-      0.25, dark ? "#164e63" : "#a7d8d1",
-      0.55, dark ? "#0e7490" : "#49aaa0",
-      0.85, dark ? "#0891b2" : "#147d77",
-      1, dark ? "#22d3ee" : "#075e59",
-    ]);
-    map.setPaintProperty("cm-regions-border", "line-color", ["case", ["==", ["get", "selected"], 1], "#f59e0b", dark ? "#547087" : "#ffffff"]);
-    map.setPaintProperty("cm-clusters", "circle-stroke-color", dark ? "#07121f" : "#ffffff");
-    map.setPaintProperty("cm-points", "circle-stroke-color", dark ? "#07121f" : "#ffffff");
+    if (!map?.getLayer("cm-regions-fill")) return;
+    const colors = MAP_COLORS[theme];
+    map.setPaintProperty("background", "background-color", colors.canvas);
+    map.setPaintProperty("cm-regions-fill", "fill-color", regionFill(colors.intensity));
+    map.setPaintProperty("cm-regions-border", "line-color", ["case", ["==", ["get", "selected"], 1], SELECTED_BORDER, colors.border]);
+    map.setPaintProperty("cm-clusters", "circle-stroke-color", colors.pointStroke);
+    map.setPaintProperty("cm-points", "circle-stroke-color", colors.pointStroke);
   }, [theme]);
 
   useEffect(() => {
@@ -327,19 +325,20 @@ export function CameroonMap({
     if (eventSrc) eventSrc.setData(pointsFc);
   }, [regionStats, pointsFc]);
 
+  const [zero, low, medium, , high] = MAP_COLORS[theme].intensity;
   return (
     <div className="map-wrap">
       <div ref={containerRef} className="map-canvas" />
       <div className="map-legend" aria-label="Légende de la carte">
         <div className="legend-title">{METRIC_LABELS[metric]} · par région</div>
         <div className="legend-classes" aria-label="Échelle de couleurs de la carte">
-          <div className="legend-class"><i className="legend-swatch legend-zero" /><span>Aucun signalement</span></div>
-          <div className="legend-class"><i className="legend-swatch legend-low" /><span>Faible</span></div>
-          <div className="legend-class"><i className="legend-swatch legend-medium" /><span>Intermédiaire</span></div>
-          <div className="legend-class"><i className="legend-swatch legend-high" /><span>Élevé · max. {regionStats.maxVal}</span></div>
+          <div className="legend-class"><i className="legend-swatch" style={{ backgroundColor: zero }} /><span>Aucun signalement</span></div>
+          <div className="legend-class"><i className="legend-swatch" style={{ backgroundColor: low }} /><span>Faible</span></div>
+          <div className="legend-class"><i className="legend-swatch" style={{ backgroundColor: medium }} /><span>Intermédiaire</span></div>
+          <div className="legend-class"><i className="legend-swatch" style={{ backgroundColor: high }} /><span>Élevé · max. {regionStats.maxVal}</span></div>
         </div>
         <div className="legend-symbols" aria-label="Symboles ponctuels de la carte">
-          <span><i className="legend-dot legend-cluster" />Agrégat (cluster)</span>
+          <span><i className="legend-dot legend-cluster" style={{ backgroundColor: CLUSTER_COLOR }} />Agrégat (cluster)</span>
           <span><i className="legend-dot legend-event" />Fait géolocalisé (couleur par catégorie)</span>
         </div>
         <div className="legend-note legend-region-note">

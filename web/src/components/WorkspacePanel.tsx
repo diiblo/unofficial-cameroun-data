@@ -53,7 +53,11 @@ const DIMENSION_LABELS: Record<ComparisonDimension, string> = {
   year: "Années",
 };
 
-const SERIES_COLORS = ["#f59e0b", "#38bdf8", "#a78bfa", "#34d399", "#fb7185", "#facc15"];
+const SERIES_COLORS = ["#aa794b", "#62858d", "#8d7890", "#6d8972", "#ac7276", "#9a884f"];
+const CHART_COLORS = {
+  dark: { text: "#a7a8a6", ink: "#ebeae7", grid: "#35383c", surface: "#15181d", series: "#a49b88", selection: "#d7ad71", area: "rgba(164,155,136,.12)" },
+  light: { text: "#5d5c56", ink: "#17191c", grid: "#dedbd4", surface: "#ffffff", series: "#80745d", selection: "#80551f", area: "rgba(128,116,93,.12)" },
+};
 type ClearableFilter = "region" | "city" | "eventType" | "eventSubtype" | "contextTag" | "dateFrom" | "dateTo" | "search" | "fatalOnly";
 
 function activeFilterEntries(filters: FilterState): Array<[ClearableFilter, string]> {
@@ -168,22 +172,21 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange, onRe
   const bySubtype = aggregateByField(events, "event_subtype", filters.metric, 10).filter((item) => item.name !== "Non précisé");
   const trend = monthlySeries(events, filters.metric);
   const ranking = regionRanking(events);
-  const chartText = theme === "dark" ? "#9fb0c4" : "#526173";
-  const chartGrid = theme === "dark" ? "#26384d" : "#e4e9ef";
-  const tooltip = { backgroundColor: theme === "dark" ? "#101d2d" : "#ffffff", borderColor: chartGrid, textStyle: { color: theme === "dark" ? "#eef6ff" : "#172033" } };
+  const { text: chartText, grid: chartGrid, ink, surface, series, selection, area } = CHART_COLORS[theme];
+  const tooltip = { backgroundColor: surface, borderColor: chartGrid, textStyle: { color: ink } };
   const trendOption: EChartsCoreOption = {
     tooltip: { trigger: "axis", ...tooltip },
     grid: { left: 38, right: 12, top: 16, bottom: 28 },
     xAxis: { type: "category", data: trend.months, axisLabel: { color: chartText, fontSize: 9, hideOverlap: true }, axisLine: { lineStyle: { color: chartGrid } } },
     yAxis: { type: "value", min: 0, minInterval: 1, axisLabel: { color: chartText, fontSize: 9 }, splitLine: { lineStyle: { color: chartGrid } } },
-    series: [{ type: "line", data: trend.totals, smooth: 0.2, smoothMonotone: "x", symbolSize: 6, lineStyle: { color: "#22b8b0", width: 3 }, itemStyle: { color: "#f59e0b" }, areaStyle: { color: theme === "dark" ? "rgba(34,184,176,.12)" : "rgba(14,145,137,.12)" } }],
+    series: [{ type: "line", data: trend.totals, smooth: 0.2, smoothMonotone: "x", symbolSize: 6, lineStyle: { color: series, width: 3 }, itemStyle: { color: series }, areaStyle: { color: area } }],
   };
   const citiesOption: EChartsCoreOption = {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, ...tooltip },
     grid: { left: 108, right: 12, top: 8, bottom: 20 },
     xAxis: { type: "value", minInterval: 1, axisLabel: { color: chartText }, splitLine: { lineStyle: { color: chartGrid } } },
     yAxis: { type: "category", inverse: true, data: topCities.map((item) => item.name), axisLabel: { color: chartText, fontSize: 11, width: 96, overflow: "truncate" } },
-    series: [{ type: "bar", data: topCities.map((item) => ({ value: item.value, itemStyle: { color: filters.city === item.name ? "#ef7f1a" : "#0b7a75", borderRadius: [0, 5, 5, 0] } })) }],
+    series: [{ type: "bar", data: topCities.map((item) => ({ value: item.value, itemStyle: { color: filters.city === item.name ? selection : series, borderRadius: [0, 5, 5, 0] } })) }],
   };
   const typesOption: EChartsCoreOption = {
     tooltip: { trigger: "item", formatter: "{b}<br/><b>{c}</b> ({d}%)", ...tooltip },
@@ -206,7 +209,7 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange, onRe
         data: bySubtype.map((item) => ({
           value: item.value,
           subtypeKey: item.name,
-          itemStyle: { color: filters.eventSubtype === item.name ? "#ef7f1a" : "#6366f1", borderRadius: [0, 5, 5, 0] },
+          itemStyle: { color: filters.eventSubtype === item.name ? selection : series, borderRadius: [0, 5, 5, 0] },
         })),
       },
     ],
@@ -313,19 +316,19 @@ function CompareMode({ allEvents, comparison, theme, onComparisonChange }: Works
       .map(([k]) => k);
   }, [allEvents, comparison.dimension]);
 
-  const compareGrid = theme === "dark" ? "#26384d" : "#e5e9e7";
+  const { text: chartText, grid: compareGrid, surface, ink } = CHART_COLORS[theme];
   const chartOption: EChartsCoreOption = {
     tooltip: {
       trigger: "axis",
       axisPointer: { type: "shadow" },
-      backgroundColor: theme === "dark" ? "#101d2d" : "#ffffff",
+      backgroundColor: surface,
       borderColor: compareGrid,
-      textStyle: { color: theme === "dark" ? "#eef6ff" : "#172033" },
+      textStyle: { color: ink },
     },
-    legend: { type: "scroll", bottom: 0, textStyle: { color: theme === "dark" ? "#9fb0c4" : "#52636a", fontSize: 10 } },
+    legend: { type: "scroll", bottom: 0, textStyle: { color: chartText, fontSize: 10 } },
     grid: { left: 42, right: 10, top: 16, bottom: 58 },
-    xAxis: { type: "category", data: COMPARISON_METRICS.map(compactMetricLabel), axisLabel: { color: theme === "dark" ? "#9fb0c4" : "#52636a", fontSize: 10, rotate: 18, hideOverlap: true } },
-    yAxis: { type: "value", minInterval: 1, axisLabel: { color: theme === "dark" ? "#9fb0c4" : "#78909f" }, splitLine: { lineStyle: { color: compareGrid } } },
+    xAxis: { type: "category", data: COMPARISON_METRICS.map(compactMetricLabel), axisLabel: { color: chartText, fontSize: 10, rotate: 18, hideOverlap: true } },
+    yAxis: { type: "value", minInterval: 1, axisLabel: { color: chartText }, splitLine: { lineStyle: { color: compareGrid } } },
     series: groups.map((group, index) => ({
       name: displayComparisonKey(group.key, comparison.dimension),
       type: "bar",
