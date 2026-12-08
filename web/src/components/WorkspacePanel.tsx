@@ -174,7 +174,7 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange, onRe
   const trendOption: EChartsCoreOption = {
     tooltip: { trigger: "axis", ...tooltip },
     grid: { left: 38, right: 12, top: 16, bottom: 28 },
-    xAxis: { type: "category", data: trend.months, axisLabel: { color: chartText, fontSize: 9 }, axisLine: { lineStyle: { color: chartGrid } } },
+    xAxis: { type: "category", data: trend.months, axisLabel: { color: chartText, fontSize: 9, hideOverlap: true }, axisLine: { lineStyle: { color: chartGrid } } },
     yAxis: { type: "value", min: 0, minInterval: 1, axisLabel: { color: chartText, fontSize: 9 }, splitLine: { lineStyle: { color: chartGrid } } },
     series: [{ type: "line", data: trend.totals, smooth: 0.2, smoothMonotone: "x", symbolSize: 6, lineStyle: { color: "#22b8b0", width: 3 }, itemStyle: { color: "#f59e0b" }, areaStyle: { color: theme === "dark" ? "rgba(34,184,176,.12)" : "rgba(14,145,137,.12)" } }],
   };
@@ -213,7 +213,7 @@ function AnalysisMode({ allEvents, events, filters, theme, onFiltersChange, onRe
   };
 
   return (
-    <div className="mode-stack">
+    <div className="mode-stack analysis-stack">
       <div className="section-heading"><div><span className="eyebrow">Vue filtrée</span><h2>{events.length} événements</h2></div><button type="button" className="text-button" onClick={onReset}><RotateCcw size={13} /> Réinitialiser</button></div>
       <button type="button" className="filter-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}><span>Filtres · {activeFilters.length} actif{activeFilters.length === 1 ? "" : "s"}</span><ChevronDown size={15} /></button>
       {filtersOpen && <div className="filter-panel"><div className="filter-grid">
@@ -324,7 +324,7 @@ function CompareMode({ allEvents, comparison, theme, onComparisonChange }: Works
     },
     legend: { type: "scroll", bottom: 0, textStyle: { color: theme === "dark" ? "#9fb0c4" : "#52636a", fontSize: 10 } },
     grid: { left: 42, right: 10, top: 16, bottom: 58 },
-    xAxis: { type: "category", data: COMPARISON_METRICS.map(compactMetricLabel), axisLabel: { color: theme === "dark" ? "#9fb0c4" : "#52636a", fontSize: 10, rotate: 18 } },
+    xAxis: { type: "category", data: COMPARISON_METRICS.map(compactMetricLabel), axisLabel: { color: theme === "dark" ? "#9fb0c4" : "#52636a", fontSize: 10, rotate: 18, hideOverlap: true } },
     yAxis: { type: "value", minInterval: 1, axisLabel: { color: theme === "dark" ? "#9fb0c4" : "#78909f" }, splitLine: { lineStyle: { color: compareGrid } } },
     series: groups.map((group, index) => ({
       name: displayComparisonKey(group.key, comparison.dimension),

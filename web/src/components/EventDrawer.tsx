@@ -115,6 +115,7 @@ export function EventDrawer({
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Fermer">
             <X size={18} />
+            <span className="drawer-close-label">Fermer</span>
           </button>
         </div>
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronRight, ExternalLink, LockKeyhole, MapPin, Moon, RefreshCw, Search, ShieldCheck, Sun, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, ExternalLink, LockKeyhole, MapPin, Moon, RefreshCw, Search, ShieldCheck, Sun, X } from "lucide-react";
 import { api } from "./lib/api";
 import { PipelinePanel } from "./components/PipelinePanel";
 import { contextLabel, formatDate, isFieldsDirty, parseNullableImpact, taxonomyLabel } from "./lib/helpers";
@@ -29,6 +29,9 @@ export default function App() {
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [selected, setSelected] = useState<ListItem | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const workspaceRef = useRef<HTMLElement>(null);
+  const backToQueueRef = useRef<HTMLButtonElement>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -96,8 +99,37 @@ export default function App() {
   }, [dirty]);
 
   const confirmDiscard = () => !dirty || window.confirm("Vous avez des modifications non enregistrées. Quitter cette fiche sans enregistrer ?");
-  const selectItem = (item: ListItem) => { if (!sameItem(selected, item) && confirmDiscard()) { setDirty(false); setSelected(item); } };
-  const selectTab = (next: Tab) => { if (next !== tab && confirmDiscard()) { setDirty(false); setTab(next); } };
+  const selectItem = (item: ListItem) => {
+    if (!sameItem(selected, item)) {
+      if (!confirmDiscard()) return;
+      setDirty(false);
+      setSelected(item);
+    }
+    if (detailOpen) return;
+    setDetailOpen(true);
+    window.requestAnimationFrame(() => {
+      const backButton = backToQueueRef.current;
+      if (!backButton?.getClientRects().length) return;
+      window.scrollTo(0, 0);
+      backButton.focus({ preventScroll: true });
+    });
+  };
+  const returnToQueue = () => {
+    setDetailOpen(false);
+    window.requestAnimationFrame(() => {
+      const workspace = workspaceRef.current;
+      const target = workspace?.querySelector<HTMLElement>(".queue-card.selected")
+        ?? workspace?.querySelector<HTMLElement>(".search input");
+      target?.focus();
+    });
+  };
+  const selectTab = (next: Tab) => {
+    if (next !== tab && confirmDiscard()) {
+      setDirty(false);
+      setDetailOpen(false);
+      setTab(next);
+    }
+  };
   useEffect(() => {
     const navigate = (event: KeyboardEvent) => {
       if (tab === "pipeline" || !event.altKey || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
@@ -157,16 +189,20 @@ export default function App() {
         const label = value === "pending" ? "À vérifier" : value === "published" ? "Publiés" : value === "rejected" ? "Rejetés" : value === "failed" ? "Échecs IA" : "Pipeline IA";
         const queueCount = value === "pipeline" ? null : meta?.counts[value];
         const failedBadge = value === "failed" && (queueCount ?? 0) > 0;
-        return <button key={value} className={`${tab === value ? "active" : ""} ${value === "pipeline" ? "pipeline-tab" : ""}`} onClick={() => selectTab(value)}>{pipelineActive && <i/>}{label} {value === "pipeline" ? pipelineActive && <b>{pipelineStatus.batch.percent}%</b> : <b className={failedBadge ? "failed-badge" : undefined}>{queueCount ?? "—"}</b>}</button>;
+        return <button key={value} className={`${tab === value ? "active" : ""} ${value === "pipeline" ? "pipeline-tab" : ""}`} aria-current={tab === value ? "page" : undefined} onClick={() => selectTab(value)}>{pipelineActive && <i/>}{label} {value === "pipeline" ? pipelineActive && <b>{pipelineStatus.batch.percent}%</b> : <b className={failedBadge ? "failed-badge" : undefined}>{queueCount ?? "—"}</b>}</button>;
       })}</nav>
       <div className="top-actions"><button className="icon-button" aria-label={`Activer le mode ${theme === "dark" ? "clair" : "sombre"}`} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button><span className="operator"><span/> {meta?.operator_id ?? "…"}</span><a className="public-map-link" href={meta?.public_web_url || "http://127.0.0.1:8080"} target="_blank" rel="noreferrer">Carte publique ↗</a><button className={`button primary publish ${needsPublish ? "needs-publish" : ""}`} title={meta?.public_web_url ? "Exporter en local et déployer en ligne sur Cloudflare" : "Exporter le snapshot local"} disabled={busy} onClick={() => void publish()}><RefreshCw size={15} className={busy ? "spin" : ""}/> Republier sur la carte{needsPublish ? " •" : ""}</button></div>
     </header>
-    {tab === "pipeline" ? pipelineStatus ? <PipelinePanel status={pipelineStatus} onStatus={setPipelineStatus} onError={setError}/> : <main className="pipeline-loading">Chargement du pipeline…</main> : <main className="workspace">
+    {tab === "pipeline" ? pipelineStatus ? <PipelinePanel status={pipelineStatus} onStatus={setPipelineStatus} onError={setError}/> : <main className="pipeline-loading">Chargement du pipeline…</main> : <main ref={workspaceRef} className={`workspace ${detailOpen && selected ? "detail-is-open" : ""}`}>
+      <div className="detail-navigation">
+        <button ref={backToQueueRef} type="button" className="button neutral" onClick={returnToQueue}><ArrowLeft size={16}/> Retour à la liste</button>
+        {detail && meta && <a className="button neutral" href="#review-form">Aller au formulaire</a>}
+      </div>
       <Queue isFailed={tab === "failed"} items={items} selected={selected} query={query} region={region} eventType={eventType} geoIssue={geoIssue} meta={meta} total={total} hasMore={hasMore} loading={loading} loadingMore={loadingMore} hasActiveFilters={tab === "failed" ? Boolean(query) : Boolean(query || region || eventType || geoIssue)} onQuery={setQuery} onRegion={setRegion} onEventType={setEventType} onGeoIssue={setGeoIssue} onReset={resetFilters} onLoadMore={loadMore} onSelect={selectItem}/>
       <Source detail={detail} meta={meta} loading={detailLoading} error={detailError} onRetry={() => setDetailRetry((value) => value + 1)}/>
       <ReviewForm detail={detail} meta={meta} loading={detailLoading} error={detailError} onRetry={() => setDetailRetry((value) => value + 1)} busy={busy} onDirtyChange={setDirty} onBusy={setBusy} onError={setError} onNotify={notify} onCounts={updateCounts} onSaved={handleSaved} onRemove={(removed) => { setNeedsPublish(true); removeAndAdvance(removed); }}/>
     </main>}
-    {toast && <div role="status" aria-live="polite" className="toast success"><Check size={17}/>{toast}</div>}{error && <div role="status" aria-live="polite" className="toast error"><X size={17}/><span>{error}</span><button onClick={() => setError(null)}><X size={14}/></button></div>}
+    {toast && <div role="status" aria-live="polite" className="toast success"><Check size={17}/>{toast}</div>}{error && <div role="status" aria-live="polite" className="toast error"><X size={17}/><span>{error}</span><button aria-label="Fermer la notification" onClick={() => setError(null)}><X size={14}/></button></div>}
   </div>;
 }
 
@@ -236,7 +272,7 @@ function ReviewForm({ detail, meta, loading, error, onRetry, busy, onDirtyChange
   const restore = async () => { onBusy(true); try { const result = await api.restore(detail.id); onCounts(result.counts); onNotify(`Événement #${result.event_id} restauré et prêt à republier.`); onRemove(detail); } catch (e) { onError((e as Error).message); } finally { onBusy(false); } };
 
   const failedJob = detail.kind === "failed_job";
-  return <section className="review"><form className="card form-card" onSubmit={(event) => { event.preventDefault(); void save(); }}><div className="form-title"><div><span className="eyebrow">REVUE HUMAINE</span><h2>Correction & validation</h2></div><div className="form-state">{dirty && <><span className="modified-pill">Modifié</span><button type="button" className="reset-edits" onClick={() => setFields(structuredClone(detail.fields))}>Annuler</button></>}<span className="id-pill">{detail.kind === "event" ? "Événement" : failedJob ? "Échec" : "Cas"} #{detail.id}</span></div></div>
+  return <section className="review"><form id="review-form" className="card form-card" onSubmit={(event) => { event.preventDefault(); void save(); }}><div className="form-title"><div><span className="eyebrow">REVUE HUMAINE</span><h2>Correction & validation</h2></div><div className="form-state">{dirty && <><span className="modified-pill">Modifié</span><button type="button" className="reset-edits" onClick={() => setFields(structuredClone(detail.fields))}>Annuler</button></>}<span className="id-pill">{detail.kind === "event" ? "Événement" : failedJob ? "Échec" : "Cas"} #{detail.id}</span></div></div>
     <FormSection title="Catégorisation"><div className="grid three"><Field label="Catégorie"><select value={fields.event_type} onChange={(event) => { set("event_type", event.target.value); set("event_subtype", ""); }}><option value="">Sélectionner…</option>{Object.keys(meta.taxonomy.event_types).map((value) => <option key={value} value={value}>{taxonomyLabel(value)}</option>)}</select></Field><Field label="Sous-catégorie"><select value={fields.event_subtype} onChange={(event) => set("event_subtype", event.target.value)}><option value="">Non précisée</option>{subtypes.map((value) => <option key={value} value={value}>{taxonomyLabel(value)}</option>)}</select></Field><Field label="Arme / Moyen"><input value={fields.weapon_raw} onChange={(event) => set("weapon_raw", event.target.value)} placeholder="Ex. arme à feu"/></Field></div></FormSection>
     <FormSection title="Tags de contexte"><div className="chips">{meta.taxonomy.context_tags.map((tag) => <button type="button" className={fields.context_tags.includes(tag) ? "selected" : ""} key={tag} onClick={() => toggleTag(tag)}>{fields.context_tags.includes(tag) && <Check size={11}/>} {contextLabel(tag)}</button>)}</div></FormSection>
     <FormSection title="Localisation Cameroun" extra={fields.latitude !== null && fields.longitude !== null ? <span className="gps"><MapPin size={11}/> GPS vérifié · {fields.latitude.toFixed(4)}, {fields.longitude.toFixed(4)}</span> : <span className="gps-warning">Sans GPS</span>}><div className="grid three"><Field label="Région"><select value={fields.region} onChange={(event) => set("region", event.target.value)}><option value="">Sélectionner…</option>{meta.geo_ref.regions.map((value) => <option key={value}>{value}</option>)}</select></Field><Field label="Département"><input value={fields.department} onChange={(event) => set("department", event.target.value)}/></Field><Field label="Ville"><input list="cities" value={fields.city} onChange={(event) => selectCity(event.target.value)}/><datalist id="cities">{Object.keys(meta.geo_ref.cities).map((value) => <option key={value} value={value}/>)}</datalist></Field><Field label="Quartier"><input list="neighborhoods" value={fields.neighborhood} onChange={(event) => selectNeighborhood(event.target.value)}/><datalist id="neighborhoods">{Object.entries(meta.geo_ref.neighborhoods).filter(([, value]) => !fields.city || value.city === fields.city).map(([value]) => <option key={value} value={value}/>)}</datalist></Field><Field label="Localité / Axe"><input value={fields.locality} onChange={(event) => set("locality", event.target.value)}/></Field><Field label="Précision"><select value={fields.location_precision} onChange={(event) => set("location_precision", event.target.value)}>{locationPrecisions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field></div></FormSection>

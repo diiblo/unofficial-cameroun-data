@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { AlertTriangle, BookOpen, Check, Download, Link, MapPinned, Moon, PanelRightClose, PanelRightOpen, Sun } from "lucide-react";
 import demoSnapshot from "./data/demo_snapshot.json";
 import { CameroonMap } from "./components/CameroonMap";
@@ -102,6 +102,8 @@ export function App() {
   const [linkCopied, setLinkCopied] = useState(false);
   const [snapshotError, setSnapshotError] = useState(false);
   const [snapshotRetry, setSnapshotRetry] = useState(0);
+  const closeEvent = useCallback(() => setSelectedEvent(null), []);
+  const closeMethodology = useCallback(() => setMethodologyOpen(false), []);
 
   const share = async () => {
     const url = new URL(window.location.href);
@@ -187,31 +189,16 @@ export function App() {
   const selectedRegions = panelMode === "compare" && comparison.dimension === "region" ? comparison.keys : [];
 
   return (
-    <div className={`app-shell ${panelOpen ? "panel-is-open" : "panel-is-closed"}`}>
-      <main className="map-workspace" aria-label="Carte interactive du Cameroun">
-        <CameroonMap
-          events={mapEvents}
-          metric={filters.metric}
-          selectedRegion={panelMode === "analysis" ? filters.region : ""}
-          selectedRegions={selectedRegions}
-          theme={theme}
-          panelOpen={panelOpen}
-          panelWidth={panelWidth}
-          onSelectRegion={(region) => {
-            setPanelMode("analysis");
-            setFilters((current) => ({ ...current, region: current.region === region ? "" : region, city: "" }));
-          }}
-          onSelectEvent={setSelectedEvent}
-        />
-      </main>
-
+    <div className="app-shell">
       <header className="floating-header" aria-label="En-tête Cameroon DataViz">
         <div className="brand"><span className="brand-mark"><MapPinned size={18} /></span><div><h1>Cameroon DataViz</h1><p>Projet indépendant · Non officiel</p></div></div>
-        {snapshot.is_demo && <span className="demo-chip" title="Données synthétiques"><AlertTriangle size={13} /> Démo</span>}
-        <span className="snapshot-freshness">{formatSnapshotFreshness(snapshot.exported_at, normalizedEvents.length)}</span>
-        <button type="button" className="share-button" onClick={() => void share()}>{linkCopied ? <Check size={13} /> : <Link size={13} />}<span>{linkCopied ? "Lien copié" : "Partager"}</span></button>
+        <div className="header-status">
+          {snapshot.is_demo && <span className="demo-chip" title="Données synthétiques"><AlertTriangle size={13} /> Démo</span>}
+          <span className="snapshot-freshness">{formatSnapshotFreshness(snapshot.exported_at, normalizedEvents.length)}</span>
+        </div>
+        <button type="button" className="share-button" aria-label={linkCopied ? "Lien copié" : "Partager"} title={linkCopied ? "Lien copié" : "Partager"} onClick={() => void share()}>{linkCopied ? <Check size={13} /> : <Link size={13} />}<span>{linkCopied ? "Lien copié" : "Partager"}</span></button>
         <button type="button" className="header-icon-button" onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Activer le mode jour" : "Activer le mode nuit"} title={theme === "dark" ? "Mode Jour" : "Mode Nuit"}>{theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
-        <button type="button" className="methodology-button" onClick={() => setMethodologyOpen(true)}><BookOpen size={14} /><span>Avertissement</span></button>
+        <button type="button" className="methodology-button" aria-label="Avertissement" title="Avertissement" onClick={() => setMethodologyOpen(true)}><BookOpen size={14} /><span>Avertissement</span></button>
       </header>
 
       {disclaimerOpen && (
@@ -230,9 +217,26 @@ export function App() {
       {snapshot.is_demo && <div className="demo-notice" role="status">Données synthétiques · non validées</div>}
       {snapshotError && <div className="snapshot-error" role="status" aria-live="polite"><span>Données réelles indisponibles — mode démonstration</span><button type="button" onClick={() => setSnapshotRetry((value) => value + 1)}>Réessayer</button></div>}
 
+      <main className="map-workspace" aria-label="Carte interactive du Cameroun">
+        <CameroonMap
+          events={mapEvents}
+          metric={filters.metric}
+          selectedRegion={panelMode === "analysis" ? filters.region : ""}
+          selectedRegions={selectedRegions}
+          theme={theme}
+          panelOpen={panelOpen}
+          panelWidth={panelWidth}
+          onSelectRegion={(region) => {
+            setPanelMode("analysis");
+            setFilters((current) => ({ ...current, region: current.region === region ? "" : region, city: "" }));
+          }}
+          onSelectEvent={setSelectedEvent}
+        />
+      </main>
+
       <aside
         className={`control-card ${panelOpen ? "open" : "collapsed"}`}
-        style={panelOpen ? { width: `min(${panelWidth}px, calc(100vw - 36px))` } : undefined}
+        style={panelOpen ? { "--panel-width": `${panelWidth}px` } as CSSProperties : undefined}
         aria-label="Outils d’analyse"
       >
         {panelOpen && (
@@ -245,7 +249,7 @@ export function App() {
             onPointerDown={startResize}
           />
         )}
-        <button type="button" className="panel-toggle" onClick={() => setPanelOpen((open) => !open)} aria-expanded={panelOpen} aria-label={panelOpen ? "Replier le panneau" : "Ouvrir le panneau"}>{panelOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}</button>
+        <button type="button" className="panel-toggle" onClick={() => setPanelOpen((open) => !open)} aria-expanded={panelOpen} aria-label={panelOpen ? "Replier le panneau d’analyse" : "Ouvrir le panneau d’analyse"}>{panelOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}<span className="panel-toggle-label">{panelOpen ? "Replier le panneau d’analyse" : "Ouvrir le panneau d’analyse"}</span></button>
         {panelOpen && <>
           <div className="control-card-toolbar">
             <label className="metric-control"><span>Indicateur cartographié</span><select value={filters.metric} onChange={(event) => setFilters((current) => ({ ...current, metric: event.target.value as ImpactMetric }))}>{(Object.keys(METRIC_LABELS) as ImpactMetric[]).map((metric) => <option key={metric} value={metric}>{METRIC_LABELS[metric]}</option>)}</select></label>
@@ -258,8 +262,8 @@ export function App() {
         </>}
       </aside>
 
-      <MethodologyModal open={methodologyOpen} snapshot={snapshot} onClose={() => setMethodologyOpen(false)} />
-      <EventDrawer event={selectedEvent} mentions={selectedEvent ? snapshot.mentions_by_event[String(selectedEvent.event_id)] ?? [] : []} publicChannelConfigured={snapshot.public_channel_configured} onClose={() => setSelectedEvent(null)} />
+      <MethodologyModal open={methodologyOpen} snapshot={snapshot} onClose={closeMethodology} />
+      <EventDrawer event={selectedEvent} mentions={selectedEvent ? snapshot.mentions_by_event[String(selectedEvent.event_id)] ?? [] : []} publicChannelConfigured={snapshot.public_channel_configured} onClose={closeEvent} />
     </div>
   );
 }

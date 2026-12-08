@@ -5,6 +5,10 @@ import cameroonRegions from "../data/cameroon_regions.json";
 import { EVENT_TYPE_COLORS, EVENT_TYPE_LABELS, METRIC_LABELS, aggregateByField, eventsToMapGeoJson, humanizeLabel } from "../lib/analytics";
 import type { ImpactMetric, Theme, WebEvent } from "../types";
 
+const COMPACT_LAYOUT = "(max-width: 1024px)";
+const CAMEROON_BOUNDS: maplibregl.LngLatBoundsLike = [[8.35, 1.55], [16.25, 13.15]];
+const COMPACT_PADDING = { top: 20, right: 56, bottom: 20, left: 20 };
+
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -73,6 +77,7 @@ export function CameroonMap({
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
+    const compact = window.matchMedia(COMPACT_LAYOUT).matches;
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: {
@@ -86,15 +91,18 @@ export function CameroonMap({
           },
         ],
       },
-      bounds: [
-        [8.35, 1.55],
-        [16.25, 13.15],
-      ],
+      bounds: CAMEROON_BOUNDS,
       fitBoundsOptions: {
-        padding: { top: 84, right: panelOpen ? 440 : 32, bottom: 92, left: 32 },
+        padding: compact ? COMPACT_PADDING : { top: 84, right: panelOpen ? 440 : 32, bottom: 92, left: 32 },
       },
-      minZoom: 4.3,
+      minZoom: compact ? 3 : 4.3,
       maxZoom: 12,
+      cooperativeGestures: compact,
+      locale: {
+        "CooperativeGesturesHandler.MobileHelpText": "Utilisez deux doigts pour déplacer la carte",
+        "CooperativeGesturesHandler.WindowsHelpText": "Utilisez Ctrl + défilement pour zoomer sur la carte",
+        "CooperativeGesturesHandler.MacHelpText": "Utilisez ⌘ + défilement pour zoomer sur la carte",
+      },
       attributionControl: false,
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
@@ -289,10 +297,25 @@ export function CameroonMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    map.fitBounds([[8.35, 1.55], [16.25, 13.15]], {
+    const layout = window.matchMedia(COMPACT_LAYOUT);
+    const fitDesktop = () => map.fitBounds(CAMEROON_BOUNDS, {
       padding: { top: 84, right: panelOpen ? panelWidth + 32 : 32, bottom: 92, left: 32 },
       duration: 350,
     });
+    const fitLayout = ({ matches }: MediaQueryListEvent) => {
+      map.resize();
+      map.setMinZoom(matches ? 3 : 4.3);
+      if (matches) {
+        map.cooperativeGestures.enable();
+        map.fitBounds(CAMEROON_BOUNDS, { padding: COMPACT_PADDING, duration: 0 });
+      } else {
+        map.cooperativeGestures.disable();
+        fitDesktop();
+      }
+    };
+    if (!layout.matches) fitDesktop();
+    layout.addEventListener("change", fitLayout);
+    return () => layout.removeEventListener("change", fitLayout);
   }, [panelOpen, panelWidth]);
 
   useEffect(() => {
