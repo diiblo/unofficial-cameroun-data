@@ -7,7 +7,7 @@ import type { ImpactMetric, Theme, WebEvent } from "../types";
 
 const COMPACT_LAYOUT = "(max-width: 1024px)";
 const CAMEROON_BOUNDS: maplibregl.LngLatBoundsLike = [[8.35, 1.55], [16.25, 13.15]];
-const COMPACT_PADDING = { top: 20, right: 56, bottom: 20, left: 20 };
+const COMPACT_PADDING = { top: 82, right: 20, bottom: 96, left: 20 };
 const CLUSTER_COLOR = "#d97706";
 const SELECTED_BORDER = "#fbbf24";
 const MAP_COLORS = {
@@ -109,12 +109,6 @@ export function CameroonMap({
       },
       minZoom: compact ? 3 : 4.3,
       maxZoom: 12,
-      cooperativeGestures: compact,
-      locale: {
-        "CooperativeGesturesHandler.MobileHelpText": "Utilisez deux doigts pour déplacer la carte",
-        "CooperativeGesturesHandler.WindowsHelpText": "Utilisez Ctrl + défilement pour zoomer sur la carte",
-        "CooperativeGesturesHandler.MacHelpText": "Utilisez ⌘ + défilement pour zoomer sur la carte",
-      },
       attributionControl: false,
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");

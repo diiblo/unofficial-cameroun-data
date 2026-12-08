@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
-import { AlertTriangle, BookOpen, Check, Download, Link, MapPinned, Moon, PanelRightClose, PanelRightOpen, Sun } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { AlertTriangle, BookOpen, Check, ChevronDown, ChevronUp, Download, Link, MapPinned, Moon, PanelRightClose, PanelRightOpen, Sun } from "lucide-react";
 import demoSnapshot from "./data/demo_snapshot.json";
 import { CameroonMap } from "./components/CameroonMap";
 import { EventDrawer } from "./components/EventDrawer";
@@ -96,7 +96,17 @@ export function App() {
     setDisclaimerOpen(false);
     try { window.localStorage.setItem("cameroon-dataviz-disclaimer-v1", "accepted"); } catch {}
   };
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState<boolean>(() => typeof window === "undefined" ? true : window.innerWidth > 1024);
+  const sheetTouchY = useRef<number | null>(null);
+  const onSheetTouchStart = (e: React.TouchEvent) => { sheetTouchY.current = e.touches[0]?.clientY ?? null; };
+  const onSheetTouchEnd = (e: React.TouchEvent) => {
+    const startY = sheetTouchY.current;
+    sheetTouchY.current = null;
+    if (startY === null) return;
+    const deltaY = (e.changedTouches[0]?.clientY ?? startY) - startY;
+    if (deltaY < -35) setPanelOpen(true);
+    else if (deltaY > 35) setPanelOpen(false);
+  };
   const [panelWidth, setPanelWidth] = useState<number>(initialPanelWidth);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -234,6 +244,8 @@ export function App() {
         />
       </main>
 
+      {panelOpen && <div className="sheet-backdrop" onClick={() => setPanelOpen(false)} aria-hidden="true" />}
+
       <aside
         className={`control-card ${panelOpen ? "open" : "collapsed"}`}
         style={panelOpen ? { "--panel-width": `${panelWidth}px` } as CSSProperties : undefined}
@@ -249,7 +261,24 @@ export function App() {
             onPointerDown={startResize}
           />
         )}
-        <button type="button" className="panel-toggle" onClick={() => setPanelOpen((open) => !open)} aria-expanded={panelOpen} aria-label={panelOpen ? "Replier le panneau d’analyse" : "Ouvrir le panneau d’analyse"}>{panelOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}<span className="panel-toggle-label">{panelOpen ? "Replier le panneau d’analyse" : "Ouvrir le panneau d’analyse"}</span></button>
+        <button
+          type="button"
+          className="panel-toggle"
+          onClick={() => setPanelOpen((open) => !open)}
+          onTouchStart={onSheetTouchStart}
+          onTouchEnd={onSheetTouchEnd}
+          aria-expanded={panelOpen}
+          aria-label={panelOpen ? "Replier le panneau d’analyse" : "Ouvrir le panneau d’analyse"}
+        >
+          <span className="desktop-toggle-icon">{panelOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}</span>
+          <span className="sheet-handle">
+            <span className="sheet-grabber" aria-hidden="true" />
+            <span className="sheet-summary">
+              <strong>{filteredEvents.length.toLocaleString("fr-FR")} événements</strong>
+              <span className="sheet-summary-action">{panelOpen ? "Masquer" : "Analyse & filtres"} {panelOpen ? <ChevronDown size={16} /> : <ChevronUp size={16} />}</span>
+            </span>
+          </span>
+        </button>
         {panelOpen && <>
           <div className="control-card-toolbar">
             <label className="metric-control"><span>Indicateur cartographié</span><select value={filters.metric} onChange={(event) => setFilters((current) => ({ ...current, metric: event.target.value as ImpactMetric }))}>{(Object.keys(METRIC_LABELS) as ImpactMetric[]).map((metric) => <option key={metric} value={metric}>{METRIC_LABELS[metric]}</option>)}</select></label>
