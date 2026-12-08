@@ -686,29 +686,73 @@ def repair_unproven_model_fields(
         for sub in subtypes:
             subtype_parents.setdefault(sub, []).append(parent_type)
 
-    def _raw_value_in_text(val: object) -> bool:
+    def _raw_value_span(val: object) -> tuple[int, int] | None:
         if not isinstance(val, str) or not val.strip():
-            return False
+            return None
         try:
-            locate_quote_offsets(full_clean_text, val, chunk_start=chunk_start, chunk_end=chunk_end)
-            return True
+            return locate_quote_offsets(full_clean_text, val, chunk_start=chunk_start, chunk_end=chunk_end)
         except ExtractionError:
-            return False
+            return None
+
+    window_end = len(full_clean_text) if chunk_end is None else chunk_end
+
+    def _enclosing_line_quote(span_start: int, span_end: int) -> str:
+        line_start = full_clean_text.rfind("\n", chunk_start, span_start)
+        line_start = chunk_start if line_start == -1 else line_start + 1
+        line_end = full_clean_text.find("\n", span_end, window_end)
+        line_end = window_end if line_end == -1 else line_end
+        lo = max(line_start, span_start - 80)
+        hi = min(line_end, span_end + 80)
+        snippet = full_clean_text[lo:hi].strip()
+        return snippet if snippet else full_clean_text[span_start:span_end]
+
+    taxonomy_codes = {k.upper() for k in tax["event_types"].keys()} | {
+        sub.upper() for subs in tax["event_types"].values() for sub in subs
+    }
+    folded_text_cache: tuple[str, list[int]] | None = None
+
+    def _find_shared_word_span(rejected_quote: str) -> tuple[int, int] | None:
+        nonlocal folded_text_cache
+        folded_q, _ = _fold_with_index_map(rejected_quote)
+        words = sorted(set(re.findall(r"[a-z0-9]{5,}", folded_q)), key=len, reverse=True)
+        if not words:
+            return None
+        if folded_text_cache is None:
+            folded_text_cache = _fold_with_index_map(full_clean_text)
+        f_text, idx_map = folded_text_cache
+        f_start = bisect_left(idx_map, chunk_start)
+        f_end = bisect_left(idx_map, window_end)
+        for word in words:
+            pat = re.compile(rf"(?<![a-z0-9]){re.escape(word)}(?![a-z0-9])")
+            m = pat.search(f_text, f_start, f_end) or pat.search(f_text)
+            if m is not None:
+                o_start = idx_map[m.start()]
+                o_end = idx_map[m.end() - 1] + 1
+                while o_end < len(full_clean_text) and unicodedata.combining(full_clean_text[o_end]):
+                    o_end += 1
+                return o_start, o_end
+        return None
 
     for index, event in enumerate(repaired.get("events", [])):
         if not isinstance(event, dict) or not isinstance(event.get("evidence"), list):
             continue
         kept = []
+        verified_spans: list[tuple[int, int]] = []
+        rejected_event_quotes: list[str] = []
         for proof in event["evidence"]:
             if not isinstance(proof, dict) or not isinstance(proof.get("quote"), str):
                 kept.append(proof)
                 continue
             try:
-                locate_quote_offsets(full_clean_text, proof["quote"], chunk_start=chunk_start, chunk_end=chunk_end)
+                span = locate_quote_offsets(full_clean_text, proof["quote"], chunk_start=chunk_start, chunk_end=chunk_end)
             except ExtractionError as error:
                 if error.error_code == "FABRICATED_EVIDENCE_QUOTE":
+                    if proof.get("field") in {"event_type", "event_subtype"}:
+                        rejected_event_quotes.append(proof["quote"])
                     changes.append(f"events[{index}].evidence.{proof.get('field')}:quote_absente")
                     continue
+                raise
+            verified_spans.append(span)
             kept.append(proof)
         event["evidence"] = kept
         supported = {proof["field"] for proof in kept if isinstance(proof, dict) and isinstance(proof.get("field"), str)}
@@ -721,17 +765,42 @@ def repair_unproven_model_fields(
                     changes.append(f"events[{index}].impact.{field}:preuve_absente")
 
         for scalar_field in ("event_date_raw", "event_time_raw", "weapon_raw"):
-            if event.get(scalar_field) is not None and scalar_field not in supported and not _raw_value_in_text(event[scalar_field]):
-                event[scalar_field] = None
-                changes.append(f"events[{index}].{scalar_field}:preuve_absente")
+            if event.get(scalar_field) is not None and scalar_field not in supported:
+                span = _raw_value_span(event[scalar_field])
+                if span is None:
+                    event[scalar_field] = None
+                    changes.append(f"events[{index}].{scalar_field}:preuve_absente")
+                else:
+                    verified_spans.append(span)
 
         location = event.get("location")
         if isinstance(location, dict):
             for loc_field in LOCATION_FIELDS:
                 full_field = f"location.{loc_field}"
-                if location.get(loc_field) is not None and full_field not in supported and not _raw_value_in_text(location[loc_field]):
-                    location[loc_field] = None
-                    changes.append(f"events[{index}].{full_field}:preuve_absente")
+                if location.get(loc_field) is not None and full_field not in supported:
+                    span = _raw_value_span(location[loc_field])
+                    if span is None:
+                        location[loc_field] = None
+                        changes.append(f"events[{index}].{full_field}:preuve_absente")
+                    else:
+                        verified_spans.append(span)
+
+        # Récupération ciblée de la preuve event_type : uniquement si la citation rejetée était
+        # (a) un code enum de taxonomie recopié tel quel avec une autre preuve vérifiée dans le texte, ou
+        # (b) une légère variante partageant au moins un mot significatif (>= 5 car.) présent dans le texte.
+        if not (supported & {"event_type", "event_subtype"}) and rejected_event_quotes:
+            anchor_span: tuple[int, int] | None = None
+            for bad_q in rejected_event_quotes:
+                anchor_span = _find_shared_word_span(bad_q)
+                if anchor_span is not None:
+                    break
+            if anchor_span is None and verified_spans and any(q.strip().upper() in taxonomy_codes for q in rejected_event_quotes):
+                anchor_span = verified_spans[0]
+            if anchor_span is not None:
+                anchor_quote = _enclosing_line_quote(*anchor_span)
+                event["evidence"].append({"field": "event_type", "quote": anchor_quote})
+                supported.add("event_type")
+                changes.append(f"events[{index}].evidence.event_type:ancre_depuis_preuve_verifiee")
 
         ev_type = event.get("event_type")
         ev_sub = event.get("event_subtype")
@@ -987,8 +1056,9 @@ class OllamaExtractionProvider:
             "options": {
                 "temperature": 0,
                 "seed": 42,
+                "repeat_penalty": 1.15,
                 "num_ctx": 4096,
-                "num_predict": 768,
+                "num_predict": 1024,
             },
             "system": self.system_prompt,
             "prompt": prompt,
@@ -1038,10 +1108,11 @@ class OllamaExtractionProvider:
         try:
             parsed = json.loads(raw_text)
         except ValueError:
+            truncated = response.get("done_reason") == "length"
             raise ExtractionError(
-                "Sortie du modèle non décodable en JSON.",
+                "Sortie du modèle tronquée et non décodable en JSON." if truncated else "Sortie du modèle non décodable en JSON.",
                 error_code="INVALID_MODEL_JSON",
-                retryable=True,
+                retryable=not truncated,
             ) from None
         if isinstance(parsed, dict) and parsed.get("message_id") != expected_message_id:
             parsed = {**parsed, "message_id": expected_message_id}

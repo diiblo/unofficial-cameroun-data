@@ -620,6 +620,79 @@ class ExtractionUnitTests(unittest.TestCase):
             extraction.locate_quote_offsets(far_source, "braquage boutique centrale")
         self.assertEqual(err.exception.error_code, "FABRICATED_EVIDENCE_QUOTE")
 
+    def test_repair_anchors_event_type_only_when_other_evidence_is_grounded(self):
+        import json
+
+        text = "MBANGA\n\nUN ENFANT DISPARU HIER RETROUVÉ NOYÉ DANS UNE RIVIÈRE."
+        grounded_event = {
+            "event_type": "DISAPPEARANCE",
+            "event_subtype": None,
+            "event_date_raw": None,
+            "event_time_raw": None,
+            "location": {
+                "country_raw": None,
+                "region_raw": None,
+                "city_raw": "MBANGA",
+                "district_raw": None,
+                "neighborhood_raw": None,
+                "locality_raw": None,
+            },
+            "impact": {k: None for k in extraction.IMPACT_FIELDS},
+            "context_tags": [],
+            "weapon_raw": None,
+            "factual_summary": "Enfant disparu retrouvé noyé à Mbanga.",
+            "evidence": [
+                {"field": "event_type", "quote": "DISAPPEARANCE"},
+                {"field": "location.city_raw", "quote": "MBANGA"},
+            ],
+        }
+        provider = extraction.OllamaExtractionProvider(Settings.from_env({"TELEGRAM_DATA_EXTRACTION_MODEL": "qwen2.5:7b"}))
+        envelope = {
+            "model": "qwen2.5:7b",
+            "done": True,
+            "response": json.dumps({"message_id": "3331", "is_relevant": True, "events": [grounded_event]}),
+        }
+        with patch.object(provider, "_call_ollama_generate", return_value=envelope):
+            res = provider.extract_message(source_message_id=3331, message_id=3331, clean_text=text)
+        self.assertEqual(len(res.candidates), 1)
+        self.assertEqual(res.candidates[0]["event_type"], "DISAPPEARANCE")
+        ev_fields = {p["field"] for p in res.candidates[0]["evidence"]}
+        self.assertIn("event_type", ev_fields)
+        self.assertIn("location.city_raw", ev_fields)
+
+        # Sans aucune preuve ancrée dans le texte -> reste rejeté
+        ungrounded_event = {
+            **grounded_event,
+            "location": {k: None for k in extraction.LOCATION_FIELDS},
+            "evidence": [{"field": "event_type", "quote": "DISAPPEARANCE"}],
+        }
+        bad_env = {
+            "model": "qwen2.5:7b",
+            "done": True,
+            "response": json.dumps({"message_id": "3332", "is_relevant": True, "events": [ungrounded_event]}),
+        }
+        with patch.object(provider, "_call_ollama_generate", return_value=bad_env), self.assertRaises(extraction.ExtractionError) as err:
+            provider.extract_message(source_message_id=3332, message_id=3332, clean_text=text)
+        self.assertEqual(err.exception.error_code, "FABRICATED_EVIDENCE_QUOTE")
+
+    def test_truncated_invalid_json_is_non_retryable_and_repeat_penalty_is_set(self):
+        provider = extraction.OllamaExtractionProvider(Settings.from_env({"TELEGRAM_DATA_EXTRACTION_MODEL": "qwen2.5:7b"}))
+        with self.assertRaises(extraction.ExtractionError) as err:
+            provider._parse_response_json(
+                {"model": "qwen2.5:7b", "done": True, "done_reason": "length", "response": '{"message_id": "1", "events": ['},
+                "1",
+            )
+        self.assertEqual(err.exception.error_code, "INVALID_MODEL_JSON")
+        self.assertFalse(err.exception.retryable)
+
+        with self.assertRaises(extraction.ExtractionError) as err2:
+            provider._parse_response_json(
+                {"model": "qwen2.5:7b", "done": True, "done_reason": "stop", "response": "{bad"},
+                "1",
+            )
+        self.assertEqual(err2.exception.error_code, "INVALID_MODEL_JSON")
+        self.assertTrue(err2.exception.retryable)
+
 
 if __name__ == "__main__":
     unittest.main()
