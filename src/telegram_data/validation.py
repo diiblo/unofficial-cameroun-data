@@ -322,6 +322,13 @@ def normalize_event_location(
         for alias in meta.get("aliases", []):
             neighborhood_lookup[_fold_key(alias)] = (canonical_nb, meta)
 
+    department_lookup: dict[str, tuple[str, str]] = {}
+    for canonical_dept, meta in ref.get("departments", {}).items():
+        reg_name = str(meta["region"])
+        department_lookup[_fold_key(canonical_dept)] = (canonical_dept, reg_name)
+        for alias in meta.get("aliases", []):
+            department_lookup[_fold_key(alias)] = (canonical_dept, reg_name)
+
     country_raw = raw_location.get("country_raw")
     region_raw = raw_location.get("region_raw")
     city_raw = raw_location.get("city_raw")
@@ -329,12 +336,18 @@ def normalize_event_location(
     neighborhood_raw = raw_location.get("neighborhood_raw")
     locality_raw = raw_location.get("locality_raw")
 
-    # Exclure les noms de canaux/acteurs ou le nom du pays s'ils fuient dans city_raw ou region_raw
+    # Exclure les noms de canaux/acteurs, formules génériques ou le nom du pays s'ils fuient dans city_raw / region_raw
     non_location_tokens = {
-        "n'zui manto", "nzui manto",
+        "n'zui manto", "nzui manto", "n'zui", "nzui",
         "ambazoniens", "ambazonien", "ambazonie", "ambazonia",
         "cameroun", "cameroon",
+        "la meme ville", "meme ville", "village", "domicile", "ici a droite", "dieu", "ville inconnue",
     }
+    foreign_markers = (
+        "espagne", "allemagne", "france", "tunisie", "belgique", "maroc", "dubai", "ajman",
+        "paris", "berlin", "bruxelles", "dortmund", "bilbao", "aubervilliers", "stendal",
+        "libreville", "brazzaville", "ouesso", "niger", "nigeria",
+    )
     if city_raw and _fold_key(city_raw) in non_location_tokens:
         city_raw = None
     if region_raw and _fold_key(region_raw) in non_location_tokens:
@@ -434,24 +447,47 @@ def normalize_event_location(
     resolved_city: str | None = None
     resolved_department: str | None = None
     city_meta: dict | None = None
+
+    def _reject_unregistered_city(raw_val: str) -> None:
+        nonlocal locality_raw
+        cleaned = raw_val.strip()
+        if cleaned and not locality_raw and _fold_key(cleaned) not in non_location_tokens:
+            locality_raw = cleaned
+        flags.append("UNREGISTERED_CITY")
+
     if city_raw:
         folded_city = _fold_key(city_raw)
-        if folded_city in city_lookup:
+        has_foreign = any(re.search(rf"(?<!\w){re.escape(fm)}(?!\w)", folded_city) for fm in foreign_markers)
+        if has_foreign and folded_city not in city_lookup:
+            _reject_unregistered_city(city_raw)
+        elif folded_city in city_lookup:
             resolved_city, city_meta = city_lookup[folded_city]
         elif folded_city in neighborhood_lookup and not neighborhood_raw:
             neighborhood_raw = city_raw
             city_raw = None
-        elif "," in city_raw:
-            # Ex. "Yaoundé, Santa Barbara" ou "Bamegong, Bamboutos" : sépare ville et quartier/département
-            for part in (p.strip() for p in city_raw.split(",") if p.strip()):
+        elif folded_city in department_lookup:
+            dept_name, dept_reg = department_lookup[folded_city]
+            resolved_department = dept_name
+            if resolved_region is None:
+                resolved_region = dept_reg
+            city_raw = None
+        elif "," in city_raw or "/" in city_raw or "(" in city_raw:
+            # Ex. "Yaoundé, Santa Barbara", "Douala/Wouri", "Bambui (Nord-Ouest)", "Bamessingue (Mbouda)"
+            for part in (p.strip() for p in re.split(r"[,/()]+", city_raw) if p.strip()):
                 f_part = _fold_key(part)
                 if resolved_city is None and f_part in city_lookup:
                     resolved_city, city_meta = city_lookup[f_part]
                 elif not neighborhood_raw and f_part in neighborhood_lookup:
                     neighborhood_raw = part
-            if resolved_city is None and not neighborhood_raw:
-                resolved_city = city_raw.strip()
-                flags.append("UNREGISTERED_CITY")
+                elif resolved_department is None and f_part in department_lookup:
+                    dept_name, dept_reg = department_lookup[f_part]
+                    resolved_department = dept_name
+                    if resolved_region is None:
+                        resolved_region = dept_reg
+                elif resolved_region is None and f_part in region_lookup:
+                    resolved_region = region_lookup[f_part]
+            if resolved_city is None and not neighborhood_raw and resolved_department is None:
+                _reject_unregistered_city(city_raw)
         elif re.search(r"\s+[àa]\s+", city_raw, flags=re.IGNORECASE):
             # Ex. "Nyalla à Douala" : sépare quartier/lieu et ville
             left, right = re.split(r"\s+[àa]\s+", city_raw.strip(), maxsplit=1, flags=re.IGNORECASE)
@@ -469,8 +505,7 @@ def normalize_event_location(
                 elif not locality_raw and f_right not in non_location_tokens:
                     locality_raw = right
             else:
-                resolved_city = city_raw.strip()
-                flags.append("UNREGISTERED_CITY")
+                _reject_unregistered_city(city_raw)
         elif re.search(r"[-–—]", city_raw) and not any(k == folded_city for k in city_lookup):
             # Ex. "Yaoundé-Bertoua" ou "Axe Bafoussam–Dschang" : axe routier entre deux villes connues -> jamais stocké comme une ville
             stripped_axis = re.sub(r"^(?:axe|route)\s+", "", city_raw.strip(), flags=re.IGNORECASE)
@@ -487,10 +522,9 @@ def normalize_event_location(
                     resolved_country = m1["country"]
                 flags.append("ROAD_CORRIDOR_AXIS")
             else:
-                resolved_city = city_raw.strip()
-                flags.append("UNREGISTERED_CITY")
+                _reject_unregistered_city(city_raw)
         else:
-            # Fallback "<Ville> <Quartier/Localité>" (ex. "Yaoundé Nkozoa")
+            # Fallback "<Ville> <Quartier/Localité>" ou repère contenant un quartier/ville connu (ex. "Immeuble BICEC Akwa", "La Falaise de Dschang")
             tokens = city_raw.strip().split()
             for k in range(len(tokens) - 1, 0, -1):
                 prefix = " ".join(tokens[:k])
@@ -504,9 +538,22 @@ def normalize_event_location(
                     elif not locality_raw and f_suffix not in non_location_tokens:
                         locality_raw = suffix
                     break
-            if resolved_city is None:
-                resolved_city = city_raw.strip()
-                flags.append("UNREGISTERED_CITY")
+            if resolved_city is None and not neighborhood_raw:
+                for nb_key in sorted((k for k in neighborhood_lookup if len(k) >= 4), key=len, reverse=True):
+                    if re.search(rf"(?<!\w){re.escape(nb_key)}(?!\w)", folded_city):
+                        neighborhood_raw = neighborhood_lookup[nb_key][0]
+                        if not locality_raw:
+                            locality_raw = city_raw.strip()
+                        break
+            if resolved_city is None and not neighborhood_raw:
+                for c_key in sorted((k for k in city_lookup if len(k) >= 4), key=len, reverse=True):
+                    if re.search(rf"(?<!\w){re.escape(c_key)}(?!\w)", folded_city):
+                        resolved_city, city_meta = city_lookup[c_key]
+                        if not locality_raw:
+                            locality_raw = city_raw.strip()
+                        break
+            if resolved_city is None and not neighborhood_raw:
+                _reject_unregistered_city(city_raw)
 
     resolved_neighborhood: str | None = None
     nb_meta: dict | None = None

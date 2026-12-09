@@ -158,6 +158,25 @@ class ValidationUnitTests(unittest.TestCase):
         self.assertEqual((res_loc_city.city, res_loc_city.region, res_loc_city.location_precision), ("Douala", "Littoral", "CITY"))
         self.assertIsNotNone(res_loc_city.latitude)
 
+        # 10. Liste blanche stricte sur city : personnes, bâtiments sans ville, villes étrangères -> jamais stockés dans city
+        for bogus in ("Bopda Hervé", "la même ville", "Village", "face palais des sports", "Berlin, Allemagne", "Paris", "Ouesso"):
+            rb = validation.normalize_event_location({**base_loc, "city_raw": bogus})
+            self.assertIsNone(rb.city, msg=bogus)
+
+        # 11. Départements officiels dans city_raw -> résout department + region sans polluer city
+        r_dept = validation.normalize_event_location({**base_loc, "city_raw": "MAYO-REY"})
+        self.assertIsNone(r_dept.city)
+        self.assertEqual((r_dept.department, r_dept.region, r_dept.location_precision), ("Mayo-Rey", "Nord", "REGION"))
+
+        # 12. Repères contenant un quartier/ville connu + nouvelles communes ADM3
+        r_bicec = validation.normalize_event_location({**base_loc, "city_raw": "Immeuble BICEC Akwa"})
+        self.assertEqual((r_bicec.city, r_bicec.neighborhood, r_bicec.region), ("Douala", "Akwa", "Littoral"))
+        r_dschang = validation.normalize_event_location({**base_loc, "city_raw": "La Falaise de Dschang"})
+        self.assertEqual((r_dschang.city, r_dschang.region), ("Dschang", "Ouest"))
+        r_koutaba = validation.normalize_event_location({**base_loc, "city_raw": "Koutaba"})
+        self.assertEqual((r_koutaba.city, r_koutaba.region, r_koutaba.location_precision), ("Koutaba", "Ouest", "CITY"))
+        self.assertIsNotNone(r_koutaba.latitude)
+
         res_dist_city = validation.normalize_event_location({**base_loc, "district_raw": "Bafoussam"})
         self.assertEqual((res_dist_city.city, res_dist_city.region, res_dist_city.location_precision), ("Bafoussam", "Ouest", "CITY"))
 
