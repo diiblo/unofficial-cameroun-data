@@ -92,15 +92,6 @@
       "latitude": 3.9833,
       "longitude": 13.15
     },
-    "Abong Mbang": {
-      "aliases": [
-        "abong mbang"
-      ],
-      "country": "Cameroun",
-      "region": "Est",
-      "latitude": 3.9833,
-      "longitude": 13.1833
-    },
     "Abong-Mbang": {
       "aliases": [
         "abong mbang",
@@ -1601,19 +1592,10 @@
       "latitude": 9.3014,
       "longitude": 13.3977
     },
-    "Garoua Boulaï": {
-      "aliases": [
-        "garoua boulai",
-        "garoua boulaï"
-      ],
-      "country": "Cameroun",
-      "region": "Est",
-      "latitude": 5.8833,
-      "longitude": 14.55
-    },
     "Garoua-Boulaï": {
       "aliases": [
         "garoua boulai",
+        "garoua boulaï",
         "garoua-boulai",
         "garoua-boulaï"
       ],
@@ -4517,16 +4499,6 @@
       "latitude": 3.905,
       "longitude": 11.49
     },
-    "Grand Messa": {
-      "aliases": [
-        "grand messa",
-        "messa",
-        "messa carriere"
-      ],
-      "city": "Yaoundé",
-      "latitude": 3.87,
-      "longitude": 11.5
-    },
     "Japoma": {
       "aliases": [
         "djapoma",
@@ -4707,7 +4679,9 @@
     },
     "Messa": {
       "aliases": [
-        "messa"
+        "grand messa",
+        "messa",
+        "messa carriere"
       ],
       "city": "Yaoundé",
       "latitude": 3.8722,
