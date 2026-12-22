@@ -106,6 +106,12 @@ def main(argv: list[str] | None = None) -> int:
     admin_cmd.add_argument("--static-dir", type=Path, default=Path("/app/admin_dist"), help="Répertoire du frontend admin compilé.")
     admin_cmd.add_argument("--export-dir", type=Path, default=Path("/app/data/output/web"), help="Répertoire de publication de web_snapshot.json.")
     admin_cmd.add_argument("--timeout", type=float, default=5.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
+    sync_cmd = commands.add_parser("sync-telegram", help="Synchroniser incrémentalement une chaîne publique Telegram (MTProto lecture seule).")
+    sync_cmd.add_argument("--login", action="store_true", help="Authentifier interactivement la session Telethon locale (1re fois).")
+    sync_cmd.add_argument("--limit", type=int, default=200, help="Nombre maximal de nouveaux messages par passe (1..1000, défaut : 200).")
+    sync_cmd.add_argument("--dry-run", action="store_true", help="Récupérer et compter sans écrire en base.")
+    sync_cmd.add_argument("--json", action="store_true", help="Afficher le résultat en JSON.")
+    sync_cmd.add_argument("--timeout", type=float, default=10.0, help="Délai de connexion PostgreSQL, au plus 30 secondes.")
     args = parser.parse_args(argv)
     max_timeout = 300 if args.command in {"models-smoke", "extract-smoke", "embed-smoke"} else 30
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= max_timeout:
@@ -143,6 +149,7 @@ def main(argv: list[str] | None = None) -> int:
         settings = Settings.from_env()
         needs_database = (
             args.command in {"migrate", "ingest", "jobs", "review", "export", "backfill", "admin-serve"}
+            or (args.command == "sync-telegram" and not args.login)
             or (args.command == "match" and args.action == "next")
             or (args.command == "ops" and args.action in {"backup", "restore"})
         )
@@ -419,6 +426,39 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Migrations : {report['status']} ; {len(report['applied'])} appliquée(s), {len(report['pending'])} en attente.")
             for migration in report["migrations"]:
                 print(f"{migration['name']} : {migration['state']}")
+        return 0
+    if args.command == "sync-telegram":
+        from telegram_data.telegram_sync import (
+            TelegramSyncConfig,
+            TelegramSyncError,
+            TelegramSyncService,
+            login_telegram_session,
+        )
+        try:
+            sync_config = TelegramSyncConfig.from_env(settings=settings)
+            if args.login:
+                report = login_telegram_session(sync_config)
+            else:
+                report = TelegramSyncService(settings, sync_config, timeout=args.timeout).sync(
+                    limit=args.limit,
+                    dry_run=args.dry_run,
+                )
+        except (ConfigurationError, TelegramSyncError) as error:
+            if args.json:
+                print(json.dumps({"status": "FAILED", "error": str(error)}, ensure_ascii=False))
+            else:
+                print(f"Synchronisation Telegram échouée : {error}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+        elif args.login:
+            print(f"Session Telegram autorisée pour @{report['channel']} (id={report['channel_id']}) -> {report['session_path']}")
+        else:
+            print(
+                f"Sync Telegram : {report['status']} | canal={report['channel_id']} | "
+                f"curseur {report['previous_max_id']} -> {report['latest_id']} | "
+                f"récupérés={report['fetched']}, insérés={report['inserted']}, en_file={report['enqueued_extract']}."
+            )
         return 0
     if args.command == "models-smoke":
         from telegram_data.model_smoke import SmokeError, run_model_smoke
