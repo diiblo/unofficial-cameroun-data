@@ -18,7 +18,7 @@ export interface PipelineStatus {
     embed: { done: number; p50_s: number | null }; match: { done: number; p50_s: number | null };
     export: { published: number; delta: number | null };
   };
-  corpus: { total_messages: number; processed_messages: number; percent: number; published_events: number; geolocated_events: number; sans_gps_events: number; failed_jobs: number };
+  corpus: { total_messages: number; processed_messages: number; pending_messages?: number; percent: number; published_events: number; geolocated_events: number; sans_gps_events: number; failed_jobs: number };
   system: { cpu_percent: number | null; ram_used_gb: number | null; ram_total_gb: number | null; db_ok: boolean; db_latency_ms: number | null; ollama_ok: boolean; web_ok: boolean };
   last_error: string | null;
 }

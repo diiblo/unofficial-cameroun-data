@@ -257,6 +257,7 @@ class PipelineController:
         default_corpus = {
             "total_messages": 0,
             "processed_messages": 0,
+            "pending_messages": 0,
             "percent": 0.0,
             "published_events": 0,
             "geolocated_events": 0,
@@ -272,6 +273,7 @@ class PipelineController:
                     """
                     SELECT
                       count(*) FILTER (WHERE status IN ('SUCCEEDED', 'FAILED')) AS done_extract,
+                      count(*) FILTER (WHERE status IN ('PENDING', 'RETRY_WAIT', 'RUNNING')) AS pending_extract,
                       count(*) FILTER (
                         WHERE status = 'FAILED'
                           AND coalesce(last_error_code, '') <> ALL(%s)
@@ -281,7 +283,7 @@ class PipelineController:
                     """,
                     (list(NON_RETRYABLE_EXTRACT_ERRORS),),
                 )
-                done_extract, failed_extract = cur.fetchone()
+                done_extract, pending_extract, failed_extract = cur.fetchone()
                 cur.execute(
                     """
                     SELECT
@@ -305,6 +307,7 @@ class PipelineController:
                 {
                     "total_messages": total_messages,
                     "processed_messages": processed_messages,
+                    "pending_messages": int(pending_extract or 0),
                     "percent": pct,
                     "published_events": total_active_i,
                     "geolocated_events": geo_active_i,
@@ -345,8 +348,17 @@ class PipelineController:
                 elapsed = max(0.0, time.monotonic() - self._started_mono)
             target = self.batch_size
             processed = self._processed
-            remaining = max(0, target - processed) if target > 0 else 0
-            percent = round(min(100.0, (processed / target) * 100.0), 1) if target > 0 else (100.0 if self.state == "COMPLETED" else 0.0)
+            if target > 0:
+                remaining = max(0, target - processed)
+                percent = round(min(100.0, (processed / target) * 100.0), 1)
+            else:
+                remaining = 0 if self.state == "COMPLETED" else int(corpus.get("pending_messages", 0))
+                effective_total = processed + remaining
+                percent = (
+                    100.0
+                    if self.state == "COMPLETED"
+                    else (round(min(100.0, (processed / effective_total) * 100.0), 1) if effective_total > 0 else 0.0)
+                )
             rate_per_min = round((processed / elapsed) * 60.0, 1) if elapsed >= 5.0 and processed > 0 else None
             eta_seconds = round((remaining / rate_per_min) * 60.0) if rate_per_min and rate_per_min > 0 and remaining > 0 else None
             return {
